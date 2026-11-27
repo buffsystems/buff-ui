@@ -17,6 +17,7 @@ import { useTour, type TourTiming } from './use-tour.ts'
 
 const CARDS: { scene: TourScene; title: string; text: string }[] = [
   { scene: 'code', title: 'tour.codeTitle', text: 'tour.codeText' },
+  { scene: 'setup', title: 'tour.setupTitle', text: 'tour.setupText' },
   { scene: 'knowledge', title: 'tour.knowledgeTitle', text: 'tour.knowledgeText' },
   { scene: 'dev', title: 'tour.devTitle', text: 'tour.devText' },
   { scene: 'pair', title: 'tour.pairTitle', text: 'tour.pairText' },
@@ -33,14 +34,15 @@ const WIDE_MAX = 1.8
 const COMPACT = 0.7
 
 /**
- * The first-launch tour (#931): four story cards. A tap on the right goes on, on the left goes
- * back, a hold pauses, a drag down or «Skip» closes; the demo and connecting are one tap away on
- * every card, and every gesture has its button. Cards turn by themselves unless the person asked
+ * The first-launch tour (#931): five story cards. A tap on the right goes on, on the left goes
+ * back, a hold pauses, a drag down or «Skip» closes; the demo, connecting and — in a build with
+ * accounts — the sign-in (#965) are one tap away on every card, and every gesture has its button. Cards turn by themselves unless the person asked
  * the system for less motion or a screen reader is on — then only a tap or a button turns them.
  */
 export function TourScreen({
   onDemo,
   onConnect,
+  onSignIn,
   onClose,
   cardMs = 6000,
   autoAdvance = true,
@@ -49,6 +51,8 @@ export function TourScreen({
   /** The demo in one tap; absent — the build offers none. */
   onDemo?: () => void
   onConnect?: () => void
+  /** The way into the account (#965), under connecting; absent — the build has no accounts. */
+  onSignIn?: () => void
   /** «Skip», a drag down, a tap past the last card. */
   onClose?: () => void
   cardMs?: number
@@ -78,7 +82,12 @@ export function TourScreen({
     if (scrolls) setCompact(true)
   }, [scrolls])
   const card = CARDS[tour.index]!
-  const words = `${t(card.text)}${card.scene === 'pair' && onDemo ? ` ${t('tour.pairDemo')}` : ''}`
+  const last = card.scene === 'pair'
+  const words = [
+    t(card.text),
+    ...(last && onSignIn ? [t('tour.pairAccount')] : []),
+    ...(last && onDemo ? [t('tour.pairDemo')] : []),
+  ].join(' ')
 
   // A new card is said aloud: nothing else tells a screen reader the words have changed. The web
   // has a live region for it instead.
@@ -191,6 +200,11 @@ export function TourScreen({
           >
             {t('tour.connect')}
           </Button>
+          {onSignIn && (
+            <Button variant="ghost" block leadingIcon="user" onPress={onSignIn}>
+              {t('tour.signIn')}
+            </Button>
+          )}
         </View>
       </View>
     </View>

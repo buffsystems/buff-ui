@@ -85,6 +85,27 @@
     width: 15px;
     height: 15px;
   }
+  /* Under a finger an icon button is a full 44px target, whatever the window's width (#969).
+     The 28px `xs` stays: it lives inside a field or a tab, never alone. */
+  @media (pointer: coarse) {
+    .ui-btn--md {
+      min-height: 2.75rem;
+    }
+    .ui-btn--icon,
+    .ui-btn--icon.ui-btn--sm {
+      width: 2.75rem;
+      height: 2.75rem;
+    }
+    /* The small square keeps its look and its place; the finger gets 44px around it. */
+    .ui-btn--icon.ui-btn--xs {
+      position: relative;
+    }
+    .ui-btn--icon.ui-btn--xs::after {
+      content: '';
+      position: absolute;
+      inset: -0.5rem;
+    }
+  }
 
   .ui-btn--primary {
     background-color: var(--primary);
@@ -94,9 +115,11 @@
     background-color: var(--destructive);
     color: var(--destructive-foreground);
   }
-  .ui-btn--primary:hover,
+  .ui-btn--primary:hover {
+    background-color: var(--primary-hover);
+  }
   .ui-btn--destructive:hover {
-    opacity: 0.9;
+    background-color: color-mix(in srgb, var(--destructive) 88%, var(--foreground));
   }
   .ui-btn--outline {
     border-width: 1px;

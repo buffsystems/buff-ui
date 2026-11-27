@@ -45,6 +45,45 @@ function CodeScene() {
   )
 }
 
+/** Self-setup (#595): a wish said in words, and what the agent made of it — a chart in the answer. */
+function SetupScene() {
+  const t = useT()
+  const theme = useTheme()
+  const bars = [28, 44, 36, 60, 52, 72]
+  return (
+    <>
+      <Panel>
+        <Line icon="sparkles">
+          <Text style={{ flex: 1 }}>{t('tour.sceneWish')}</Text>
+        </Line>
+      </Panel>
+      <Panel>
+        <View
+          style={{ flexDirection: 'row', alignItems: 'flex-end', gap: theme.space(2), height: 72 }}
+        >
+          {bars.map((height, index) => (
+            <View
+              key={index}
+              style={{
+                flex: 1,
+                height,
+                borderTopLeftRadius: 4,
+                borderTopRightRadius: 4,
+                backgroundColor: theme.colors.chart1,
+              }}
+            />
+          ))}
+        </View>
+        <View style={{ flexDirection: 'row' }}>
+          <Badge tone="ok" icon="checkCircle">
+            {t('tour.sceneMade')}
+          </Badge>
+        </View>
+      </Panel>
+    </>
+  )
+}
+
 function KnowledgeScene() {
   const t = useT()
   const rows = [
@@ -119,10 +158,11 @@ function PairScene() {
   )
 }
 
-export type TourScene = 'code' | 'knowledge' | 'dev' | 'pair'
+export type TourScene = 'code' | 'setup' | 'knowledge' | 'dev' | 'pair'
 
 const SCENES: Record<TourScene, () => ReactNode> = {
   code: CodeScene,
+  setup: SetupScene,
   knowledge: KnowledgeScene,
   dev: DevScene,
   pair: PairScene,

@@ -59,22 +59,25 @@ export interface InputProps extends TextInputProps {
   invalid?: boolean
   /** Multi-line text: a composer, a knowledge entry. */
   rows?: number
+  /** A control at the field's end: «show the password». */
+  trailing?: ReactNode
 }
 
 /** The edge of a field: red when invalid, the focus ring while typing, else a strong edge. */
 function fieldEdge(
-  c: { destructive: string; ring: string; borderStrong: string },
+  c: { destructive: string; ring: string; controlBorder: string },
   invalid: boolean,
   focused: boolean,
 ): string {
   if (invalid) return c.destructive
-  return focused ? c.ring : c.borderStrong
+  return focused ? c.ring : c.controlBorder
 }
 
 export function Input({
   icon,
   invalid = false,
   rows,
+  trailing,
   style,
   onFocus,
   onBlur,
@@ -131,6 +134,7 @@ export function Input({
           style,
         ]}
       />
+      {trailing}
     </View>
   )
 }

@@ -13,10 +13,13 @@ import type { FileNode } from './model.ts'
 export function FilesView({
   nodes,
   loading = false,
+  cloud = false,
   onOpen,
 }: {
   nodes: FileNode[]
   loading?: boolean
+  /** A cloud machine: the folder is the chat's own, not a project of a developer. */
+  cloud?: boolean
   onOpen?: (path: string) => void
 }) {
   const t = useT()
@@ -30,7 +33,7 @@ export function FilesView({
         tone="muted"
         style={{ paddingHorizontal: theme.space(4), paddingBottom: theme.space(2) }}
       >
-        {t('buffcode.filesHint')}
+        {t(cloud ? 'buffcode.filesHintCloud' : 'buffcode.filesHint')}
       </Text>
       {nodes.map((node) => (
         <Pressable

@@ -7,6 +7,7 @@ import { Icon } from './Icon.tsx'
 import type { IconName } from './icons.ts'
 import { Text } from './Text.tsx'
 import { useT, useTheme } from './theme.tsx'
+import { column, useWide } from './wide.ts'
 
 /** The screen container: background, safe areas, a scrolling body unless `scroll={false}`. */
 export function Screen({
@@ -32,6 +33,7 @@ export function Screen({
   const theme = useTheme()
   const tail = useFollowEnd(follow ? 'end' : 'top')
   const pad = padded ? theme.space(4) : 0
+  const { wide } = useWide()
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
       {scroll ? (
@@ -56,6 +58,8 @@ export function Screen({
             padding: pad,
             gap: theme.space(3),
             paddingBottom: theme.space(6),
+            // On a tablet the content keeps a reading width: no 900-px buttons and rows (FF-02).
+            ...column(wide),
           }}
         >
           {children}
@@ -111,7 +115,7 @@ export function TopBar({
       {leading ??
         (onBack && <IconButton icon="arrowLeft" label={t('common.back')} onPress={onBack} />)}
       <View style={{ flex: 1, paddingHorizontal: leading || onBack ? 0 : theme.space(2) }}>
-        <Text variant="heading" numberOfLines={1}>
+        <Text variant="heading" numberOfLines={1} accessibilityRole="header">
           {title}
         </Text>
         {subtitle && (

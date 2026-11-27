@@ -1,6 +1,5 @@
 /** @jsxRuntime automatic */
 import { Pressable, View } from 'react-native'
-import { Spinner } from '../../Feedback.tsx'
 import { Icon } from '../../Icon.tsx'
 import { Text } from '../../Text.tsx'
 import { useT, useTheme } from '../../theme.tsx'
@@ -11,7 +10,9 @@ import { workModeLabel, type WorkMode } from './work-mode.tsx'
 
 /**
  * One quiet line over the composer instead of a row of chips (owner's review): the model,
- * the branch with its counts, the permission mode — tap it for the session details sheet.
+ * the branch with its counts, the permission mode — tap it for the session details sheet. The
+ * model and its thinking mode are changed most: with `onModel` / `onVariant` each is its own
+ * press in the same line and opens its picker at once, not through the details (CO-02).
  */
 export function SessionContextLine({
   model,
@@ -22,6 +23,8 @@ export function SessionContextLine({
   work,
   disabled = false,
   onPress,
+  onModel,
+  onVariant,
 }: {
   model?: string
   /** The model's thinking mode (#759) by its variant id; the default one is not named. */
@@ -33,14 +36,25 @@ export function SessionContextLine({
   work?: WorkMode
   disabled?: boolean
   onPress?: () => void
+  /** The model's name opens the model picker. */
+  onModel?: () => void
+  /** The thinking mode opens its picker; given only when the model has modes to pick from. */
+  onVariant?: () => void
 }) {
   const t = useT()
   const theme = useTheme()
   const c = theme.colors
   const named = workModeLabel(work ?? (plan ? 'plan' : 'work'))
+  const thinking = variant && (onVariant || variant !== 'default') ? variantLabel(t, variant) : ''
+  const own = {
+    model: model && onModel ? model : '',
+    thinking: thinking && onVariant ? thinking : '',
+  }
   const parts = [
     named && t(named),
-    model && variant && variant !== 'default' ? `${model} · ${variantLabel(t, variant)}` : model,
+    !own.model && model && (thinking && !own.thinking ? `${model} · ${thinking}` : model),
+    // The mode before the branch: a long branch name is what gets cut, never the mode.
+    mode && t(MODE_KEY[mode]),
     git?.branch &&
       [
         git.branch,
@@ -49,34 +63,88 @@ export function SessionContextLine({
       ]
         .filter(Boolean)
         .join(' '),
-    mode && t(MODE_KEY[mode]),
   ].filter(Boolean)
-  if (parts.length === 0) return null
-  return (
+  if (parts.length === 0 && !own.model) return null
+  const pick = (label: string, value: string, onPick?: () => void) => (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={t('buffcode.contextDetails')}
+      accessibilityLabel={`${label}: ${value}`}
       disabled={disabled}
-      onPress={onPress}
+      onPress={onPick}
       style={({ pressed }) => ({
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 6,
-        paddingHorizontal: theme.space(4),
-        paddingVertical: 6,
-        opacity: disabled ? 0.5 : pressed ? 0.7 : 1,
+        gap: 2,
+        flexShrink: 1,
+        minHeight: 44,
+        opacity: pressed ? 0.7 : 1,
       })}
     >
-      <Text variant="caption" tone="muted" numberOfLines={1} style={{ flex: 1 }}>
-        {parts.join(' · ')}
+      <Text variant="caption" tone="fg2" numberOfLines={1} style={{ flexShrink: 1 }}>
+        {value}
       </Text>
-      <Icon name="chevronRight" size={14} color={c.mutedForeground} />
+      <Icon name="chevronDown" size={12} color={c.mutedForeground} />
     </Pressable>
+  )
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: theme.space(4),
+        paddingHorizontal: theme.space(4),
+        minHeight: 44,
+        opacity: disabled ? 0.5 : 1,
+      }}
+    >
+      {own.model ? pick(t('buffcode.model'), own.model, onModel) : null}
+      {own.thinking ? pick(t('buffcode.thinkingMode'), own.thinking, onVariant) : null}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t('buffcode.contextDetails')}
+        disabled={disabled}
+        onPress={onPress}
+        style={({ pressed }) => ({
+          flex: 1,
+          minHeight: 44,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'flex-end',
+          gap: 6,
+          opacity: pressed ? 0.7 : 1,
+        })}
+      >
+        <Text
+          variant="caption"
+          tone="muted"
+          numberOfLines={1}
+          style={{ flexShrink: 1, ...(own.model ? {} : { flex: 1 }) }}
+        >
+          {/* Nothing to say of the chat (a cloud one): the press is named, not a lone «›». */}
+          {parts.join(' · ') || t('buffcode.contextDetails')}
+        </Text>
+        <Icon name="chevronRight" size={14} color={c.mutedForeground} />
+      </Pressable>
+    </View>
   )
 }
 
-/** The floating «to the latest message» button, shown while the timeline is scrolled up. */
-export function JumpToLatest({ onPress }: { onPress?: () => void }) {
+/**
+ * The way back to the latest message, shown while the timeline is scrolled up: a strip of the
+ * page's own colour along the list's lower edge with the button in its middle, so the button
+ * never lies on a row's text or its actions (FF-09, R2-20). A dot says something new arrived below.
+ */
+export function JumpToLatest({
+  fresh = false,
+  found = false,
+  onPress,
+}: {
+  fresh?: boolean
+  /** The strip leads to a found message the view was not taken to, not to the chat's end. */
+  found?: boolean
+  onPress?: () => void
+}) {
+  const label = found ? 'buffcode.toFound' : fresh ? 'buffcode.toLatestFresh' : 'buffcode.toLatest'
   const t = useT()
   const theme = useTheme()
   const c = theme.colors
@@ -84,53 +152,44 @@ export function JumpToLatest({ onPress }: { onPress?: () => void }) {
     <View
       style={{
         position: 'absolute',
-        right: theme.space(4),
-        bottom: theme.space(3),
-        alignItems: 'flex-end',
+        left: 0,
+        right: 0,
+        bottom: 0,
+        alignItems: 'center',
+        paddingVertical: theme.space(1),
+        backgroundColor: c.background,
+        borderTopWidth: 1,
+        borderTopColor: c.border,
       }}
     >
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={t('buffcode.toLatest')}
+        accessibilityLabel={t(label)}
         onPress={onPress}
+        hitSlop={6}
         style={({ pressed }) => ({
-          width: 40,
-          height: 40,
-          borderRadius: 20,
-          backgroundColor: c.foreground,
+          flexDirection: 'row',
           alignItems: 'center',
-          justifyContent: 'center',
-          opacity: pressed ? 0.8 : 0.92,
+          gap: theme.space(1),
+          height: 36,
+          paddingHorizontal: theme.space(3),
+          borderRadius: 18,
+          opacity: pressed ? 0.7 : 1,
         })}
       >
-        <Icon name="arrowDown" size={18} color={c.background} strokeWidth={2.25} />
-      </Pressable>
-    </View>
-  )
-}
-
-/**
- * Under the latest turn while the machine works on it (#742): the brand's breathing brain,
- * «Working…» and how long the turn has run — as the window's «Working» and Ask's «thinking» line.
- * Stays until the turn ends: the phone sees the answer in snapshots, and a pause between them
- * must not read as a stall.
- */
-export function WorkingLine({ elapsed }: { elapsed?: string }) {
-  const t = useT()
-  return (
-    <View
-      accessibilityLiveRegion="polite"
-      style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}
-    >
-      <Spinner />
-      <Text variant="label" tone="muted">
-        {t('buffcode.working')}
-      </Text>
-      {elapsed && (
-        <Text variant="mono" tone="muted">
-          {elapsed}
+        {fresh && !found && (
+          <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: c.primary }} />
+        )}
+        <Icon
+          name={found ? 'search' : 'arrowDown'}
+          size={16}
+          color={c.mutedForeground}
+          strokeWidth={2.25}
+        />
+        <Text variant="label" tone="muted">
+          {t(label)}
         </Text>
-      )}
+      </Pressable>
     </View>
   )
 }

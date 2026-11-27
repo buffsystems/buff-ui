@@ -1,13 +1,19 @@
 /** @jsxRuntime automatic */
-import { Fragment, useState, type ReactNode } from 'react'
-import { ScrollView, View } from 'react-native'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Animated, ScrollView, View, type LayoutChangeEvent } from 'react-native'
 import { Button, IconButton } from '../../Button.tsx'
 import { useKeyboardShown } from '../../keyboard.ts'
-import { useFollowEnd } from '../../follow-end.ts'
+import { OwnChange, useFollowEnd } from '../../follow-end.ts'
+import { NATIVE_DRIVER } from '../../motion.ts'
 import { useNearTop } from '../../near-top.ts'
+import { ConfirmSheet } from '../../Sheet.tsx'
 import type { Attachment, Install, InstallStatus } from '../../model.ts'
 import type { Download } from '../../download.ts'
+import { Callout } from '../../Feedback.tsx'
+import { COLUMN, column, useWide } from '../../wide.ts'
 import { useT, useTheme } from '../../theme.tsx'
+import '../../strings/account.ts'
+import { useChatAnnouncements } from './announce.ts'
 import { Composer } from './composer.tsx'
 import { QueuedMessages, type QueuedMessage } from './queue.tsx'
 import { GoalBar } from './goal-bar.tsx'
@@ -33,20 +39,18 @@ import type {
   TrustItem,
   Usage,
 } from './model.ts'
-import { QuestionDock } from './question-dock.tsx'
+import { PlanDock, QuestionDock } from './question-dock.tsx'
 import {
   JumpToLatest,
   ReadOnlyNote,
   SessionContextLine,
   WaitingAboveNote,
-  WorkingLine,
 } from './session-parts.tsx'
 import { isLive, MachineShell } from './shell.tsx'
 import { SubagentsLine, SubagentsSheet } from './subagents.tsx'
 import { TimelinePart } from './timeline-parts.tsx'
-import { foldTools, ToolGroup } from './tool-group.tsx'
 import { ChangesView, UsageView } from './changes-usage.tsx'
-import { ViewSwitcher, type SessionView } from './views.tsx'
+import { sessionViews, ViewSwitcher, type SessionView } from './views.tsx'
 import type { WorkMode } from './work-mode.tsx'
 
 export interface SessionScreenProps {
@@ -109,6 +113,10 @@ export interface SessionScreenProps {
   onBack?: () => void
   onMenu?: () => void
   onDetails?: () => void
+  /** The model's name in the context line opens the model picker (CO-02). */
+  onModel?: () => void
+  /** The thinking mode in the context line opens its picker; absent — the model has none. */
+  onVariant?: () => void
   /** The work mode (#894): Work, Plan, Setup — named in the context line, switched in the details. */
   work?: WorkMode
   onView?: (view: SessionView) => void
@@ -141,7 +149,6 @@ export interface SessionScreenProps {
   onAddFileToChat?: () => void
   onCommands?: () => void
   onPickCommand?: (name: string) => void
-  onModel?: () => void
   onMode?: () => void
   onGit?: () => void
   onTrustCheck?: () => void
@@ -165,6 +172,18 @@ export interface SessionScreenProps {
   onOpenCompaction?: (id: string) => void
   /** «Show all» under an item the timeline holds only the start of (#903). */
   onShowAll?: (item: TimelineItem) => void
+  /** «Отменить» beside «Сохранено в память» (#972); `id` — the memory item. */
+  onForgetMemory?: (id: string) => void
+  /** The plan's limit as the chat says it (#972): a line, and whether a new message is taken. */
+  limit?: { text: string; lead?: string; closed: boolean }
+  /** «Использование» beside that line: the account's usage page. */
+  onLimitUsage?: () => void
+  /** «Повторить» under a stopped or failed turn (#972); `id` — its activity item. */
+  onRetry?: (id: string) => void
+  /** A message is on its way to the machine: another is not sent until it is taken. */
+  sending?: boolean
+  /** The message the chat is opened at (a search's hit): shown instead of the chat's end. */
+  focusItem?: string
   /** Copy a message (#947): its text or Markdown. */
   onCopyMessage?: (text: string) => void
   /** Share a message (#947): a public link with this message picked. */
@@ -199,6 +218,7 @@ function DockView({
     case 'permission':
       return <PermissionDock request={dock.request} disabled={disabled} onDecide={onDecide} />
     case 'question':
+      if (dock.plan) return <PlanDock disabled={disabled} onReply={onReply} />
       return (
         <QuestionDock
           // A new question starts clean: the picks of the last one do not carry over.
@@ -239,9 +259,35 @@ export function SessionScreen(p: SessionScreenProps) {
   const live = isLive(p.status)
   const view = p.view ?? 'session'
   const keyboard = useKeyboardShown()
+  useChatAnnouncements(tr, p.running ?? false, !!p.dock, p.items)
   // The timeline opens at the latest message, keeps up with the agent while the reader is at the
   // bottom (#703) and offers a way back to it once scrolled up.
-  const follow = useFollowEnd(p.initialScroll === 'top' ? 'top' : 'end')
+  const follow = useFollowEnd(p.initialScroll === 'top' || p.focusItem ? 'top' : 'end')
+  // A chat opened from a found place (C2-04) shows that message, once it is in the list.
+  const focusAt = p.focusItem
+    ? p.items.findIndex((i) => i.id === p.focusItem || i.id.startsWith(`${p.focusItem}:`))
+    : -1
+  // Once: the reader is taken to the found place when the chat opens, not thrown there again
+  // when the row that shows it changes or a page they loaded later brings it (C4-05).
+  const placed = useRef(false)
+  /** Where a found message is, when the view was not taken to it; the strip leads there. */
+  const [foundAt, setFoundAt] = useState<number | null>(null)
+  // The found message is marked for a moment (C3-05): a tint that fades.
+  const mark = useRef(new Animated.Value(0)).current
+  // The host gave the place up (the message is gone, or too far back): the chat shows its end.
+  const hadFocus = useRef(!!p.focusItem)
+  useEffect(() => {
+    if (hadFocus.current && !p.focusItem) follow.toEnd()
+    hadFocus.current = !!p.focusItem
+  })
+  // An earlier page landing above is not «something new below» (C3-06) — while it loads and as
+  // it lands.
+  const earlier = p.loadingEarlier ?? false
+  const settle = useRef(follow.settle)
+  settle.current = follow.settle
+  useEffect(() => {
+    settle.current()
+  }, [earlier])
   const top = useNearTop(p.loadingEarlier ? undefined : p.onEarlier)
   const part = (item: TimelineItem) => (
     <TimelinePart
@@ -254,12 +300,18 @@ export function SessionScreen(p: SessionScreenProps) {
       onShowAll={p.onShowAll}
       onCopyMessage={p.onCopyMessage}
       onShareMessage={p.onShareMessage}
+      {...(p.working?.elapsed ? { elapsed: p.working.elapsed } : {})}
+      {...(p.onForgetMemory && !p.readOnly ? { onForgetMemory: p.onForgetMemory } : {})}
     />
   )
   // The working subagents (#762): the composer's icon and its list.
   const working = (p.subagents ?? []).filter((x) => x.status === 'running')
   const [subagentsOpen, setSubagentsOpen] = useState(false)
-  const body = () => {
+  // The side chat is a copy made at a press: it is said first what the press makes (IA-09).
+  const [sideAsked, setSideAsked] = useState(false)
+  const { wide, twoPane } = useWide()
+  /** What a chat opens beside itself: the changes, a file, the terminal, the usage. */
+  const pane = (): ReactNode => {
     if (view === 'changes')
       return (
         <ChangesView
@@ -289,9 +341,14 @@ export function SessionScreen(p: SessionScreenProps) {
           onAddToChat={p.onAddFileToChat}
         />
       ) : (
-        <FilesView nodes={p.nodes ?? []} loading={p.loading} onOpen={p.onOpenFile} />
+        <FilesView
+          nodes={p.nodes ?? []}
+          loading={p.loading}
+          cloud={p.install.cloud}
+          onOpen={p.onOpenFile}
+        />
       )
-    if (view === 'terminal')
+    if (view === 'terminal' && !p.install.cloud)
       return (
         <TerminalView
           lines={p.terminal ?? []}
@@ -303,7 +360,10 @@ export function SessionScreen(p: SessionScreenProps) {
           onInterrupt={p.onTerminalInterrupt}
         />
       )
-    if (view === 'usage' && p.usage) return <UsageView usage={p.usage} />
+    if (view === 'usage' && p.usage) return <UsageView usage={p.usage} plain={p.install.cloud} />
+    return null
+  }
+  const chat = () => {
     return (
       <View style={{ flex: 1 }}>
         <View style={{ flex: 1 }}>
@@ -320,8 +380,12 @@ export function SessionScreen(p: SessionScreenProps) {
               follow.onScroll(e)
               top.onScroll(e)
             }}
-            onScrollBeginDrag={top.onScrollBeginDrag}
+            onScrollBeginDrag={() => {
+              follow.onScrollBeginDrag()
+              top.onScrollBeginDrag()
+            }}
             onContentSizeChange={follow.onContentSizeChange}
+            onLayout={follow.onLayout}
             // An earlier page lands above: the message being read stays where it was (#766).
             maintainVisibleContentPosition={{ minIndexForVisible: 1 }}
           >
@@ -336,17 +400,85 @@ export function SessionScreen(p: SessionScreenProps) {
                 {tr('buffcode.older')}
               </Button>
             )}
-            {foldTools(p.items).map((item) =>
-              item.kind === 'tools' ? (
-                <ToolGroup key={item.id} items={item.items} render={part} />
-              ) : (
-                <Fragment key={item.id}>{part(item)}</Fragment>
-              ),
-            )}
-            {/* A dock waiting for the person takes the place of the working line. */}
-            {p.working && !p.dock && <WorkingLine elapsed={p.working.elapsed} />}
+            <OwnChange.Provider value={follow.own}>
+              {/* Every row sits in a View of its own, so the row a found message is shown by is
+                  not re-created when it is found — what was opened in it stays open (C5-07). */}
+              {p.items.map((item, i) => (
+                <View
+                  key={item.id}
+                  {...(i === focusAt
+                    ? {
+                        onLayout: (e: LayoutChangeEvent) => {
+                          if (placed.current) return
+                          placed.current = true
+                          mark.setValue(1)
+                          // The reader already took the list in hand while pages were read
+                          // (C4-04): the place is theirs. The mark stays on the row, so coming
+                          // to it they see what was found.
+                          // …and the strip offers the way to it (C7-05): said in words, for a
+                          // screen reader too, not by colour alone.
+                          if (follow.inHand()) return setFoundAt(e.nativeEvent.layout.y)
+                          follow.goTo(e.nativeEvent.layout.y)
+                          Animated.timing(mark, {
+                            toValue: 0,
+                            duration: 1800,
+                            delay: 600,
+                            useNativeDriver: NATIVE_DRIVER,
+                          }).start()
+                        },
+                      }
+                    : {})}
+                >
+                  {i === focusAt && (
+                    <Animated.View
+                      pointerEvents="none"
+                      style={{
+                        position: 'absolute',
+                        top: -t.space(2),
+                        right: -t.space(2),
+                        bottom: -t.space(2),
+                        left: -t.space(2),
+                        borderRadius: t.radius.md,
+                        backgroundColor: t.colors.brandSoft,
+                        opacity: mark,
+                      }}
+                    />
+                  )}
+                  {part(item)}
+                </View>
+              ))}
+              {/* Under the turn, where the reading of a stopped answer ends — not over it. */}
+              {retried && (
+                <View style={{ alignItems: 'flex-start' }}>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    leadingIcon="refreshCw"
+                    onPress={() => (follow.sent(), p.onRetry?.(retried.id))}
+                  >
+                    {tr('common.retry')}
+                  </Button>
+                </View>
+              )}
+            </OwnChange.Provider>
           </ScrollView>
-          {!follow.atEnd && <JumpToLatest onPress={follow.toEnd} />}
+          {foundAt !== null ? (
+            <JumpToLatest
+              found
+              onPress={() => {
+                follow.goTo(foundAt)
+                setFoundAt(null)
+                Animated.timing(mark, {
+                  toValue: 0,
+                  duration: 1800,
+                  delay: 600,
+                  useNativeDriver: NATIVE_DRIVER,
+                }).start()
+              }}
+            />
+          ) : (
+            !follow.atEnd && <JumpToLatest fresh={follow.fresh} onPress={follow.toEnd} />
+          )}
         </View>
         {p.trust && p.trust.length > 0 && (
           <TrustStrip
@@ -386,7 +518,14 @@ export function SessionScreen(p: SessionScreenProps) {
             onPick={p.onPickCommand}
           />
         )}
-        <View style={{ borderTopWidth: 1, borderTopColor: t.colors.border }}>
+        {/* In a reading column the composer's box is its own edge: a rule as wide as the column
+            under a header's rule as wide as the window read as two grids (C2-11). */}
+        <View
+          style={{
+            borderTopWidth: wide && !twoPane ? 0 : 1,
+            borderTopColor: t.colors.border,
+          }}
+        >
           {p.readOnly ? (
             <ReadOnlyNote />
           ) : p.dock ? (
@@ -411,12 +550,16 @@ export function SessionScreen(p: SessionScreenProps) {
               <SessionContextLine
                 model={p.model}
                 variant={p.variant}
-                git={p.git}
+                // The branch has its own chip over this line where git can be opened: said once
+                // (seen on a paired computer — «master» stood twice, a line apart).
+                {...(p.git && !p.onGit ? { git: p.git } : {})}
                 mode={p.mode}
                 plan={p.plan ?? false}
                 {...(p.work ? { work: p.work } : {})}
                 disabled={!live}
                 onPress={p.onDetails}
+                {...(p.onModel ? { onModel: p.onModel } : {})}
+                {...(p.onVariant ? { onVariant: p.onVariant } : {})}
               />
               <QueuedMessages
                 items={p.queued ?? []}
@@ -424,33 +567,76 @@ export function SessionScreen(p: SessionScreenProps) {
                 onCancel={p.onQueuedCancel}
                 onSendNow={p.onQueuedSend}
               />
-              <Composer
-                value={p.prompt}
-                running={p.running}
-                disabled={!live}
-                attachments={p.attachments}
-                onChange={p.onPrompt}
-                onSend={p.onSend}
-                onStop={p.onStop}
-                onAttach={p.onAttach}
-                onRemoveAttachment={p.onRemoveAttachment}
-                onCommands={p.onCommands}
-                {...(p.mode ? { mode: p.mode, plan: p.plan ?? false, onMode: p.onDetails } : {})}
-                subagents={working.length}
-                onSubagents={() => setSubagentsOpen(true)}
-              />
+              {/* The plan's limit, where the person is (SE-02, R2-14): close to its end, or used
+                  up — then with the reason a message is not taken. */}
+              {p.limit && (
+                <View style={{ paddingHorizontal: t.space(3), paddingTop: t.space(2) }}>
+                  <Callout
+                    tone="warn"
+                    icon="zap"
+                    title={p.limit.text}
+                    action={
+                      p.onLimitUsage ? (
+                        <Button size="sm" variant="outline" onPress={p.onLimitUsage}>
+                          {tr('account.usage')}
+                        </Button>
+                      ) : undefined
+                    }
+                  >
+                    {p.limit.lead ?? ''}
+                  </Callout>
+                </View>
+              )}
+              {/* A reading period (R2-31): the notice above says why; a box that takes text and
+                  sends nothing would contradict it. */}
+              {!p.install.reading && (
+                <Composer
+                  value={p.prompt}
+                  running={p.running}
+                  disabled={!live}
+                  blocked={p.limit?.closed ?? false}
+                  // A send on its way makes the button wait (C5-05) — it is still a send button.
+                  sending={p.sending ?? false}
+                  attachments={p.attachments}
+                  onChange={p.onPrompt}
+                  // The person's own send takes the view to the new message (CH-06).
+                  onSend={() => (follow.sent(), p.onSend?.())}
+                  onStop={p.onStop}
+                  onAttach={p.onAttach}
+                  onRemoveAttachment={p.onRemoveAttachment}
+                  onCommands={p.onCommands}
+                  {...(p.mode && !p.install.cloud
+                    ? { mode: p.mode, plan: p.plan ?? false, onMode: p.onDetails }
+                    : {})}
+                  subagents={working.length}
+                  onSubagents={() => setSubagentsOpen(true)}
+                />
+              )}
             </>
           )}
         </View>
       </View>
     )
   }
+  const opened = pane()
+  // The newest turn, stopped or failed, may be asked again (the host marks it).
+  const retried =
+    p.onRetry && !p.readOnly && live
+      ? [...p.items].reverse().find((item) => item.kind === 'activity' && item.retry)
+      : undefined
+  const views = sessionViews(p.install.cloud)
+  const beside = twoPane && opened !== null
   return (
     <MachineShell
       install={p.install}
       status={p.status}
       title={p.session.title}
-      subtitle={`${p.project.name} · ${p.install.name}`}
+      // A cloud machine's folder goes by its Linux user's name: «user» says nothing (IA-08).
+      subtitle={
+        p.install.cloud || !p.project.name
+          ? p.install.name
+          : `${p.project.name} · ${p.install.name}`
+      }
       onBack={p.onBack}
       onMenu={p.onMenu}
       onRepair={p.onRepair}
@@ -459,18 +645,81 @@ export function SessionScreen(p: SessionScreenProps) {
         <IconButton
           icon="messageSquare"
           label={tr('buffcode.sideTitle')}
-          onPress={p.onSide}
+          onPress={() => setSideAsked(true)}
           disabled={!live}
         />
       }
     >
-      <ViewSwitcher
-        current={view}
-        changes={p.changes?.length}
-        onSelect={p.onView}
-        onMore={p.onMore}
-      />
-      {body()}
+      {/* With two panes the strip is the right pane's own; else it heads the one column. */}
+      {!beside && (
+        <View style={{ borderBottomWidth: 1, borderBottomColor: t.colors.border }}>
+          <View style={column(wide)}>
+            <ViewSwitcher
+              bare
+              current={view}
+              views={views}
+              changes={p.changes?.length}
+              onSelect={p.onView}
+              onMore={p.onMore}
+            />
+          </View>
+        </View>
+      )}
+      {/* A phone shows one thing at a time. A wide window (FF-08, CH-09) keeps the transcript and
+          shows what was opened beside it; alone, the transcript keeps a reading width (IA-06).
+          The tree keeps ONE shape, and a chat that gave way to a file is hidden, not removed:
+          its place in the list and what was opened in it are there on return (R2-23). */}
+      <View style={{ flex: 1, flexDirection: 'row', justifyContent: 'center' }}>
+        <View
+          style={
+            opened !== null && !twoPane
+              ? { display: 'none' }
+              : { flex: 1, ...(opened === null && wide ? { maxWidth: COLUMN } : {}) }
+          }
+        >
+          {chat()}
+        </View>
+        {opened !== null && (
+          <View
+            style={{
+              flex: 1,
+              // Alone on a wide window, what was opened keeps the reading column too — the
+              // tabs over it do, and a list edge to edge under them read as another screen.
+              ...(wide && !twoPane ? { maxWidth: COLUMN } : {}),
+              ...(twoPane ? { borderLeftWidth: 1, borderLeftColor: t.colors.border } : {}),
+            }}
+          >
+            {beside && (
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <View style={{ flex: 1 }}>
+                  <ViewSwitcher
+                    current={view}
+                    views={views.filter((v) => v !== 'session')}
+                    changes={p.changes?.length}
+                    onSelect={p.onView}
+                    onMore={p.onMore}
+                  />
+                </View>
+                <IconButton
+                  icon="x"
+                  label={tr('common.close')}
+                  onPress={() => p.onView?.('session')}
+                />
+              </View>
+            )}
+            {opened}
+          </View>
+        )}
+      </View>
+      {sideAsked && (
+        <ConfirmSheet
+          title={tr('buffcode.sideTitle')}
+          text={tr('buffcode.sideAskText')}
+          confirmLabel={tr('buffcode.sideOpen')}
+          onConfirm={() => (setSideAsked(false), p.onSide?.())}
+          onClose={() => setSideAsked(false)}
+        />
+      )}
       {subagentsOpen && working.length > 0 && (
         <SubagentsSheet
           subagents={working}

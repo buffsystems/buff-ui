@@ -12,14 +12,28 @@ const ICON: Record<ToastKind, LucideIcon> = {
   info: Info,
 }
 
-/** The stack of toasts. Mount it once at the app root. */
-export function Toaster({ closeLabel: closeLabelProp }: { closeLabel?: string }) {
+/**
+ * The stack of toasts. Mount it once at the app root. By default it stands in the bottom
+ * corner; `placement="top"` puts it under the top bar, centred — for a screen whose bottom edge
+ * holds controls a toast must not lie on (a chat's composer).
+ */
+export function Toaster({
+  closeLabel: closeLabelProp,
+  placement = 'bottom',
+}: {
+  closeLabel?: string
+  placement?: 'bottom' | 'top'
+}) {
   const words = useWords()
   const closeLabel = closeLabelProp ?? words.close
   const items = useSyncExternalStore(subscribeToasts, currentToasts, currentToasts)
   if (!items.length) return null
   return createPortal(
-    <div className="ui-toaster" role="status" aria-live="polite">
+    <div
+      className={placement === 'top' ? 'ui-toaster ui-toaster--top' : 'ui-toaster'}
+      role="status"
+      aria-live="polite"
+    >
       {items.map((t) => {
         const Icon = ICON[t.kind]
         return (

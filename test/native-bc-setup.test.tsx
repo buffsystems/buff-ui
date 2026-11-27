@@ -59,7 +59,7 @@ test('the drawer has Setup among the machine places and opens it', () => {
       />,
     ),
   )
-  fireEvent.click(screen.getByText('Настройка'))
+  fireEvent.click(screen.getByText('Самонастройка'))
   expect(picked).toEqual(['setup'])
   expect(screen.getByText('Настройки')).toBeTruthy()
 })
@@ -75,8 +75,8 @@ test("a project's session list has no Setup group and no way into the mode", () 
       />,
     ),
   )
-  expect(screen.queryByText('Настройка')).toBeNull()
-  expect(screen.queryByLabelText('Новая настройка')).toBeNull()
+  expect(screen.queryByText('Самонастройка')).toBeNull()
+  expect(screen.queryByLabelText('Новая самонастройка')).toBeNull()
   expect(screen.getByText('billing-service')).toBeTruthy()
 })
 
@@ -97,9 +97,9 @@ test('the Setup place lists the machine’s setup sessions with their projects; 
   fireEvent.click(screen.getByLabelText('Открыть меню'))
   expect(started).toBe(10)
   started = 0
-  expect(screen.getByText('Настройка')).toBeTruthy()
+  expect(screen.getByText('Самонастройка')).toBeTruthy()
   expect(screen.getByText(/billing-service/)).toBeTruthy()
-  fireEvent.click(screen.getByLabelText('Новая настройка'))
+  fireEvent.click(screen.getByLabelText('Новая самонастройка'))
   expect(started).toBe(1)
 })
 
@@ -128,12 +128,12 @@ test('a new setup: the model, its thinking mode, the context window and the perm
       />,
     ),
   )
-  expect(screen.getByText('Новая настройка')).toBeTruthy()
+  expect(screen.getByText('Новая самонастройка')).toBeTruthy()
   for (const label of ['Модель', 'Режим размышлений', 'Окно контекста', 'Режим разрешений'])
     expect(screen.getByText(new RegExp(`^${label}`))).toBeTruthy()
   for (const hidden of ['Проект', 'Агент', 'План']) expect(screen.queryByText(hidden)).toBeNull()
   expect(screen.queryByText('billing-service')).toBeNull()
-  fireEvent.click(screen.getByText('Начать сессию'))
+  fireEvent.click(screen.getByText('Начать чат'))
   expect(begun).toBe(1)
 })
 
@@ -149,4 +149,30 @@ test('a new setup on a machine without a project cannot start and says why', () 
     ),
   )
   expect(screen.getByText(/откройте в Buff Code хотя бы один проект/)).toBeTruthy()
+})
+
+test('a model without a provider to name — a cloud machine’s tier — shows its name alone (#965)', () => {
+  const { unmount } = render(
+    wrap(
+      <NewSessionScreen
+        install={machine}
+        status={online}
+        project={project}
+        model={{ id: 'gw/fast', name: 'Быстрая' }}
+      />,
+    ),
+  )
+  expect(screen.getByText('Быстрая')).toBeTruthy()
+  unmount()
+  render(
+    wrap(
+      <NewSessionScreen
+        install={machine}
+        status={online}
+        project={project}
+        model={{ id: 'x', name: 'Buff Large', provider: 'buff' }}
+      />,
+    ),
+  )
+  expect(screen.getByText('Buff Large · buff')).toBeTruthy()
 })

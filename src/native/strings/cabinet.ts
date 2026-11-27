@@ -16,14 +16,15 @@ export const S = defineStrings({
   'cabinet.aiContext': { ru: 'Контекст', en: 'Context' },
   'cabinet.aiDefault': { ru: 'По умолчанию ({value})', en: 'Default ({value})' },
   'cabinet.aiNoteForm': {
-    ru: 'Для этой сессии; не задано — как в настройках.',
-    en: 'For this session; unset — as in the settings.',
+    ru: 'Для этого чата; не задано — как в настройках.',
+    en: 'For this chat; unset — as in the settings.',
   },
   'cabinet.aiNoteSession': {
-    ru: 'Применится со следующего запуска; запись останется в сессии.',
-    en: 'Applies from the next run; the record stays in the session.',
+    ru: 'Применится со следующего запуска; запись останется в чате.',
+    en: 'Applies from the next run; the record stays in the chat.',
   },
-  'cabinet.aiModeTitle': { ru: 'Режим ИИ сессии', en: 'The session’s AI mode' },
+  'cabinet.aiModeTitle': { ru: 'Режим ИИ чата', en: 'The chat’s AI mode' },
+  // The pipeline's own setting, named as the cabinet's web names it (the same flag, #904).
   'cabinet.aiSubagents': {
     ru: 'Рекомендовать модели субагентов',
     en: 'Advise the model to use subagents',
@@ -56,13 +57,14 @@ export const S = defineStrings({
   'cabinet.attachCamera': { ru: 'Снять фото', en: 'Take a photo' },
   'cabinet.attachGallery': { ru: 'Из галереи', en: 'From the gallery' },
   'cabinet.attachFile': { ru: 'Файл', en: 'A file' },
+  'cabinet.attachPaste': { ru: 'Картинка из буфера обмена', en: 'A picture from the clipboard' },
   'cabinet.noPictures': {
     ru: 'Модель «{model}» не видит картинки',
     en: 'The model «{model}» does not see pictures',
   },
   'cabinet.noPicturesHere': {
-    ru: 'Модель этого диалога не видит картинки',
-    en: 'This dialog’s model does not see pictures',
+    ru: 'Модель этого чата не видит картинки',
+    en: 'This chat’s model does not see pictures',
   },
   'cabinet.attachments': { ru: 'Вложения', en: 'Attachments' },
   'cabinet.remove': { ru: 'Убрать', en: 'Remove' },

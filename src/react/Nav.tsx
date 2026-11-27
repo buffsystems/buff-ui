@@ -5,20 +5,33 @@ import { ChevronRight } from 'lucide-react'
 import { Slot, Slottable } from '@radix-ui/react-slot'
 import { cx } from './cx.ts'
 
-/** Side navigation. `onCard`: the menu sits on a card (a settings dialog), not on the rail. */
+/**
+ * Side navigation. `onCard`: the menu sits on a card (a settings dialog), not on the rail.
+ * `density="pointer"`: rows as tall as the pointer needs (36px under a mouse, 44px under a finger).
+ */
 export function Nav({
   label,
   onCard = false,
+  density = 'touch',
   className,
   children,
 }: {
   label?: string
   onCard?: boolean
+  density?: 'touch' | 'pointer'
   className?: string
   children: ReactNode
 }) {
   return (
-    <nav aria-label={label} className={cx('ui-nav', onCard && 'ui-nav--on-card', className)}>
+    <nav
+      aria-label={label}
+      className={cx(
+        'ui-nav',
+        onCard && 'ui-nav--on-card',
+        density === 'pointer' && 'ui-nav--pointer',
+        className,
+      )}
+    >
       {children}
     </nav>
   )

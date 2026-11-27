@@ -46,6 +46,10 @@
     transition-property: color, background-color;
     transition-duration: 150ms;
   }
+  /* An app's own sidebar (#969): rows as tall as the pointer needs — 36px under a mouse. */
+  .ui-nav--pointer .ui-nav-item {
+    min-height: var(--control-h);
+  }
   .ui-nav-item > svg {
     flex-shrink: 0;
     width: 1rem;

@@ -46,12 +46,14 @@ const wrap = (children: ReactNode, locale: Locale = 'ru') => (
 const TITLES = {
   ru: [
     'Buff Code — с телефона',
+    'Настраивает себя сам',
     'База знаний команды',
     'Решения принимаете вы',
     'Подключение — по QR-⁠коду',
   ],
   en: [
     'Buff Code from your phone',
+    'It sets itself up',
     'Your team’s knowledge base',
     'You make the decisions',
     'Connect with a QR code',
@@ -63,17 +65,18 @@ const sleep = (ms: number) => act(() => new Promise<void>((r) => setTimeout(r, m
 const card = () => screen.getByRole('progressbar').getAttribute('aria-label')
 
 test.each(['ru', 'en'] as const)(
-  'the buttons go through the four cards and back (%s)',
+  'the buttons go through the five cards and back (%s)',
   (locale) => {
     const [next, back] = locale === 'ru' ? ['Дальше', 'Назад'] : ['Next', 'Back']
     render(wrap(<TourScreen autoAdvance={false} />, locale))
     expect(screen.getByText(locale === 'ru' ? /ИИ-агенты пишут код/ : /AI agents write the code/))
     for (const [i, title] of TITLES[locale].entries()) {
       shows(title)
-      if (i < 3) press(next)
+      if (i < 4) press(next)
     }
     press(back)
-    shows(TITLES[locale][2]!)
+    shows(TITLES[locale][3]!)
+    press(back)
     press(back)
     press(back)
     press(back)
@@ -89,7 +92,7 @@ test('a tap on the card goes on, and past the last card closes the tour', () => 
     fireEvent.click(screen.getByTestId('tour-card'))
   }
   expect(closed).toHaveBeenCalledTimes(1)
-  shows(TITLES.ru[3]!)
+  shows(TITLES.ru[4]!)
 })
 
 test('the demo, connecting and «Skip» are on every card', () => {
@@ -108,9 +111,9 @@ test('the demo, connecting and «Skip» are on every card', () => {
     press('Посмотреть демо')
     press('Подключить')
     press('Пропустить')
-    if (i < 3) press('Дальше')
+    if (i < 4) press('Дальше')
   }
-  expect(done).toEqual(Array(4).fill(['demo', 'connect', 'close']).flat())
+  expect(done).toEqual(Array(5).fill(['demo', 'connect', 'close']).flat())
   expect(screen.getByText(/Или посмотрите демо — без регистрации/)).toBeTruthy()
 })
 
@@ -121,11 +124,43 @@ test('a build without the demo offers connecting only and does not speak of the 
   expect(screen.queryByText(/демо/)).toBeNull()
 })
 
+test('a build with accounts offers the sign-in on every card and names it on the last (#965)', () => {
+  const done: string[] = []
+  render(
+    wrap(
+      <TourScreen
+        autoAdvance={false}
+        onConnect={() => done.push('connect')}
+        onSignIn={() => done.push('sign-in')}
+      />,
+    ),
+  )
+  expect(screen.queryByText(/войдите в аккаунт/)).toBeNull()
+  for (const [i] of TITLES.ru.entries()) {
+    press('Войти в аккаунт')
+    if (i < 4) press('Дальше')
+  }
+  expect(done).toEqual(Array(5).fill('sign-in'))
+  expect(screen.getByText(/Или войдите в аккаунт — агент работает в облаке/)).toBeTruthy()
+})
+
+test('the sign-in in English; a build without accounts does not offer it', () => {
+  const { unmount } = render(
+    wrap(<TourScreen autoAdvance={false} onSignIn={() => undefined} />, 'en'),
+  )
+  expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy()
+  unmount()
+  render(wrap(<TourScreen autoAdvance={false} />, 'en'))
+  expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull()
+  for (const _ of TITLES.en.slice(1)) press('Next')
+  expect(screen.queryByText(/sign in/i)).toBeNull()
+})
+
 test('with «reduce motion» cards wait for the person: no clock, nothing to pause', async () => {
   motion.reduce = true
   render(wrap(<TourScreen cardMs={100} />))
   await sleep(400)
-  expect(card()).toBe('Карточка 1 из 4')
+  expect(card()).toBe('Карточка 1 из 5')
   expect(screen.queryByRole('button', { name: 'Пауза' })).toBeNull()
 })
 
@@ -183,7 +218,7 @@ test('a card that runs out turns to the next, which starts its own six seconds',
   const clock = await clocked()
   expect(clock.last()).toMatchObject({ duration: 6000, running: true })
   act(() => clock.last().finish())
-  expect(card()).toBe('Карточка 2 из 4')
+  expect(card()).toBe('Карточка 2 из 5')
   expect(clock.runs.length).toBe(2)
   expect(clock.last()).toMatchObject({ duration: 6000, running: true })
 })
@@ -197,14 +232,14 @@ test('«Pause» stops the clock where it is and «Play» runs the rest of the ca
   press('Продолжить')
   expect(clock.runs.length).toBe(2)
   expect(clock.last()).toMatchObject({ duration: 3000, running: true })
-  expect(card()).toBe('Карточка 1 из 4')
+  expect(card()).toBe('Карточка 1 из 5')
 })
 
 test('a card turned while paused waits at its start', async () => {
   const clock = await clocked()
   press('Пауза')
   press('Дальше')
-  expect(card()).toBe('Карточка 2 из 4')
+  expect(card()).toBe('Карточка 2 из 5')
   expect(clock.runs.length).toBe(1)
   press('Продолжить')
   expect(clock.last()).toMatchObject({ duration: 6000, running: true })
@@ -214,16 +249,16 @@ test('back on the first card starts its time again', async () => {
   const clock = await clocked()
   clock.at(0.5)
   press('Назад')
-  expect(card()).toBe('Карточка 1 из 4')
+  expect(card()).toBe('Карточка 1 из 5')
   expect(clock.last()).toMatchObject({ duration: 6000, running: true })
 })
 
 test('the last card stays when its time runs out: no close, and nothing left to pause', async () => {
   const closed = vi.fn()
   const clock = await clocked(closed)
-  for (let i = 0; i < 4; i++) act(() => clock.last().finish())
-  expect(card()).toBe('Карточка 4 из 4')
-  expect(clock.runs.length).toBe(4)
+  for (let i = 0; i < 5; i++) act(() => clock.last().finish())
+  expect(card()).toBe('Карточка 5 из 5')
+  expect(clock.runs.length).toBe(5)
   expect(clock.last().running).toBe(false)
   expect(screen.queryByRole('button', { name: 'Пауза' })).toBeNull()
   expect(closed).not.toHaveBeenCalled()

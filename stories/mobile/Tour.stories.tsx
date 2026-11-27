@@ -22,6 +22,11 @@ export const NoDemo: Story = {
   decorators: [withPhone],
   render: () => <TourScreen onConnect={noop} onClose={noop} />,
 }
+/** Сборка с аккаунтами (#965): под «Подключить» — вход в аккаунт, последняя карточка говорит о нём. */
+export const Account: Story = {
+  decorators: [withPhone],
+  render: () => <TourScreen onDemo={noop} onConnect={noop} onSignIn={noop} onClose={noop} />,
+}
 /** Карточки не листаются сами — как при «уменьшении движения». */
 export const Still: Story = {
   decorators: [withPhone],

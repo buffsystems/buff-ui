@@ -8,6 +8,12 @@ import { useT, useTheme } from '../../theme.tsx'
 
 export type SessionView = 'session' | 'changes' | 'files' | 'terminal' | 'usage'
 const TABS: SessionView[] = ['session', 'changes', 'files', 'terminal']
+/**
+ * The views of a machine: a cloud machine (#964) has no terminal, and its folder is not a
+ * repository — a «changes» view there could only say «nothing uncommitted» (CH-08).
+ */
+export const sessionViews = (cloud = false): SessionView[] =>
+  cloud ? TABS.filter((view) => view !== 'terminal' && view !== 'changes') : TABS
 const VIEW_KEY: Record<SessionView, string> = {
   session: 'buffcode.viewSession',
   changes: 'buffcode.viewChanges',
@@ -20,13 +26,19 @@ const VIEW_KEY: Record<SessionView, string> = {
 export function ViewSwitcher({
   current,
   changes,
+  views = TABS,
   onSelect,
   onMore,
+  bare = false,
 }: {
   current: SessionView
+  /** The views offered; all four unless the machine has fewer. */
+  views?: SessionView[]
   changes?: number
   onSelect?: (view: SessionView) => void
   onMore?: () => void
+  /** Without the strip's own rule: the host draws one as wide as it needs. */
+  bare?: boolean
 }) {
   const t = useT()
   const theme = useTheme()
@@ -36,7 +48,7 @@ export function ViewSwitcher({
       style={{
         flexDirection: 'row',
         alignItems: 'center',
-        borderBottomWidth: 1,
+        borderBottomWidth: bare ? 0 : 1,
         borderBottomColor: c.border,
         backgroundColor: c.background,
       }}
@@ -45,7 +57,7 @@ export function ViewSwitcher({
         accessibilityRole="tablist"
         style={{ flex: 1, flexDirection: 'row', paddingHorizontal: theme.space(1) }}
       >
-        {TABS.map((view) => {
+        {views.map((view) => {
           const active = view === current
           return (
             <Pressable

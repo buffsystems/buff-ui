@@ -1,8 +1,9 @@
 /** @jsxRuntime automatic */
 import { useEffect, useRef, useState } from 'react'
-import { View } from 'react-native'
+import { Image, View } from 'react-native'
 import { StatusDot } from '../../Badge.tsx'
 import { Button } from '../../Button.tsx'
+import { Card } from '../../Card.tsx'
 import { ErrorDetails } from '../../ErrorDetails.tsx'
 import { Callout } from '../../Feedback.tsx'
 import { Icon } from '../../Icon.tsx'
@@ -13,10 +14,11 @@ import { SelectableText } from '../../SelectableFlow.tsx'
 import { Text } from '../../Text.tsx'
 import { useT, useTheme } from '../../theme.tsx'
 import type { FileChoice, TimelineItem } from './model.ts'
+import { Activity } from './activity.tsx'
+import { MemorySaved } from './memory.tsx'
 import { CompactionNote } from './compaction.tsx'
-import { Reasoning } from './reasoning.tsx'
 import { SentFile } from './sent-file.tsx'
-import { BackgroundWork, SubagentCard, TodoCard, ToolCall } from './tool-parts.tsx'
+import { BackgroundWork, SubagentCard, TodoCard } from './tool-parts.tsx'
 
 /** What the person said; attachments as chips under the text, its time and actions (#947) under the bubble. */
 export function UserTurn({
@@ -46,19 +48,32 @@ export function UserTurn({
           gap: theme.space(2),
         }}
       >
-        <SelectableText text={text} color={theme.colors.brandSoftForeground} />
-        {attachments.map((a) => (
-          <View key={a.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <Icon
-              name={a.kind === 'image' ? 'image' : 'paperclip'}
-              size={14}
-              color={theme.colors.brandSoftForeground}
+        {/* The person's words in the text's own colour: brand blue reads as a link (CH-11). */}
+        <SelectableText text={text} color={theme.colors.foreground} />
+        {attachments.map((a) =>
+          a.preview ? (
+            // A sent picture is shown, not named (R2-12).
+            <Image
+              key={a.id}
+              source={{ uri: a.preview }}
+              accessibilityLabel={a.name}
+              accessibilityIgnoresInvertColors
+              resizeMode="cover"
+              style={{ width: 120, height: 120, borderRadius: theme.radius.md }}
             />
-            <Text variant="caption" style={{ color: theme.colors.brandSoftForeground }}>
-              {a.name}
-            </Text>
-          </View>
-        ))}
+          ) : (
+            <View key={a.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Icon
+                name={a.kind === 'image' ? 'image' : 'paperclip'}
+                size={14}
+                color={theme.colors.fg2}
+              />
+              <Text variant="caption" style={{ color: theme.colors.fg2 }}>
+                {a.name}
+              </Text>
+            </View>
+          ),
+        )}
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space(1) }}>
         <Text variant="caption" tone="muted">
@@ -78,12 +93,15 @@ export function AssistantTurn({
   markdown,
   model,
   streaming = false,
+  textKey,
   onCopy,
   onShare,
 }: {
   markdown: string
   model?: string
   streaming?: boolean
+  /** The message's id: a chat plugin's frame in this answer is named by it. */
+  textKey?: string
   /** Copy the answer: the host gets its Markdown. */
   onCopy?: (markdown: string) => void
   onShare?: () => void
@@ -92,7 +110,7 @@ export function AssistantTurn({
   const theme = useTheme()
   return (
     <View style={{ gap: theme.space(2) }}>
-      <Prose markdown={markdown} />
+      <Prose markdown={markdown} streaming={streaming} {...(textKey ? { textKey } : {})} />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space(2) }}>
         {streaming && <StatusDot tone="info" pulse size={6} />}
         {!streaming && (
@@ -152,6 +170,12 @@ type PartProps = {
   onCopyMessage?: (text: string) => void
   /** Share a message (#947): a public link with this message picked. */
   onShareMessage?: (id: string) => void
+  /** The running turn's clock, for its activity line (#972). */
+  elapsed?: string
+  /** A stopped or failed turn is asked again (#972); `id` — its activity item. */
+  onRetry?: (id: string) => void
+  /** «Отменить» beside «Сохранено в память» (#972); `id` — the memory item. */
+  onForgetMemory?: (id: string) => void
 }
 
 /** How long the whole of a cut item may take to come before «Show all» is offered by hand. */
@@ -159,8 +183,8 @@ const WHOLE_WAIT_MS = 8000
 
 /**
  * One item of the timeline by its kind. An item the timeline holds only the start of (#903) is
- * never left cut (#937): what is read as text asks for its whole as soon as it shows, a tool's
- * output — when its card is opened. Nothing is offered meanwhile; only if the whole has not come
+ * never left cut (#937): what is read as text asks for its whole as soon as it shows, a step's
+ * details — when its row is opened. Nothing is offered meanwhile; only if the whole has not come
  * after a while — the phone is offline, the machine is an old one — «Show all» asks again by hand.
  */
 export function TimelinePart({
@@ -171,7 +195,6 @@ export function TimelinePart({
   const theme = useTheme()
   const item = props.item
   const cut = !!onShowAll && 'clipped' in item && !!item.clipped
-  const tool = item.kind === 'tool'
   const [asked, setAsked] = useState(false)
   const [late, setLate] = useState(false)
   const ask = useRef(onShowAll)
@@ -180,27 +203,21 @@ export function TimelinePart({
   whole.current = item
   // Text asks at once; the request is the screen's, made once for a cut item.
   useEffect(() => {
-    if (!cut || tool) return
+    if (!cut) return
     ask.current?.(whole.current)
     setAsked(true)
-  }, [cut, tool, item.id])
+  }, [cut, item.id])
   useEffect(() => {
     setLate(false)
     if (!cut || !asked) return
     const timer = setTimeout(() => setLate(true), WHOLE_WAIT_MS)
     return () => clearTimeout(timer)
   }, [cut, asked, item.id])
+  // A row's id starts with its message's, as an item's does: the screen asks by it.
   const body = (
     <PartBody
       {...props}
-      {...(cut && tool
-        ? {
-            onToolOpen: () => {
-              onShowAll?.(item)
-              setAsked(true)
-            },
-          }
-        : {})}
+      {...(onShowAll ? { onOpenRow: (id: string) => onShowAll({ ...item, id }) } : {})}
     />
   )
   if (!cut || !late) return body
@@ -225,9 +242,12 @@ function PartBody({
   onOpenCompaction,
   onCopyMessage,
   onShareMessage,
-  onToolOpen,
-}: PartProps & { onToolOpen?: () => void }) {
+  elapsed,
+  onForgetMemory,
+  onOpenRow,
+}: PartProps & { onOpenRow?: (id: string) => void }) {
   const t = useT()
+  const theme = useTheme()
   const actions = (id: string) => ({
     ...(onCopyMessage ? { onCopy: onCopyMessage } : {}),
     ...(onShareMessage ? { onShare: () => onShareMessage(id) } : {}),
@@ -248,23 +268,39 @@ function PartBody({
           markdown={item.markdown}
           model={item.model}
           streaming={item.streaming}
+          textKey={item.id}
           {...actions(item.id)}
         />
       )
-    case 'tool':
+    case 'activity':
       return (
-        <ToolCall
-          tool={item.tool}
-          title={item.title}
-          status={item.status}
-          detail={item.detail}
-          input={item.input}
-          output={item.output}
-          {...(onToolOpen ? { onOpen: onToolOpen } : {})}
+        <Activity
+          item={item}
+          {...(elapsed && item.state === 'running' ? { elapsed } : {})}
+          {...(onOpenRow ? { onOpenRow } : {})}
         />
       )
-    case 'reasoning':
-      return <Reasoning markdown={item.markdown} />
+    case 'plan':
+      return (
+        <Card>
+          <View style={{ gap: 8 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Icon name="listChecks" size={14} color={theme.colors.mutedForeground} />
+              <Text variant="label" tone="muted">
+                {t('buffcode.planCard')}
+              </Text>
+            </View>
+            <Prose markdown={item.markdown} />
+          </View>
+        </Card>
+      )
+    case 'memory':
+      return (
+        <MemorySaved
+          item={item}
+          {...(onForgetMemory && !disabled ? { onForget: () => onForgetMemory(item.id) } : {})}
+        />
+      )
     case 'background':
       return <BackgroundWork tasks={item.tasks} disabled={disabled} />
     case 'todo':
@@ -291,6 +327,7 @@ function PartBody({
           mime={item.mime}
           bytes={item.bytes}
           note={item.note}
+          {...(item.preview ? { preview: item.preview } : {})}
           onOpen={
             onOpenSent && !disabled
               ? () => onOpenSent({ path: item.path, name: item.name, mime: item.mime })

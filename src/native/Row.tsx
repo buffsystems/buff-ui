@@ -1,5 +1,6 @@
 /** @jsxRuntime automatic */
 import type { ReactNode } from 'react'
+import { notePressed } from './opener.ts'
 import { Pressable, View } from 'react-native'
 import { Icon } from './Icon.tsx'
 import type { IconName } from './icons.ts'
@@ -17,6 +18,7 @@ export function Row({
   icon,
   title,
   subtitle,
+  marked,
   trailing,
   actions,
   chevron = false,
@@ -24,6 +26,7 @@ export function Row({
   disabled = false,
   destructive = false,
   lines = 1,
+  subtitleLines = 2,
   label,
   footnote,
   footnoteTone = 'muted',
@@ -32,6 +35,8 @@ export function Row({
   icon?: IconName
   title: string
   subtitle?: string
+  /** The subtitle in pieces, some of them marked: a found word among the words around it. */
+  marked?: { text: string; strong?: boolean }[]
   trailing?: ReactNode
   /** The row's own buttons, after the pressable part. */
   actions?: ReactNode
@@ -41,6 +46,8 @@ export function Row({
   destructive?: boolean
   /** Lines of the title before it truncates. */
   lines?: number
+  /** How many lines the subtitle may take before it is cut. */
+  subtitleLines?: number
   /** What a screen reader says, when the title alone does not say what the row does. */
   label?: string
   /** One more line under the subtitle (#916): a fact of its own, not cut by the subtitle's two lines. */
@@ -67,8 +74,22 @@ export function Row({
           {title}
         </Text>
         {subtitle && (
-          <Text variant="caption" tone="muted" numberOfLines={2}>
-            {subtitle}
+          <Text variant="caption" tone="muted" numberOfLines={subtitleLines}>
+            {marked
+              ? marked.map((part, i) =>
+                  part.strong ? (
+                    <Text
+                      key={i}
+                      variant="caption"
+                      style={{ color: theme.colors.foreground, fontWeight: '600' }}
+                    >
+                      {part.text}
+                    </Text>
+                  ) : (
+                    part.text
+                  ),
+                )
+              : subtitle}
           </Text>
         )}
         {footnote && (
@@ -96,13 +117,17 @@ export function Row({
     ) : (
       body
     )
+  const said = [subtitle, footnote].filter(Boolean).join(', ')
   const press = (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label ?? title}
+      // The press is one element to a screen reader, and what is drawn inside it is not read by
+      // itself (#965): the second line — an install's state, say — is the element's value.
+      {...(said ? { 'aria-valuetext': said } : {})}
       accessibilityState={{ disabled }}
       disabled={disabled}
-      onPress={onPress}
+      onPress={(e) => (notePressed(e.currentTarget), onPress())}
       style={({ pressed }) => ({ backgroundColor: pressed ? theme.colors.muted : 'transparent' })}
     >
       {body}

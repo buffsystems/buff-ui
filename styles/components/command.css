@@ -147,4 +147,44 @@
     line-height: 1.25rem;
     color: var(--muted-foreground);
   }
+
+  /* The palette (#969): the list in a dialog; the whole screen on a phone. */
+  .ui-dialog.ui-command-dialog {
+    overflow: hidden;
+    --ui-command-max-height: min(26rem, 100dvh - 12rem);
+  }
+  .ui-command-dialog > .ui-command {
+    flex: 1;
+    min-height: 0;
+  }
+  .ui-command-dialog .ui-command__input {
+    height: 3rem;
+    padding-right: 3rem;
+  }
+  .ui-command-dialog > .ui-dialog__close {
+    top: 0.5rem;
+    right: 0.5rem;
+  }
+  @media (pointer: coarse) {
+    .ui-command-dialog .ui-command__input {
+      font-size: 1rem;
+    }
+    .ui-command-dialog .ui-command__item {
+      min-height: 2.75rem;
+    }
+    /* A key hint is for a keyboard: not shown where a finger points. */
+    .ui-command-dialog .ui-kbd {
+      display: none;
+    }
+    .ui-command-dialog > .ui-dialog__close {
+      top: 0.125rem;
+      right: 0.125rem;
+    }
+  }
+  @media (max-width: 47.9375rem) {
+    .ui-command-dialog .ui-command__list {
+      flex: 1;
+      max-height: none;
+    }
+  }
 }

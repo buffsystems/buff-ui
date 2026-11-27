@@ -6,6 +6,7 @@ import {
   faceWeight,
   ICON_NAMES,
   NATIVE_FACES,
+  NATIVE_ITALIC_FACES,
   NativeProvider,
   Text,
   type IconSet,
@@ -48,6 +49,28 @@ describe('a weight is its own face on a phone (#692)', () => {
       expect(screen.getByText('Заголовок').style.fontFamily).toBe('Geist-Bold')
       expect(screen.getByText('Жирный').style.fontFamily).toBe('Geist-SemiBold')
       expect(screen.getByText('abc').style.fontFamily).toBe('Geist Mono')
+    } finally {
+      Object.defineProperty(Platform, 'OS', { value: was, configurable: true })
+    }
+  })
+})
+
+// #977: iOS has no slanted Geist of its own — italic text is its own file, like a weight.
+describe('italic is its own face on a phone', () => {
+  test('an italic style picks the italic file of its weight', () => {
+    const was = Platform.OS
+    Object.defineProperty(Platform, 'OS', { value: 'ios', configurable: true })
+    try {
+      render(
+        <NativeProvider icons={icons}>
+          <Text style={{ fontStyle: 'italic' }}>Курсив</Text>
+          <Text style={{ fontStyle: 'italic', fontWeight: '600' }}>Жирный курсив</Text>
+        </NativeProvider>,
+      )
+      const italic = screen.getByText('Курсив').style
+      expect(italic.fontFamily).toBe(NATIVE_ITALIC_FACES['400'])
+      expect(italic.fontStyle).toBe('normal')
+      expect(screen.getByText('Жирный курсив').style.fontFamily).toBe(NATIVE_ITALIC_FACES['600'])
     } finally {
       Object.defineProperty(Platform, 'OS', { value: was, configurable: true })
     }

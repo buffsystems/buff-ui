@@ -1,7 +1,8 @@
 /*
   Interactive controls (#561): tabs, switch, avatar, combobox.
     Tabs:     .ui-tabs-root(.ui-tabs-root--vertical) >
-                .ui-tabs.ui-tabs--underline|pill[data-orientation] > .ui-tabs__tab[data-state=active] > __count
+                .ui-tabs.ui-tabs--underline|pill(.ui-tabs--stacked)[data-orientation] >
+                  .ui-tabs__tab[data-state=active] > svg + (span) + __count
                 A scrolling underline bar sits in .ui-tabs-frame; [data-more-start|end] fades
                 that edge under a .ui-tabs-frame__more.ui-tabs-frame__more--start|end chevron.
                 + .ui-tabs__panel (the active tab's view)
@@ -118,6 +119,32 @@
     color: var(--foreground);
   }
 
+  /* Stacked: icon over a short label, the tabs sharing the width — all in sight on a phone. Each
+     tab starts from its label's width and the rest is shared, so a long label («Инструкции»)
+     takes room from short ones rather than being cut; the ellipsis is for a row that cannot fit. */
+  .ui-tabs--stacked {
+    overflow: visible;
+    gap: 0;
+  }
+  .ui-tabs--stacked .ui-tabs__tab {
+    flex: 1 1 auto;
+    min-width: 0;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0.5rem 0.25rem 0.5rem;
+    font-size: 0.6875rem;
+    line-height: 0.875rem;
+  }
+  .ui-tabs--stacked .ui-tabs__tab svg {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+  .ui-tabs--stacked .ui-tabs__tab > span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   /* Compact: the options sit in a muted track, the active one raised. */
   .ui-tabs--pill {
     display: inline-flex;
@@ -132,6 +159,23 @@
     height: 100%;
     border-radius: var(--radius-md);
     padding: 0.25rem 0.625rem;
+  }
+  /* Under a finger every tab and the paging arrow are full 44px targets (#969). */
+  @media (pointer: coarse) {
+    .ui-tabs--pill {
+      height: 3rem;
+    }
+    .ui-tabs--pill .ui-tabs__tab {
+      flex: 1 0 auto;
+      min-width: 2.75rem;
+      padding-inline: 0.875rem;
+    }
+    .ui-tabs--underline .ui-tabs__tab {
+      min-height: 2.75rem;
+    }
+    .ui-tabs-frame__more {
+      padding: 0.75rem;
+    }
   }
   .ui-tabs--pill .ui-tabs__tab svg {
     width: 14px;

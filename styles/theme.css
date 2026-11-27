@@ -29,6 +29,8 @@
   --color-fg-2: var(--fg-2);
   --color-muted-2: var(--muted-2);
   --color-border-strong: var(--border-strong);
+  --color-control-border: var(--control-border);
+  --color-primary-hover: var(--primary-hover);
   --color-brand-soft: var(--brand-soft);
   --color-brand-soft-foreground: var(--brand-soft-foreground);
   --color-success-soft: var(--success-soft);
@@ -71,4 +73,12 @@
   --color-avatar-blue: var(--avatar-blue);
   --color-avatar-purple: var(--avatar-purple);
   --color-avatar-gray: var(--avatar-gray);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-chart-6: var(--chart-6);
+  --color-chart-7: var(--chart-7);
+  --color-chart-8: var(--chart-8);
 }

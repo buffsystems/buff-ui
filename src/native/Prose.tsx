@@ -2,14 +2,19 @@
 import { ScrollView, View } from 'react-native'
 import { CodeBlock } from './Code.tsx'
 import { columnWidths, parseMarkdown, type Block } from './markdown.ts'
+import { useNativePlugins } from './plugin/host.tsx'
+import { NativePluginFrame } from './plugin/PluginFrame.tsx'
 import { InlineSpans, isFlow, SelectableFlow, type FlowBlock } from './SelectableFlow.tsx'
 import { Text } from './Text.tsx'
 import { useTheme } from './theme.tsx'
 
-/** Inline text of a table cell or a quote — selectable, like every word of prose (#696). */
-function Inline({ text, tone }: { text: string; tone?: 'fg' | 'fg2' }) {
+/**
+ * Inline text of a table cell or a quote — selectable, like every word of prose (#696); a header
+ * cell is `strong`, its links and emphasis read as in any other cell (#977).
+ */
+function Inline({ text, tone, strong }: { text: string; tone?: 'fg' | 'fg2'; strong?: boolean }) {
   return (
-    <Text tone={tone} selectable>
+    <Text tone={tone} selectable {...(strong ? { style: { fontWeight: '600' } } : {})}>
       <InlineSpans text={text} />
     </Text>
   )
@@ -38,8 +43,23 @@ const same = (a: string, b: string): boolean =>
   screen's title, never level with it (#692), and a leading heading that only repeats
   `title` is dropped.
 */
-export function Prose({ markdown, title }: { markdown: string; title?: string }) {
+export function Prose({
+  markdown,
+  title,
+  streaming = false,
+  textKey,
+}: {
+  markdown: string
+  title?: string
+  /** The text is still being written: a code block left open at its end is not whole yet. */
+  streaming?: boolean
+  /** Names this text among the chat's texts (a message's id): a chat plugin's frame goes by it. */
+  textKey?: string
+}) {
   const theme = useTheme()
+  const plugins = useNativePlugins()
+  // The blocks plugins draw are numbered in their order, as on the web.
+  let drawn = 0
   const parsed = parseMarkdown(markdown)
   const lead = parsed[0]
   const blocks =
@@ -64,8 +84,25 @@ export function Prose({ markdown, title }: { markdown: string; title?: string })
                 }}
               />
             )
-          case 'code':
-            return <CodeBlock key={i} code={block.code} language={block.language} />
+          case 'code': {
+            const plugin = block.language ? plugins?.blocks[block.language] : undefined
+            if (!plugins || !plugin || !block.language)
+              return <CodeBlock key={i} code={block.code} language={block.language} />
+            const n = drawn++
+            return (
+              <NativePluginFrame
+                key={`${block.language}:${n}`}
+                plugin={plugin}
+                host={plugins}
+                block={{
+                  name: block.language,
+                  text: block.code,
+                  complete: !block.open || !streaming,
+                }}
+                {...(textKey ? { frameKey: `${textKey}:${n}` } : {})}
+              />
+            )
+          }
           case 'table': {
             // A phone is narrower than most tables: the table scrolls sideways, the page does not.
             const widths = columnWidths([block.header, ...block.rows])
@@ -99,13 +136,7 @@ export function Prose({ markdown, title }: { markdown: string; title?: string })
                             borderLeftColor: theme.colors.border,
                           }}
                         >
-                          {r === 0 ? (
-                            <Text selectable style={{ fontWeight: '600' }}>
-                              {cell}
-                            </Text>
-                          ) : (
-                            <Inline text={cell} />
-                          )}
+                          <Inline text={cell} strong={r === 0} />
                         </View>
                       ))}
                     </View>

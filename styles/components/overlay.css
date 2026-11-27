@@ -59,6 +59,31 @@
   .ui-dialog--xl {
     max-width: 56rem;
   }
+  /* A dialog whose steps differ in height keeps its top edge in place (#969). */
+  .ui-dialog--top {
+    align-self: start;
+    margin-top: clamp(0px, 12dvh - 1rem, 6rem);
+    max-height: calc(100dvh - 2rem - clamp(0px, 12dvh - 1rem, 6rem));
+  }
+  /* A form on a phone: the whole screen, so the keyboard does not fight a floating card (#969). */
+  @media (max-width: 47.9375rem) {
+    .ui-dialog-overlay:has(> .ui-dialog--phone-page) {
+      padding: 0;
+    }
+    .ui-dialog.ui-dialog--phone-page {
+      width: 100%;
+      max-width: none;
+      height: 100dvh;
+      max-height: none;
+      border: 0;
+      border-radius: 0;
+      align-self: stretch;
+      margin-top: 0;
+      overflow-y: auto;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+  }
   .ui-dialog__header {
     display: flex;
     align-items: flex-start;
@@ -84,6 +109,14 @@
     font-size: 0.875rem;
     line-height: 1.625;
     color: var(--muted-foreground);
+  }
+  /* A dialog's actions are pressed by a finger at full height, whatever their size elsewhere. */
+  @media (pointer: coarse) {
+    .ui-dialog__footer .ui-btn--sm:not(.ui-btn--icon) {
+      min-height: 2.75rem;
+      padding-inline: 0.875rem;
+      font-size: 0.875rem;
+    }
   }
   .ui-dialog__close {
     position: absolute;
@@ -149,6 +182,13 @@
     outline: none;
     cursor: default;
     user-select: none;
+  }
+  @media (pointer: coarse) {
+    .ui-menu__item {
+      min-height: 2.75rem;
+      box-sizing: border-box;
+      padding-inline: 0.75rem;
+    }
   }
   .ui-menu__item svg {
     flex-shrink: 0;
@@ -257,6 +297,9 @@
     box-sizing: border-box;
     width: max-content;
     max-width: min(20rem, var(--radix-popover-content-available-width, 20rem));
+    /* Never taller than the room beside its control: it scrolls inside instead (#969). */
+    max-height: var(--radix-popover-content-available-height, none);
+    overflow-y: auto;
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
     background-color: var(--popover);
@@ -365,6 +408,14 @@
     width: 20rem;
     max-width: calc(100vw - 2rem);
   }
+  /* Under the top bar, centred: for a screen whose bottom edge holds controls (a composer). */
+  .ui-toaster--top {
+    top: calc(env(safe-area-inset-top, 0px) + var(--layout-bar) + 0.5rem);
+    right: auto;
+    bottom: auto;
+    left: 50%;
+    transform: translateX(-50%);
+  }
   .ui-toast {
     pointer-events: auto;
     display: flex;
@@ -435,5 +486,16 @@
   .ui-toast__close svg {
     width: 14px;
     height: 14px;
+  }
+  /* Under a finger the × is a full-size target; the toast keeps its height. */
+  @media (pointer: coarse) {
+    .ui-toast__close {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 2.75rem;
+      height: 2.75rem;
+      margin: -0.75rem -0.75rem -0.75rem 0;
+    }
   }
 }

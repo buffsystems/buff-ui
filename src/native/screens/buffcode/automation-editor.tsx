@@ -6,26 +6,11 @@ import { Field, Input, Segmented, SelectField } from '../../Field.tsx'
 import type { Install, InstallStatus } from '../../model.ts'
 import { Text } from '../../Text.tsx'
 import { useT, useTheme } from '../../theme.tsx'
-import type { PermissionMode } from './model.ts'
+import type { AutomationDraft, PermissionMode, ScheduleKind } from './model.ts'
 import { MODE_KEY } from './new-session.tsx'
 import { Gutter, isLive, MachineShell } from './shell.tsx'
 
-export type ScheduleKind = 'daily' | 'weekly' | 'monthly'
-
-export interface AutomationDraft {
-  title: string
-  schedule: ScheduleKind
-  /** 0 = Monday … 6 = Sunday, for a weekly schedule. */
-  days: number[]
-  dayOfMonth: number
-  time: string
-  task: string
-  projectName?: string
-  mode: PermissionMode
-  modelName?: string
-  /** The preview line: «ежедневно в 09:00 · следующий запуск — завтра 09:00». */
-  preview?: string
-}
+export type { AutomationDraft, ScheduleKind }
 
 const DAY_LABELS = {
   ru: ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'],

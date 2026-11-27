@@ -13,7 +13,17 @@ import { cx } from './cx.ts'
 
 // What a Field tells the control inside it: the id of its hint or error, and whether it is in
 // error. Input, Textarea, Select and SelectMenu read it; their own aria-* props still win.
-const FieldContext = createContext<{ describedBy?: string; invalid: boolean } | null>(null)
+const FieldContext = createContext<{
+  describedBy?: string
+  invalid: boolean
+  labelId?: string
+} | null>(null)
+
+/** The id of the Field's label text: a control that shares the <label> with a button of its own
+ * (a password's show toggle) is named by it, so the button's name does not join the field's. */
+export function useFieldLabelId(): string | undefined {
+  return useContext(FieldContext)?.labelId
+}
 
 /** The `aria-describedby` / `aria-invalid` a control gets from its Field, merged with its own. */
 export function useFieldControl(own: {
@@ -99,6 +109,7 @@ export function Field({
   hint,
   error,
   group = false,
+  hideLabel = false,
   children,
   className,
 }: {
@@ -106,6 +117,8 @@ export function Field({
   hint?: ReactNode
   error?: ReactNode
   group?: boolean
+  /** The label is read aloud, not shown: a heading right above already says it. */
+  hideLabel?: boolean
   children: ReactNode
   className?: string
 }) {
@@ -125,7 +138,7 @@ export function Field({
   )
   const describedBy = note ? noteId : undefined
   const title = (
-    <span id={id} className="ui-label">
+    <span id={id} className={hideLabel ? 'ui-sr-only' : 'ui-label'}>
       {label}
     </span>
   )
@@ -148,7 +161,9 @@ export function Field({
     <div className={cx('ui-field', className)}>
       <label className="ui-field__body">
         {title}
-        <FieldContext value={{ describedBy, invalid: hasError }}>{children}</FieldContext>
+        <FieldContext value={{ describedBy, invalid: hasError, labelId: id }}>
+          {children}
+        </FieldContext>
       </label>
       {note}
     </div>

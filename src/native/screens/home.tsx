@@ -39,11 +39,16 @@ const ATTENTION_ICON: Record<AttentionKind, IconName> = {
   audit: 'shieldCheck',
 }
 
+/** The icon of an install: its kind's, or the cloud for the person's cloud machine (#964). */
+export const installIcon = (install: Install): IconName =>
+  install.cloud ? 'cloud' : KIND_ICON[install.kind]
+
 /** What an install is, in one line: its kind, and for a machine where it is signed in. */
 export function installDetail(
   t: (key: string, vars?: Record<string, string | number>) => string,
   install: Install,
 ): string {
+  if (install.cloud) return t('cloud.kind')
   if (install.kind === 'machine') {
     return install.homeInstall
       ? t('home.signedInto', { install: install.homeInstall })
@@ -59,9 +64,14 @@ export function InstallRow({ install, onPress }: { install: Install; onPress?: (
   const live = install.status.kind === 'online'
   return (
     <Row
-      leading={<Avatar name={install.name} icon={KIND_ICON[install.kind]} />}
+      leading={<Avatar name={install.name} icon={installIcon(install)} />}
       title={install.name}
-      subtitle={`${installDetail(t, install)} · ${statusLabel(t, install.status)}`}
+      subtitle={[
+        installDetail(t, install),
+        statusLabel(t, install.status),
+        // #964: a cloud machine in its reading period is live, yet without models.
+        ...(live && install.reading ? [t('cloud.reading')] : []),
+      ].join(' · ')}
       // #916: the pair's traffic today, once the gateway told it.
       footnote={install.usage && usageLine(t, locale, install.usage)}
       footnoteTone={install.usage?.exhausted ? 'destructive' : 'muted'}
@@ -213,7 +223,7 @@ export function InstallSwitchButton({
         backgroundColor: pressed ? theme.colors.muted : 'transparent',
       })}
     >
-      <Avatar name={install.name} icon={KIND_ICON[install.kind]} size={28} />
+      <Avatar name={install.name} icon={installIcon(install)} size={28} />
       {/* #916: how much of the pair's daily traffic is gone; the list of installs says the rest. */}
       {install.usage && (
         <Text variant="caption" tone={install.usage.exhausted ? 'destructive' : 'muted'}>
@@ -254,7 +264,7 @@ export function InstallSwitcherSheet({
         {installs.map((install) => (
           <Row
             key={install.id}
-            leading={<Avatar name={install.name} icon={KIND_ICON[install.kind]} size={32} />}
+            leading={<Avatar name={install.name} icon={installIcon(install)} size={32} />}
             title={install.name}
             subtitle={statusLabel(t, install.status)}
             trailing={

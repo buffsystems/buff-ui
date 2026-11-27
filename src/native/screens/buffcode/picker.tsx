@@ -11,6 +11,9 @@ import { Text } from '../../Text.tsx'
 import { useT } from '../../theme.tsx'
 import { ListSkeleton } from '../cabinet/parts.tsx'
 
+/** A list longer than this gets a search field. */
+const SEARCH_FROM = 7
+
 /**
  * The sheet a SelectField opens: a search field over a list with the chosen item marked,
  * or an empty state.
@@ -46,7 +49,8 @@ export function PickerSheet({
     : items
   return (
     <Sheet title={title} onClose={onClose}>
-      {items.length > 0 && (
+      {/* A short list is read at a glance: a search field over three rows is noise (CO-09). */}
+      {items.length > SEARCH_FROM && (
         <Input
           icon="search"
           placeholder={t('buffcode.pickerSearch')}

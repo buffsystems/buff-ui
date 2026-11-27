@@ -168,11 +168,11 @@ const STRINGS = {
   ],
   bcConsoleHint: ['В консоли: команда /phone', 'In the console: the /phone command'],
   sessionFromPhone: [
-    'Сессия начата с телефона «{device}»',
+    'Чат начат с телефона «{device}»',
     'Session started from the phone “{device}”',
   ],
   sessionFromPhoneText: [
-    'Продолжайте здесь или на телефоне — это одна сессия.',
+    'Продолжайте здесь или на телефоне — это один чат.',
     'Continue here or on the phone — it is one session.',
   ],
   originPhone: ['телефон', 'phone'],

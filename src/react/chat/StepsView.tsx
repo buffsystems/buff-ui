@@ -1,0 +1,274 @@
+/** @jsxRuntime automatic */
+// The opened steps of a turn (#969, plan §2.3–2.5): a row per call, long runs folded, the
+// model's reasoning between them as text from the «with reasoning» view up, and — in the
+// detailed view — what each step took and gave.
+import { useState, type Dispatch, type SetStateAction } from 'react'
+import {
+  BookmarkPlus,
+  Code,
+  FilePen,
+  FilePlus2,
+  FileText,
+  FolderOpen,
+  Globe,
+  Image as ImageIcon,
+  MessageSquareText,
+  PanelRight,
+  Plug,
+  Search,
+  Sparkles,
+  SquareTerminal,
+  Users,
+  Wrench,
+  type LucideIcon,
+} from 'lucide-react'
+import {
+  ActivityGroup,
+  ActivityList,
+  ActivityMore,
+  ActivityStep,
+  StepDetail,
+  ThinkingBlock,
+} from '../Activity.tsx'
+import { Button } from '../Button.tsx'
+import { IconButton } from '../IconButton.tsx'
+import { Tooltip } from '../Tooltip.tsx'
+import { useChatHost } from './host.tsx'
+import { ShowWhole } from './ShowWhole.tsx'
+import { showsDetails, showsReasoning, type Density } from '../../shared/chat/index.ts'
+import {
+  boundEntries,
+  groupEntries,
+  targetParts,
+  withoutThoughts,
+  type Entry,
+  type Step,
+  type StepFamily,
+  type StepGroup,
+  type Turn,
+} from '../../shared/chat/index.ts'
+import { groupLabel, plural, span, stepsNote, stepWords } from '../../shared/chat/index.ts'
+
+export const FAMILY_ICON: Record<StepFamily, LucideIcon> = {
+  read: FileText,
+  folder: FolderOpen,
+  edit: FilePen,
+  create: FilePlus2,
+  shell: SquareTerminal,
+  search: Search,
+  webSearch: Globe,
+  webOpen: Globe,
+  helper: Users,
+  skill: Sparkles,
+  connection: Plug,
+  draw: ImageIcon,
+  code: Code,
+  memory: BookmarkPlus,
+  other: Wrench,
+}
+
+function StepRow({ step, density, detailed }: { step: Step; density: Density; detailed: boolean }) {
+  const { t } = useChatHost()
+  const [open, setOpen] = useState(false)
+  const verbose = showsDetails(density)
+  const words = stepWords(step, t, verbose)
+  const details = (verbose || detailed) && Boolean(step.input || step.output || step.error)
+  const target = words.target ? targetParts(words.target) : undefined
+  return (
+    <ActivityStep
+      icon={FAMILY_ICON[step.family]}
+      verb={words.verb}
+      target={target?.head}
+      targetTail={target?.tail}
+      code={words.code}
+      duration={step.ms !== undefined ? span(step.ms, t) : undefined}
+      status={step.status}
+      statusLabel={t(step.status === 'error' ? 'act.stepFailed' : 'act.stepRunning')}
+      {...(details ? { open, onOpenChange: setOpen } : {})}
+    >
+      {step.input && <StepDetail label={t('act.input')}>{step.input}</StepDetail>}
+      {step.output && <StepDetail label={t('act.output')}>{step.output}</StepDetail>}
+      {step.error && <StepDetail label={t('act.error')}>{step.error}</StepDetail>}
+      {step.clipped && <ShowWhole message={step.message} />}
+    </ActivityStep>
+  )
+}
+
+function EntryRow({
+  entry,
+  density,
+  detailed,
+  quiet,
+}: {
+  entry: Entry
+  density: Density
+  detailed: boolean
+  /** A thought after the first: the list already said whose words these are. */
+  quiet: boolean
+}) {
+  const { t } = useChatHost()
+  if (entry.kind === 'step') return <StepRow step={entry} density={density} detailed={detailed} />
+  if (entry.kind === 'note')
+    return <ActivityStep icon={MessageSquareText} verb={entry.text.trim().split('\n')[0]!} />
+  // A thought is its text, where the view shows the reasoning; the plain view leaves it out.
+  return (
+    <ThinkingBlock as="li" label={t('act.reasoning')} quiet={quiet}>
+      {entry.text}
+    </ThinkingBlock>
+  )
+}
+
+function GroupRow({
+  group,
+  density,
+  detailed,
+  open,
+  onOpenChange,
+}: {
+  group: StepGroup
+  density: Density
+  detailed: boolean
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}) {
+  const { t, locale } = useChatHost()
+  return (
+    <ActivityGroup
+      icon={FAMILY_ICON[group.family]}
+      label={groupLabel(group, t, locale)}
+      duration={group.ms !== undefined ? span(group.ms, t) : undefined}
+      open={open}
+      onOpenChange={onOpenChange}
+    >
+      {group.steps.map((step) => (
+        <StepRow key={step.id} step={step} density={density} detailed={detailed} />
+      ))}
+    </ActivityGroup>
+  )
+}
+
+/** What a turn's opened list keeps while it is closed and opened again (R2-23). */
+export interface StepsState {
+  /** Folded runs opened by the person. */
+  opened: ReadonlySet<string>
+  /** The middle of a long list is shown. */
+  whole: boolean
+}
+export const STEPS_CLOSED: StepsState = { opened: new Set(), whole: false }
+
+/** The rows of the opened list as the view shows them. */
+export function shownRows(turn: Turn, density: Density): (Entry | StepGroup)[] {
+  // The plain view shows what was done: the reasoning between the steps is one figure in the
+  // note, and alike steps it used to keep apart fold into one row.
+  return groupEntries(showsReasoning(density) ? turn.entries : withoutThoughts(turn.entries))
+}
+
+/** «Развернуть всё» / «Свернуть всё» — for the opened line, pinned with it; null — no runs. */
+/** Opens a turn's steps in the side panel: at the end of the steps' line, beside «Развернуть всё». */
+export function StepsToPanel({ onPanel }: { onPanel: () => void }) {
+  const { t } = useChatHost()
+  return (
+    <Tooltip content={t('panel.stepsOpen')}>
+      <IconButton icon={PanelRight} aria-label={t('panel.stepsOpen')} size="sm" onClick={onPanel} />
+    </Tooltip>
+  )
+}
+
+export function ExpandAll({
+  turn,
+  density,
+  state,
+  onState,
+}: {
+  turn: Turn
+  density: Density
+  state: StepsState
+  onState: Dispatch<SetStateAction<StepsState>>
+}) {
+  const { t } = useChatHost()
+  const groups = shownRows(turn, density).filter((e): e is StepGroup => e.kind === 'group')
+  if (groups.length === 0) return null
+  const all = state.whole && groups.every((g) => state.opened.has(g.id))
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      onClick={() =>
+        onState(
+          all
+            ? { opened: new Set(), whole: state.whole }
+            : { opened: new Set(groups.map((g) => g.id)), whole: true },
+        )
+      }
+    >
+      {t(all ? 'act.collapseAll' : 'act.expandAll')}
+    </Button>
+  )
+}
+
+export function StepsView({
+  turn,
+  density,
+  detailed = false,
+  state: kept,
+  onState: keep,
+}: {
+  turn: Turn
+  density: Density
+  /** Each step opens to what it took and gave, whatever the view (the side panel). */
+  detailed?: boolean
+  /** Held by the turn, so a closed and reopened list is as it was; absent — the list's own. */
+  state?: StepsState
+  onState?: Dispatch<SetStateAction<StepsState>>
+}) {
+  const { t, locale } = useChatHost()
+  const [own, setOwn] = useState<StepsState>({ opened: new Set(), whole: detailed })
+  const state = kept ?? own
+  const setState = keep ?? setOwn
+  const shown = shownRows(turn, density)
+  const bounded = state.whole ? null : boundEntries(shown)
+  const note = stepsNote(turn, t, locale, showsReasoning(density))
+  const firstThought = shown.find((e) => e.kind === 'thought')
+  const row = (entry: Entry | StepGroup) =>
+    entry.kind === 'group' ? (
+      <GroupRow
+        key={entry.id}
+        group={entry}
+        density={density}
+        detailed={detailed}
+        open={state.opened.has(entry.id)}
+        onOpenChange={(open) =>
+          setState((have) => {
+            const opened = new Set(have.opened)
+            if (open) opened.add(entry.id)
+            else opened.delete(entry.id)
+            return { ...have, opened }
+          })
+        }
+      />
+    ) : (
+      <EntryRow
+        key={entry.id}
+        entry={entry}
+        density={density}
+        detailed={detailed}
+        quiet={entry !== firstThought}
+      />
+    )
+  return (
+    <ActivityList label={t('act.list')} note={note}>
+      {bounded && bounded.hidden.length > 0 ? (
+        <>
+          {bounded.head.map(row)}
+          <ActivityMore
+            label={plural('act.more', bounded.hiddenSteps || bounded.hidden.length, t, locale)}
+            onClick={() => setState((have) => ({ ...have, whole: true }))}
+          />
+          {bounded.tail.map(row)}
+        </>
+      ) : (
+        shown.map(row)
+      )}
+    </ActivityList>
+  )
+}

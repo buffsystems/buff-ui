@@ -65,6 +65,11 @@
     font-size: 1.125rem;
     line-height: 1.75rem;
   }
+  /* A screen's greeting: the one large line of an empty start. */
+  .ui-title--xl {
+    font-size: 1.75rem;
+    line-height: 2.25rem;
+  }
   .ui-title--sm {
     font-size: 0.875rem;
     line-height: 1.25rem;

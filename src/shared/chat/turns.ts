@@ -1,0 +1,584 @@
+// A chat folded into turns (#969, plan §2). Pure. A turn is one question and everything the
+// agent did in answer: steps in their order (with reasoning and notes between them), the files
+// it handed over, its plan, what it saved to memory, the answer, and how it all ended. The
+// transcript draws one summary line per turn from this; nothing is dropped — every call is a
+// step, or a card (a handed-over file, the plan).
+import type {
+  FailureRec,
+  MemorySavedRec,
+  MessageRec,
+  PartRec,
+  SentFileRec,
+  ToolPartRec,
+} from './records.ts'
+import { uniqueSent } from './sent-files.ts'
+
+export type StepFamily =
+  | 'read'
+  | 'folder'
+  | 'edit'
+  | 'create'
+  | 'shell'
+  | 'search'
+  | 'webSearch'
+  | 'webOpen'
+  | 'helper'
+  | 'skill'
+  | 'connection'
+  | 'draw'
+  | 'code'
+  | 'memory'
+  | 'other'
+
+export type StepStatus = 'running' | 'done' | 'error'
+
+export interface Step {
+  kind: 'step'
+  id: string
+  /** The message it belongs to: asked whole when its output was cut. */
+  message: string
+  family: StepFamily
+  /** The engine's own name of the tool: shown only in the detailed view. */
+  tool: string
+  /** A file, a command, a query, an address. */
+  target?: string
+  status: StepStatus
+  /** How long it ran; absent while running or when the engine sent no times. */
+  ms?: number
+  /** A call through a connection: the service and its call. */
+  server?: string
+  call?: string
+  input?: string
+  output?: string
+  error?: string
+  clipped?: boolean
+}
+
+export interface Thought {
+  kind: 'thought'
+  id: string
+  text: string
+  ms?: number
+  /** The model is still writing it. */
+  streaming?: boolean
+  /** The chat holds only its start: the message is asked whole. */
+  clipped?: boolean
+}
+
+/** What the agent said on its way, before more steps. */
+export interface Note {
+  kind: 'note'
+  id: string
+  text: string
+}
+
+export type Entry = Step | Thought | Note
+
+export interface SentFile {
+  id: string
+  /** Inside the chat's folder, or absolute under the machine's home. */
+  path: string
+  name: string
+  mime: string
+  bytes: number
+  note?: string
+}
+
+export interface TodoItem {
+  content: string
+  status: 'pending' | 'in_progress' | 'completed'
+}
+
+export type TurnStatus = 'running' | 'waiting' | 'done' | 'stopped' | 'failed'
+
+export interface Turn {
+  id: string
+  user?: { id: string; text: string; files: SentFileRec[]; clipped: boolean; at: number }
+  entries: Entry[]
+  files: SentFile[]
+  todos?: TodoItem[]
+  /** The plan «План» mode wrote, as Markdown: a card in the transcript. */
+  plan?: string
+  memory: MemorySavedRec[]
+  answer?: { id: string; text: string; streaming: boolean; clipped: boolean; at: number }
+  /** The tier that answered (`optimal`), as the machine names it. */
+  tier?: string
+  status: TurnStatus
+  /** Why it failed: the machine's words by language, and the error's kind. */
+  failure?: { type?: string; message?: string; words?: FailureRec }
+  startedAt: number
+  endedAt?: number
+  steps: number
+  failedSteps: number
+  /** All the reasoning's time, where the engine sent it. */
+  thoughtMs: number
+  /** Tokens the turn used, where the engine counted them (the detailed view). */
+  tokens?: { input: number; output: number }
+}
+
+export type Row =
+  | { kind: 'turn'; turn: Turn }
+  | { kind: 'compaction'; id: string; status?: 'running' | 'completed' | 'failed' }
+  | { kind: 'context'; id: string; limit?: number }
+
+const FAMILY: Record<string, StepFamily> = {
+  read: 'read',
+  edit: 'edit',
+  multiedit: 'edit',
+  patch: 'edit',
+  apply_patch: 'edit',
+  write: 'create',
+  shell: 'shell',
+  bash: 'shell',
+  glob: 'search',
+  grep: 'search',
+  search: 'search',
+  list: 'folder',
+  ls: 'folder',
+  codesearch: 'search',
+  websearch: 'webSearch',
+  webfetch: 'webOpen',
+  subagent: 'helper',
+  task: 'helper',
+  skill: 'skill',
+  memory_save: 'memory',
+  draw_image: 'draw',
+}
+/** Calls that are cards in the transcript, never rows. */
+const CARD_TOOLS = new Set(['send_file', 'todo_update', 'plan_exit'])
+const TODO_STATUS = new Set(['pending', 'in_progress', 'completed'])
+
+const record = (v: unknown): Record<string, unknown> =>
+  typeof v === 'object' && v !== null ? (v as Record<string, unknown>) : {}
+const str = (v: unknown): string | undefined =>
+  typeof v === 'string' && v.trim() ? v.trim() : undefined
+
+/** A search names what it looks for, not where: «латте», not «.». */
+const SEARCH_TOOLS = new Set(['grep', 'glob', 'search', 'codesearch', 'websearch'])
+
+function targetOf(input: unknown, tool = ''): string | undefined {
+  const i = record(input)
+  if (SEARCH_TOOLS.has(tool))
+    for (const key of ['pattern', 'query']) if (str(i[key])) return str(i[key])
+  for (const key of [
+    'filePath',
+    'path',
+    'command',
+    'pattern',
+    'query',
+    'url',
+    'name',
+    'description',
+    'prompt',
+  ])
+    if (str(i[key])) return str(i[key])
+  return undefined
+}
+
+/** Keys a connection's call usually carries what it was asked in. */
+const ASKED = ['question', 'query', 'q', 'prompt', 'text', 'search', 'name', 'id', 'url', 'path']
+
+/** What a call through a connection was asked: its main argument, one line, else nothing. */
+function askedOf(input: unknown): string | undefined {
+  const i = record(input)
+  const strings = Object.entries(i).filter(
+    (entry): entry is [string, string] => typeof entry[1] === 'string' && entry[1].trim() !== '',
+  )
+  const main = ASKED.map((key) => strings.find(([k]) => k === key)).find(Boolean) ?? strings[0]
+  return main?.[1].replace(/\s+/g, ' ').trim()
+}
+
+/**
+ * What a call was given (#903), to read: «key: value» a line each, a multi-line text under its key
+ * (code reads as code, not as an escaped JSON string), anything else as JSON.
+ */
+export function inputText(input: unknown): string | undefined {
+  if (typeof input === 'string') return input || undefined
+  if (typeof input !== 'object' || input === null) return undefined
+  const lines = Object.entries(input).map(([key, value]) =>
+    typeof value === 'string'
+      ? value.includes('\n')
+        ? `${key}:\n${value}`
+        : `${key}: ${value}`
+      : `${key}: ${JSON.stringify(value, null, 2)}`,
+  )
+  return lines.length ? lines.join('\n') : undefined
+}
+
+const outputOf = (part: ToolPartRec): string | undefined =>
+  (part.state.content ?? [])
+    .filter((c) => c.type === 'text' && c.text)
+    .map((c) => c.text)
+    .join('\n') || undefined
+
+const statusOf = (status: string): StepStatus =>
+  status === 'completed' ? 'done' : status === 'error' ? 'error' : 'running'
+
+function sentOf(holder: unknown, id: string): SentFile | undefined {
+  const sent = record(record(holder).sent)
+  if (typeof sent.file !== 'string' || typeof sent.name !== 'string') return undefined
+  return {
+    id,
+    path: sent.file,
+    name: sent.name,
+    mime: typeof sent.mime === 'string' ? sent.mime : 'application/octet-stream',
+    bytes: typeof sent.bytes === 'number' ? sent.bytes : 0,
+    ...(str(sent.note) ? { note: str(sent.note)! } : {}),
+  }
+}
+
+function todosOf(input: unknown): TodoItem[] | undefined {
+  const todos = record(input).todos
+  if (!Array.isArray(todos)) return undefined
+  const items: TodoItem[] = []
+  for (const x of todos) {
+    const item = record(x)
+    if (typeof item.content !== 'string' || !TODO_STATUS.has(String(item.status))) return undefined
+    items.push({ content: item.content, status: item.status as TodoItem['status'] })
+  }
+  return items
+}
+
+function memoryOf(metadata: unknown): MemorySavedRec | undefined {
+  const m = record(record(metadata).memory)
+  return m.action === 'saved' && typeof m.id === 'string' && typeof m.text === 'string'
+    ? {
+        action: 'saved',
+        scope: m.scope === 'account' ? 'account' : 'project',
+        id: m.id,
+        text: m.text,
+      }
+    : undefined
+}
+
+const HERE = /^\.\/?$/
+/** A «read» that met a folder: by the path's look, or by the listing the engine answered with. */
+const readsFolder = (target: string | undefined, output: string | undefined): boolean =>
+  (target !== undefined && (HERE.test(target) || target === '..' || target.endsWith('/'))) ||
+  (output ?? '').slice(0, 400).includes('<type>directory</type>')
+
+/** The steps of one call: itself, or — for a code call through connections — a step per nested call. */
+function stepsOf(message: string, part: ToolPartRec): Step[] {
+  const id = `${message}:${part.id}`
+  const ms =
+    part.time?.completed !== undefined
+      ? Math.max(0, part.time.completed - (part.time.ran ?? part.time.created))
+      : undefined
+  const base = {
+    kind: 'step' as const,
+    message,
+    tool: part.name,
+    status: statusOf(part.state.status),
+    ...(part.clipped ? { clipped: true } : {}),
+  }
+  const calls = record(part.state.metadata).toolCalls
+  if (part.name === 'execute' && Array.isArray(calls) && calls.length > 0)
+    return calls.map((raw, n) => {
+      const call = record(raw)
+      const name = str(call.tool) ?? ''
+      const dot = name.search(/[._]/)
+      const server = dot > 0 ? name.slice(0, dot) : name
+      const drawn = server === 'draw'
+      return {
+        ...base,
+        id: `${id}:${n}`,
+        family: drawn ? ('draw' as const) : ('connection' as const),
+        tool: name || part.name,
+        status: typeof call.status === 'string' ? statusOf(call.status) : base.status,
+        ...(drawn ? {} : { server, call: dot > 0 ? name.slice(dot + 1) : '' }),
+        ...(drawn && targetOf(call.input) ? { target: targetOf(call.input)! } : {}),
+        ...(!drawn && askedOf(call.input) ? { target: askedOf(call.input)! } : {}),
+        ...(inputText(call.input) ? { input: inputText(call.input)! } : {}),
+        // One nested call: the outer call's time and output are its own.
+        ...(calls.length === 1 && ms !== undefined ? { ms } : {}),
+        ...(calls.length === 1 && outputOf(part) ? { output: outputOf(part)! } : {}),
+      }
+    })
+  // A code call that draws, before the drawing call is listed: say «drawing», not «running code».
+  const draws = part.name === 'execute' && /\bdraw[._]/.test(inputText(part.state.input) ?? '')
+  const named = draws ? 'draw' : part.name === 'execute' ? 'code' : (FAMILY[part.name] ?? 'other')
+  const target = targetOf(part.state.input, part.name)
+  // The engine's «read» also lists a folder: that is looking into it, not reading a file.
+  const family = named === 'read' && readsFolder(target, outputOf(part)) ? 'folder' : named
+  return [
+    {
+      ...base,
+      id,
+      family,
+      // The chat's own folder needs no name: «.» says nothing to a person.
+      ...(target && family !== 'code' && !(family === 'folder' && HERE.test(target))
+        ? { target }
+        : {}),
+      ...(ms !== undefined ? { ms } : {}),
+      ...(inputText(part.state.input) ? { input: inputText(part.state.input)! } : {}),
+      ...(outputOf(part) ? { output: outputOf(part)! } : {}),
+      ...(part.state.error?.message ? { error: part.state.error.message } : {}),
+    },
+  ]
+}
+
+type Assistant = Extract<MessageRec, { type: 'assistant' }>
+
+interface Open {
+  turn: Turn
+  idle?: 'succeeded' | 'failed' | 'interrupted'
+  aborted: boolean
+  completed?: number
+  lastAssistant?: Assistant
+}
+
+function begin(id: string, at: number): Open {
+  return {
+    turn: {
+      id,
+      entries: [],
+      files: [],
+      memory: [],
+      status: 'done',
+      startedAt: at,
+      steps: 0,
+      failedSteps: 0,
+      thoughtMs: 0,
+    },
+    aborted: false,
+  }
+}
+
+function addPart(open: Open, m: Assistant, part: PartRec, n: number): void {
+  const { turn } = open
+  if (part.type === 'text') {
+    if (part.text.trim()) turn.entries.push({ kind: 'note', id: `${m.id}:x${n}`, text: part.text })
+    return
+  }
+  if (part.type === 'reasoning') {
+    const streaming = part.streaming === true
+    if (!part.text.trim() && !streaming) return
+    const ms =
+      part.time?.completed !== undefined
+        ? Math.max(0, part.time.completed - part.time.created)
+        : undefined
+    turn.entries.push({
+      kind: 'thought',
+      id: `${m.id}:r${n}`,
+      text: part.text,
+      ...(ms !== undefined ? { ms } : {}),
+      ...(streaming ? { streaming } : {}),
+      ...(part.clipped ? { clipped: true } : {}),
+    })
+    turn.thoughtMs += ms ?? 0
+    return
+  }
+  const id = `${m.id}:${part.id}`
+  // One file is one card, however many records of it the call carries.
+  const hand = (file: SentFile | undefined) => {
+    if (file && !turn.files.some((have) => have.path === file.path)) turn.files.push(file)
+  }
+  hand(sentOf(part.state.metadata, id))
+  if (part.name === 'todo_update') turn.todos = todosOf(part.state.input) ?? turn.todos
+  if (part.name === 'plan_exit') turn.plan = str(record(part.state.input).plan) ?? turn.plan
+  const saved = memoryOf(part.state.metadata)
+  if (saved) turn.memory.push(saved)
+  const calls = record(part.state.metadata).toolCalls
+  if (Array.isArray(calls))
+    calls.forEach((call, i) => {
+      hand(sentOf(call, `${id}:${i}`))
+    })
+  if (CARD_TOOLS.has(part.name)) return
+  turn.entries.push(...stepsOf(m.id, part))
+}
+
+function close(open: Open, last: boolean, live: { running: boolean; waiting: boolean }): Turn {
+  const { turn } = open
+  turn.files = uniqueSent(turn.files)
+  // The text after the last step is the answer; what was said before more steps stays a note.
+  const lastStep = turn.entries.reduce((at, e, i) => (e.kind === 'step' ? i : at), -1)
+  const tail = turn.entries.filter((e, i): e is Note => i > lastStep && e.kind === 'note')
+  const m = open.lastAssistant
+  if (tail.length && m) {
+    turn.entries = turn.entries.filter((e, i) => !(i > lastStep && e.kind === 'note'))
+    turn.answer = {
+      id: m.id,
+      text: tail.map((n) => n.text).join('\n\n'),
+      streaming: last && live.running && m.time.completed === undefined,
+      clipped: m.content.some((c) => c.type === 'text' && c.clipped === true),
+      at: m.time.completed ?? m.time.created,
+    }
+  }
+  const steps = turn.entries.filter((e): e is Step => e.kind === 'step')
+  turn.steps = steps.length
+  turn.failedSteps = steps.filter((s) => s.status === 'error').length
+  const working = last && live.running && !open.idle
+  turn.status = working
+    ? live.waiting
+      ? 'waiting'
+      : 'running'
+    : open.idle === 'interrupted' || (open.aborted && open.idle !== 'failed')
+      ? 'stopped'
+      : open.idle === 'failed' || turn.failure
+        ? 'failed'
+        : 'done'
+  if (turn.status === 'stopped') delete turn.failure
+  if (!working) {
+    turn.endedAt = open.completed ?? turn.startedAt
+    // A step the engine left «running» in a turn that is over did not finish.
+    for (const s of steps) if (s.status === 'running') s.status = 'error'
+    turn.failedSteps = steps.filter((s) => s.status === 'error').length
+  }
+  return turn
+}
+
+/** The chat's rows in order. `running` and `waiting` describe the newest turn. */
+export function foldChat(
+  messages: MessageRec[],
+  live: { running: boolean; waiting: boolean },
+): Row[] {
+  const rows: (Row | { kind: 'open'; open: Open })[] = []
+  let open: Open | null = null
+  const ensure = (id: string, at: number): Open => {
+    if (!open) {
+      open = begin(id, at)
+      rows.push({ kind: 'open', open })
+    }
+    return open
+  }
+  for (const m of messages) {
+    if (m.type === 'user') {
+      open = begin(m.id, m.time.created)
+      open.turn.user = {
+        id: m.id,
+        text: m.text,
+        files: (m.files ?? []).filter((f) => !f.mention),
+        clipped: m.clipped === true,
+        at: m.time.created,
+      }
+      rows.push({ kind: 'open', open })
+    } else if (m.type === 'assistant') {
+      const o = ensure(m.id, m.time.created)
+      o.lastAssistant = m
+      m.content.forEach((part, n) => addPart(o, m, part, n))
+      if (m.model?.id) o.turn.tier = m.model.id
+      if (m.tokens) {
+        const had = o.turn.tokens ?? { input: 0, output: 0 }
+        o.turn.tokens = {
+          input: had.input + (m.tokens.input ?? 0),
+          output: had.output + (m.tokens.output ?? 0) + (m.tokens.reasoning ?? 0),
+        }
+      }
+      if (m.time.completed !== undefined) o.completed = m.time.completed
+      if (m.error?.type === 'aborted') o.aborted = true
+      else if (m.error && (m.error.message || m.failure))
+        o.turn.failure = {
+          ...(m.error.type ? { type: m.error.type } : {}),
+          ...(m.error.message ? { message: m.error.message } : {}),
+          ...(m.failure ? { words: m.failure } : {}),
+        }
+    } else if (m.type === 'idle') {
+      if (!open) continue
+      open.idle = m.outcome
+      open.completed = m.time.created
+    } else if (m.type === 'compaction') {
+      rows.push({ kind: 'compaction', id: m.id, ...(m.status ? { status: m.status } : {}) })
+      open = null
+    } else if (m.type === 'context-switched') {
+      rows.push({ kind: 'context', id: m.id, ...(m.limit ? { limit: m.limit.context } : {}) })
+    }
+  }
+  const lastOpen = rows.filter((r) => r.kind === 'open').at(-1)
+  return rows.map((row) =>
+    row.kind === 'open' ? { kind: 'turn', turn: close(row.open, row === lastOpen, live) } : row,
+  )
+}
+
+export interface StepGroup {
+  kind: 'group'
+  id: string
+  family: StepFamily
+  server?: string
+  steps: Step[]
+  /** The run's time, when every step has one. */
+  ms?: number
+}
+
+/** A run longer than this of alike steps in a row folds into one line. */
+export const GROUP_OVER = 3
+
+const alike = (a: Step, b: Step): boolean => a.family === b.family && a.server === b.server
+
+/** The entries of the plain view: the reasoning between the steps is left out, so they close up. */
+export const withoutThoughts = (entries: Entry[]): Entry[] =>
+  entries.filter((entry) => entry.kind !== 'thought')
+
+/** The entries as shown: long runs of alike steps as groups. A display rule — nothing is cut. */
+export function groupEntries(entries: Entry[]): (Entry | StepGroup)[] {
+  const out: (Entry | StepGroup)[] = []
+  let run: Step[] = []
+  const flush = () => {
+    if (run.length > GROUP_OVER) {
+      const first = run[0]!
+      out.push({
+        kind: 'group',
+        id: `${first.id}+`,
+        family: first.family,
+        ...(first.server ? { server: first.server } : {}),
+        steps: run,
+        ...(run.every((s) => s.ms !== undefined)
+          ? { ms: run.reduce((sum, s) => sum + s.ms!, 0) }
+          : {}),
+      })
+    } else out.push(...run)
+    run = []
+  }
+  for (const entry of entries) {
+    if (
+      entry.kind === 'step' &&
+      entry.status !== 'running' &&
+      (run.length === 0 || alike(run[0]!, entry))
+    )
+      run.push(entry)
+    else {
+      flush()
+      if (entry.kind === 'step' && entry.status !== 'running') run.push(entry)
+      else out.push(entry)
+    }
+  }
+  flush()
+  return out
+}
+
+/** An opened list longer than this many rows shows its start and its end, and a row between. */
+export const ROWS_MAX = 12
+const HEAD_ROWS = 3
+const TAIL_ROWS = 5
+
+export interface Bounded<E> {
+  head: E[]
+  /** Left out between the head and the tail; empty — the list is short enough. */
+  hidden: E[]
+  /** Steps among the hidden rows (a folded run counts its steps). */
+  hiddenSteps: number
+  tail: E[]
+}
+
+/** A long list bounded to about a screen (R2-08): nothing is dropped, the middle waits a press. */
+export function boundEntries<E extends Entry | StepGroup>(rows: E[], max = ROWS_MAX): Bounded<E> {
+  if (rows.length <= max) return { head: rows, hidden: [], hiddenSteps: 0, tail: [] }
+  const hidden = rows.slice(HEAD_ROWS, rows.length - TAIL_ROWS)
+  return {
+    head: rows.slice(0, HEAD_ROWS),
+    hidden,
+    hiddenSteps: hidden.reduce(
+      (n, row) => n + (row.kind === 'group' ? row.steps.length : row.kind === 'step' ? 1 : 0),
+      0,
+    ),
+    tail: rows.slice(rows.length - TAIL_ROWS),
+  }
+}
+
+/** A step's target as a row shows it: a path cut before its file name, an address without its scheme. */
+export function targetParts(target: string): { head: string; tail?: string } {
+  const bare = target.replace(/^https?:\/\//, '')
+  if (bare !== target) return { head: bare }
+  if (!/^[~./\w-]*\/[^\s]+$/.test(target) || target.endsWith('/')) return { head: target }
+  const at = target.lastIndexOf('/') + 1
+  return { head: target.slice(0, at), tail: target.slice(at) }
+}

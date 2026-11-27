@@ -10,6 +10,7 @@ import { Row, RowGroup } from '../../Row.tsx'
 import { ConfirmSheet, Sheet } from '../../Sheet.tsx'
 import { Text } from '../../Text.tsx'
 import { useT, useTheme } from '../../theme.tsx'
+import { SearchHits, searchShows, type RecentHit, type TextSearch } from './search-hits.tsx'
 import type { BcProject, BcSession } from './model.ts'
 import {
   Eyebrow,
@@ -40,13 +41,27 @@ export function SessionRow({
 }) {
   const t = useT()
   const theme = useTheme()
+  // Where a chat was started is worth a word only when it was the computer — its window or its
+  // console; «с устройства» under every row of a cloud machine says nothing (IA-12).
+  const onComputer = session.origin === 'window' || session.origin === 'console'
   return (
     <Row
       leading={
-        <Icon name={ORIGIN_ICON[session.origin]} size={20} color={theme.colors.mutedForeground} />
+        <Icon
+          name={onComputer ? ORIGIN_ICON[session.origin] : 'messageSquare'}
+          size={20}
+          color={theme.colors.mutedForeground}
+        />
       }
       title={session.title}
-      subtitle={`${session.project ? `${session.project} · ` : ''}${originLabel(t, session.origin)} · ${session.when}${session.running ? ` · ${t('buffcode.running')}` : ''}`}
+      subtitle={[
+        session.project,
+        onComputer && originLabel(t, session.origin),
+        session.when,
+        session.running && t('buffcode.running'),
+      ]
+        .filter(Boolean)
+        .join(' · ')}
       trailing={
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
           {session.attention ? <Badge tone="crit">{session.attention}</Badge> : null}
@@ -129,6 +144,10 @@ export function SessionsScreen({
   onNew,
   setup = false,
   onQuery,
+  search,
+  onOpenHit,
+  onProjectMemory,
+  onProjectFiles,
   onRepair,
 }: {
   install: Install
@@ -150,6 +169,16 @@ export function SessionsScreen({
    */
   setup?: boolean
   onQuery?: (text: string) => void
+  /** The search in this project's chats' text; absent — titles only. */
+  search?: TextSearch
+  onOpenHit?: (hit: RecentHit) => void
+  /**
+   * The project's own places (#972: PR-03) — what its chats share: the memory and instructions
+   * they are given, the files they have made. With either, the page is the project's home, not
+   * only a list of its chats.
+   */
+  onProjectMemory?: () => void
+  onProjectFiles?: () => void
   onRepair?: () => void
 }) {
   const t = useT()
@@ -157,6 +186,34 @@ export function SessionsScreen({
   const live = isLive(status)
   const empty = !loading && sessions.length === 0
   const newLabel = t(setup ? 'buffcode.newSetup' : 'buffcode.newSession')
+  const places =
+    onProjectMemory || onProjectFiles ? (
+      <Gutter gap={theme.space(2)}>
+        <Eyebrow>{t('buffcode.projectShared')}</Eyebrow>
+        <RowGroup>
+          {onProjectMemory && (
+            <Row
+              icon="star"
+              title={t('buffcode.projectMemoryRow')}
+              subtitle={t('buffcode.projectMemoryHint')}
+              lines={2}
+              chevron
+              onPress={onProjectMemory}
+            />
+          )}
+          {onProjectFiles && (
+            <Row
+              icon="folder"
+              title={t('buffcode.projectFiles')}
+              subtitle={t('buffcode.projectFilesHint')}
+              lines={2}
+              chevron
+              onPress={onProjectFiles}
+            />
+          )}
+        </RowGroup>
+      </Gutter>
+    ) : null
   return (
     <MachineShell
       install={install}
@@ -169,15 +226,22 @@ export function SessionsScreen({
       scroll={!empty}
       actions={<IconButton icon="plus" label={newLabel} onPress={onNew} disabled={!live} />}
     >
-      {empty && !query ? (
+      {empty && !query && !places ? (
         <EmptyState
           icon={setup ? 'plug' : 'messageSquare'}
           title={t(setup ? 'buffcode.setupHint' : 'buffcode.noSessions')}
-          text={t(setup ? 'buffcode.setupEmpty' : 'buffcode.noSessionsText')}
+          text={t(
+            setup
+              ? 'buffcode.setupEmpty'
+              : install.cloud
+                ? 'buffcode.noSessionsCloudText'
+                : 'buffcode.noSessionsText',
+          )}
           action={live ? { label: newLabel, icon: 'plus', onPress: onNew } : undefined}
         />
       ) : (
         <View style={{ paddingTop: theme.space(3), gap: theme.space(3) }}>
+          {places}
           <Gutter>
             <Input
               icon="search"
@@ -188,12 +252,24 @@ export function SessionsScreen({
           </Gutter>
           {loading ? (
             skeletonRows(theme, 5)
-          ) : empty ? (
+          ) : empty && !searchShows(search) ? (
             <Text tone="muted" align="center" style={{ padding: theme.space(6) }}>
               {t('buffcode.noResults')}
             </Text>
           ) : (
-            <SessionGroups sessions={sessions} onOpen={onOpen} onMore={live ? onMore : undefined} />
+            <>
+              {!empty && (
+                <SessionGroups
+                  sessions={sessions}
+                  onOpen={onOpen}
+                  onMore={live ? onMore : undefined}
+                />
+              )}
+              {/* The same search as on the machine's main list (C1-22): the chats' text too. */}
+              {search && (
+                <SearchHits search={search} {...(onOpenHit ? { onOpen: onOpenHit } : {})} />
+              )}
+            </>
           )}
         </View>
       )}
@@ -201,7 +277,7 @@ export function SessionsScreen({
   )
 }
 
-/** The «…» of a session row: rename, export, delete. */
+/** The «…» of a session row: rename, export, delete — each offered only where the host can do it. */
 export function SessionActionsSheet({
   session,
   onRename,
@@ -219,9 +295,9 @@ export function SessionActionsSheet({
   return (
     <Sheet title={session.title} onClose={onClose}>
       <RowGroup>
-        <Row icon="pencil" title={t('common.rename')} onPress={onRename} />
-        <Row icon="download" title={t('buffcode.actExport')} onPress={onExport} />
-        <Row icon="trash" title={t('common.delete')} onPress={onDelete} destructive />
+        {onRename && <Row icon="pencil" title={t('common.rename')} onPress={onRename} />}
+        {onExport && <Row icon="download" title={t('buffcode.actExport')} onPress={onExport} />}
+        {onDelete && <Row icon="trash" title={t('common.delete')} onPress={onDelete} destructive />}
       </RowGroup>
     </Sheet>
   )

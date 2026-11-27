@@ -49,6 +49,16 @@
     font-size: 0.875rem;
     line-height: 1.25rem;
   }
+  @media (pointer: coarse) {
+    .ui-check {
+      min-height: 2.75rem;
+      align-items: center;
+    }
+    .ui-check .ui-checkbox {
+      width: 1.25rem;
+      height: 1.25rem;
+    }
+  }
   .ui-check .ui-checkbox {
     margin-top: 0.125rem;
   }

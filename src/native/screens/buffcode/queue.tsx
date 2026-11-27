@@ -1,6 +1,6 @@
 /** @jsxRuntime automatic */
 import { Text, View } from 'react-native'
-import { IconButton } from '../../Button.tsx'
+import { Button, IconButton } from '../../Button.tsx'
 import { useT, useTheme } from '../../theme.tsx'
 
 /** A message sent while the agent worked (#812): it waits for the end of the turn. */
@@ -71,13 +71,16 @@ export function QueuedMessages({
                 </Text>
               )}
             </View>
-            <IconButton
-              icon="send"
-              label={t('buffcode.queuedSendNow', { text: name })}
-              onPress={() => onSendNow?.(item.id)}
+            {/* In words: the paper plane of the composer's own send said nothing of «now». */}
+            <Button
               size="sm"
+              variant="ghost"
+              accessibilityLabel={t('buffcode.queuedSendNow', { text: name })}
+              onPress={() => onSendNow?.(item.id)}
               disabled={disabled}
-            />
+            >
+              {t('buffcode.queuedNow')}
+            </Button>
             <IconButton
               icon="x"
               label={t('buffcode.queuedCancel', { text: name })}

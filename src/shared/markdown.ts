@@ -1,0 +1,287 @@
+/*
+  The subset of Markdown the native screens render (#629): headings, paragraphs, lists, fenced
+  code, quotes and tables — what a report, an answer or a knowledge entry is made of. Pure: no React.
+*/
+export type Block =
+  | { kind: 'heading'; level: 1 | 2 | 3; text: string }
+  | { kind: 'paragraph'; text: string }
+  /** `start` — the first item's number when it is not 1 (#954). */
+  | { kind: 'list'; ordered: boolean; start?: number; items: string[] }
+  /** `open` — the fence was not closed: the text ended inside it (an answer still being written). */
+  | { kind: 'code'; language?: string; code: string; open?: true }
+  | { kind: 'quote'; text: string }
+  | { kind: 'table'; header: string[]; rows: string[][] }
+  /** A thematic break (#948): `---`, `***`, `___`, spaced or not. */
+  | { kind: 'rule' }
+
+/** The lengths of a cell's lines as they read: no marks, a link by its words (#977). */
+const visibleLines = (cell: string): number[] =>
+  parseInline(cell)
+    .map((part) => part.text)
+    .join('')
+    .split('\n')
+    .map((line) => line.length)
+
+/**
+ * One width per column, so the rows line up: the longest cell's length decides, within bounds
+ * (a cell past the cap wraps). Characters stand in for pixels at the body font size.
+ */
+export function columnWidths(
+  rows: readonly (readonly string[])[],
+  perChar = 9,
+  pad = 24,
+): number[] {
+  const n = Math.max(0, ...rows.map((r) => r.length))
+  return Array.from({ length: n }, (_, c) => {
+    const longest = Math.max(0, ...rows.flatMap((r) => visibleLines(r[c] ?? '')))
+    return Math.min(220, Math.max(72, longest * perChar + pad))
+  })
+}
+
+/** Stands in for `\|` while a row splits on its pipes; Markdown text never holds it. */
+const ESCAPED_PIPE = '\u0000'
+/** A row's cells (#977): `\|` is a pipe inside a cell, `<br>` a line break in it. */
+const cells = (line: string): string[] =>
+  line
+    .trim()
+    .replace(/\\\|/g, ESCAPED_PIPE)
+    .replace(/^\|/, '')
+    .replace(/\|$/, '')
+    .split('|')
+    .map((c) =>
+      c
+        .trim()
+        .split(ESCAPED_PIPE)
+        .join('|')
+        .replace(/<br\s*\/?>/gi, '\n'),
+    )
+/** The alignment row under the header: one `:?-+:?` per header column (GFM). */
+const isAlignRow = (line: string | undefined, columns: number): boolean =>
+  line !== undefined &&
+  /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/.test(line) &&
+  cells(line).length === columns
+
+/** Three or more of one of - * _ alone on a line, spaces between allowed. */
+const RULE = /^ {0,3}([-*_])( *\1){2,} *$/
+
+export function parseMarkdown(source: string): Block[] {
+  const blocks: Block[] = []
+  const lines = source.replace(/\r\n/g, '\n').split('\n')
+  let i = 0
+  while (i < lines.length) {
+    const line = lines[i]
+    if (line.trim() === '') {
+      i += 1
+      continue
+    }
+    // A fence of three or more backticks, closed by a run at least as long — so a ````markdown
+    // fence can quote Markdown with its own ``` fences inside. Its info string has no backtick.
+    const fence = /^(`{3,})([^`]*)$/.exec(line)
+    if (fence) {
+      const close = new RegExp(`^\`{${fence[1].length},}\\s*$`)
+      const code: string[] = []
+      i += 1
+      while (i < lines.length && !close.test(lines[i])) code.push(lines[i++])
+      const open = i >= lines.length
+      i += 1
+      blocks.push({
+        kind: 'code',
+        language: fence[2].trim().split(/\s+/)[0] || undefined,
+        code: code.join('\n'),
+        ...(open ? { open: true as const } : {}),
+      })
+      continue
+    }
+    // A GFM table: a pipe row, then the alignment row; rows run until a line without a pipe.
+    if (line.includes('|') && isAlignRow(lines[i + 1], cells(line).length)) {
+      const header = cells(line)
+      i += 2
+      const rows: string[][] = []
+      while (i < lines.length && lines[i].includes('|') && lines[i].trim() !== '') {
+        const row = cells(lines[i++])
+        rows.push(header.map((_, c) => row[c] ?? ''))
+      }
+      blocks.push({ kind: 'table', header, rows })
+      continue
+    }
+    // Before the list: «- - -» is a rule, not an item.
+    if (RULE.test(line)) {
+      blocks.push({ kind: 'rule' })
+      i += 1
+      continue
+    }
+    const heading = /^(#{1,3})\s+(.*)$/.exec(line)
+    if (heading) {
+      blocks.push({ kind: 'heading', level: heading[1].length as 1 | 2 | 3, text: heading[2] })
+      i += 1
+      continue
+    }
+    if (/^>\s?/.test(line)) {
+      const quote: string[] = []
+      while (i < lines.length && /^>\s?/.test(lines[i])) quote.push(lines[i++].replace(/^>\s?/, ''))
+      blocks.push({ kind: 'quote', text: quote.join(' ') })
+      continue
+    }
+    if (ITEM.test(line)) {
+      const list = readList(lines, i)
+      blocks.push(list.block)
+      i = list.next
+      continue
+    }
+    // A paragraph takes its first line whatever it looks like: no branch above claimed it, so
+    // leaving it would read the same line again forever.
+    const paragraph: string[] = [lines[i++].trim()]
+    while (
+      i < lines.length &&
+      lines[i].trim() !== '' &&
+      !startsBlock(lines[i]) &&
+      !ITEM.test(lines[i])
+    )
+      paragraph.push(lines[i++].trim())
+    blocks.push({ kind: 'paragraph', text: paragraph.join(' ') })
+  }
+  return blocks
+}
+
+const ITEM = /^(\s*)([-*]|\d+\.)\s+(.*)$/
+/** A line that opens a block of its own, so it cannot continue a paragraph. */
+const startsBlock = (line: string): boolean => RULE.test(line) || /^(#{1,3}\s|```|>)/.test(line)
+const isOrdered = (marker: string): boolean => /\d/.test(marker)
+
+/**
+ * A list from line `i` (#954): blank lines between items and paragraphs indented under an item
+ * stay in the list — an item's paragraphs join with a line break; a line right under an item
+ * continues it. An indented item is flattened into the list; a top-level item of the other kind
+ * ends it. An ordered list keeps its first number.
+ */
+function readList(lines: readonly string[], i: number): { block: Block; next: number } {
+  const first = ITEM.exec(lines[i])
+  const ordered = isOrdered(first?.[2] ?? '')
+  const start = ordered ? Number.parseInt(first?.[2] ?? '1', 10) : 1
+  const items: string[] = []
+  let done: string[] = []
+  let paragraph: string[] = []
+  const endParagraph = (): void => {
+    if (paragraph.length > 0) done = [...done, paragraph.join(' ')]
+    paragraph = []
+  }
+  const endItem = (): void => {
+    endParagraph()
+    if (done.length > 0) items.push(done.join('\n'))
+    done = []
+  }
+  const belongs = (m: RegExpExecArray): boolean => m[1].length >= 2 || isOrdered(m[2]) === ordered
+  while (i < lines.length) {
+    const line = lines[i]
+    const item = ITEM.exec(line)
+    if (item) {
+      if (!belongs(item)) break
+      endItem()
+      paragraph = [item[3]]
+      i += 1
+      continue
+    }
+    if (line.trim() === '') {
+      let j = i
+      while (j < lines.length && lines[j].trim() === '') j += 1
+      const next = lines[j] ?? ''
+      const nextItem = ITEM.exec(next)
+      const indented = /^\s{2,}\S/.test(next) && !/^\s*```/.test(next)
+      if (nextItem ? !belongs(nextItem) : !indented) break
+      if (!nextItem) endParagraph()
+      i = j
+      continue
+    }
+    if (startsBlock(line)) break
+    paragraph.push(line.trim())
+    i += 1
+  }
+  endItem()
+  return { block: { kind: 'list', ordered, ...(start !== 1 ? { start } : {}), items }, next: i }
+}
+
+/** A piece of running text: plain, **bold**, *italic*, ~~struck~~, `code`, or a link. */
+export type Inline =
+  | { kind: 'text' | 'bold' | 'italic' | 'strike' | 'code'; text: string }
+  | { kind: 'link'; text: string; url: string }
+
+// A link is a web or mail address only: what a model wrote must never open another app's scheme.
+const URL = String.raw`(?:https?:\/\/|mailto:)[^\s<>()\]]+`
+/** Emphasis by `mark`: no space just inside the marks, no mark in the text. */
+const emphasis = (mark: string, one: string): string =>
+  String.raw`${mark}[^\s${one}](?:[^${one}\n]*[^\s${one}])?${mark}`
+const INLINE = new RegExp(
+  [
+    String.raw`\*\*[^*]+\*\*`,
+    emphasis('__', '_'),
+    '`[^`]+`',
+    emphasis('~~', '~'),
+    emphasis(String.raw`\*`, '*'),
+    emphasis('_', '_'),
+    String.raw`\[[^\]\n]+\]\(${URL}\)`,
+    String.raw`https?:\/\/[^\s<>()\]]*[^\s<>()\].,;:!?'"»]`,
+  ].join('|'),
+  'g',
+)
+const NAMED = new RegExp(String.raw`^\[([^\]\n]+)\]\((${URL})\)$`)
+
+const BARE = new RegExp(String.raw`(https?:\/\/[^\s<>()\]]*[^\s<>()\].,;:!?'"»])`, 'g')
+
+/**
+ * Plain text with its web addresses found (C1-12): the person's own message is not Markdown —
+ * its stars and backticks are theirs — but an address in it is a link, as in the answer.
+ */
+export function parseAddresses(text: string): Inline[] {
+  return text
+    .split(BARE)
+    .filter(Boolean)
+    .map((part): Inline =>
+      /^https?:\/\//.test(part)
+        ? { kind: 'link', text: part, url: part }
+        : { kind: 'text', text: part },
+    )
+}
+
+/**
+ * A letter or a digit: a `_` or `*` beside one is inside a word (`snake_case`, `2*3*4`), and so
+ * is one beside its own kind (`my__dunder__name`).
+ */
+const WORD = /[0-9A-Za-z\u00C0-\u024F\u0370-\u03FF\u0400-\u04FF]/
+
+/** One piece of markup as what it means; `null` — its marks only look like markup. */
+function piece(part: string, before: string, after: string): Inline | null {
+  if (part.startsWith('**') && part.endsWith('**') && part.length > 4)
+    return { kind: 'bold', text: part.slice(2, -2) }
+  if (part.startsWith('`')) return { kind: 'code', text: part.slice(1, -1) }
+  const named = NAMED.exec(part)
+  if (named) return { kind: 'link', text: named[1]!, url: named[2]! }
+  if (/^https?:\/\//.test(part)) return { kind: 'link', text: part, url: part }
+  if (part.startsWith('~~')) return { kind: 'strike', text: part.slice(2, -2) }
+  const mark = part[0]!
+  if (WORD.test(before) || WORD.test(after) || before === mark || after === mark) return null
+  if (part.startsWith('__')) return { kind: 'bold', text: part.slice(2, -2) }
+  return { kind: 'italic', text: part.slice(1, -1) }
+}
+
+/**
+ * Running text as pieces: **bold**, *italic*, ~~struck~~, `code`, `[a link](https://…)` and a
+ * bare address (#977: `_` and `*` emphasis as GFM writes it).
+ */
+export function parseInline(text: string): Inline[] {
+  const out: Inline[] = []
+  const re = new RegExp(INLINE.source, 'g')
+  let at = 0
+  for (let m = re.exec(text); m; m = re.exec(text)) {
+    const found = piece(m[0], text[m.index - 1] ?? '', text[m.index + m[0].length] ?? '')
+    if (!found) {
+      // Only looks like markup: its first mark is text, and the search goes on right after it.
+      re.lastIndex = m.index + 1
+      continue
+    }
+    if (m.index > at) out.push({ kind: 'text', text: text.slice(at, m.index) })
+    out.push(found)
+    at = m.index + m[0].length
+  }
+  if (at < text.length) out.push({ kind: 'text', text: text.slice(at) })
+  return out
+}

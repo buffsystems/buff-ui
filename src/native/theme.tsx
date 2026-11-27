@@ -4,8 +4,8 @@
   numbers instead of CSS lengths, one font family name per face, and a 4px spacing grid.
   `NativeProvider` is the single context of `@buff/ui/native`: scheme, icons, locale.
 */
-import { createContext, useContext, useMemo, type ReactNode } from 'react'
-import { Platform, type ViewStyle } from 'react-native'
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { AccessibilityInfo, Platform, type ViewStyle } from 'react-native'
 import { tokens, type Palette } from '../tokens/tokens.ts'
 import type { IconSet } from './icons.ts'
 import { type Locale, type Translate, makeTranslate } from './i18n.ts'
@@ -75,6 +75,14 @@ export const NATIVE_FACES: Record<'sans' | 'mono', Record<FontWeight, string>> =
   },
 }
 
+/** The sans faces' italic files (#977): iOS slants no face that has none of its own. */
+export const NATIVE_ITALIC_FACES: Record<FontWeight, string> = {
+  '400': 'Geist-Italic',
+  '500': 'Geist-MediumItalic',
+  '600': 'Geist-SemiBoldItalic',
+  '700': 'Geist-BoldItalic',
+}
+
 /** Any style weight onto the four the faces have: 'bold' is 700, lighter is 400, heavier 700. */
 export function faceWeight(weight: string | number | undefined): FontWeight {
   if (weight === 'bold') return '700'
@@ -110,12 +118,27 @@ export function makeTheme(scheme: Scheme): NativeTheme {
   }
 }
 
+/** What only the host app can do for the package's components. */
+export interface NativeHost {
+  /** Puts a text on the clipboard: a code block's «copy». */
+  copy?: (text: string) => void
+  /** Opens a web or mail address outside the app; without it the platform's own way is used. */
+  openUrl?: (url: string) => void
+}
+
 interface NativeContextValue {
   theme: NativeTheme
   icons: IconSet
   locale: Locale
   t: Translate
+  host: NativeHost
+  /** The width the tree is drawn in, when it is not the window's (a device's frame in a showcase). */
+  width: number | undefined
+  /** Android's screen reader is on (false elsewhere): an overlay is then drawn in its own window. */
+  androidReader: boolean
 }
+
+const NO_HOST: NativeHost = {}
 
 const NativeContext = createContext<NativeContextValue | null>(null)
 
@@ -124,6 +147,9 @@ export interface NativeProviderProps {
   /** The icon implementation: lucide-react on the web showcase, lucide-react-native in the app. */
   icons: IconSet
   locale?: Locale
+  host?: NativeHost
+  /** The width of the frame the tree is drawn in; absent — the window's own. */
+  width?: number
   children: ReactNode
 }
 
@@ -132,11 +158,34 @@ export function NativeProvider({
   scheme = 'light',
   icons,
   locale = 'ru',
+  host = NO_HOST,
+  width,
   children,
 }: NativeProviderProps) {
+  // Read once, at the root: an overlay that opens later already knows it (C2-08) — learning it
+  // inside the overlay re-created it a moment after it opened, and the reader's focus was lost.
+  const [androidReader, setAndroidReader] = useState(false)
+  useEffect(() => {
+    if (Platform.OS !== 'android') return
+    let live = true
+    void AccessibilityInfo.isScreenReaderEnabled().then((on) => live && setAndroidReader(on))
+    const heard = AccessibilityInfo.addEventListener('screenReaderChanged', setAndroidReader)
+    return () => {
+      live = false
+      heard.remove()
+    }
+  }, [])
   const value = useMemo<NativeContextValue>(
-    () => ({ theme: makeTheme(scheme), icons, locale, t: makeTranslate(locale) }),
-    [scheme, icons, locale],
+    () => ({
+      theme: makeTheme(scheme),
+      icons,
+      locale,
+      t: makeTranslate(locale),
+      host,
+      width,
+      androidReader,
+    }),
+    [scheme, icons, locale, host, width, androidReader],
   )
   return <NativeContext.Provider value={value}>{children}</NativeContext.Provider>
 }
@@ -149,6 +198,20 @@ function useNative(): NativeContextValue {
 
 export function useTheme(): NativeTheme {
   return useNative().theme
+}
+
+/** The width of the frame the tree is drawn in; undefined — the window is the frame. */
+export function useFrameWidth(): number | undefined {
+  return useNative().width
+}
+
+/** Whether Android's screen reader is on; false on every other platform. */
+export function useAndroidReader(): boolean {
+  return useNative().androidReader
+}
+
+export function useHost(): NativeHost {
+  return useNative().host
 }
 
 export function useIcons(): IconSet {

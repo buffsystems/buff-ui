@@ -38,10 +38,10 @@ test('the composer shows the count of working subagents; the list opens a subage
       <SessionScreen {...base} subagents={[...subagents]} onOpenSubagent={onOpen} />
     </NativeProvider>,
   )
-  fireEvent.click(screen.getByRole('button', { name: 'Субагенты: 2 в работе' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Помощники: 2 в работе' }))
   expect(screen.getByText('Ревью вёрстки')).toBeTruthy()
   expect(screen.queryByText('Старое')).toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: 'Открыть сессию субагента: Ревью фактов' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Открыть чат помощника: Ревью фактов' }))
   expect(onOpen).toHaveBeenCalledWith('k2')
 })
 
@@ -51,7 +51,7 @@ test('no working subagents — no icon', () => {
       <SessionScreen {...base} subagents={[subagents[2]]} />
     </NativeProvider>,
   )
-  expect(screen.queryByRole('button', { name: /Субагенты/ })).toBeNull()
+  expect(screen.queryByRole('button', { name: /Помощники/ })).toBeNull()
 })
 
 test('with a dock in the composer place the working subagents stay in sight', () => {
@@ -69,5 +69,5 @@ test('with a dock in the composer place the working subagents stay in sight', ()
       />
     </NativeProvider>,
   )
-  expect(screen.getByRole('button', { name: 'Субагенты: 2 в работе' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Помощники: 2 в работе' })).toBeTruthy()
 })

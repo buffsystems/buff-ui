@@ -4,9 +4,9 @@ import { Button } from '../../Button.tsx'
 import { Choice } from '../../Choice.tsx'
 import { Sheet } from '../../Sheet.tsx'
 import { useT, useTheme } from '../../theme.tsx'
+import type { ProjectSort } from './model.ts'
 
-/** The order of the projects (#938): the latest session first, or by name. */
-export type ProjectSort = 'recent' | 'name'
+export type { ProjectSort }
 
 const SORTS: { id: ProjectSort; label: string; hint: string }[] = [
   { id: 'recent', label: 'buffcode.sortRecent', hint: 'buffcode.sortRecentHint' },

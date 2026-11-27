@@ -6,7 +6,13 @@ import {
   type TextProps as RNTextProps,
   type TextStyle,
 } from 'react-native'
-import { faceWeight, NATIVE_FACES, useTheme, type NativeTheme } from './theme.tsx'
+import {
+  faceWeight,
+  NATIVE_FACES,
+  NATIVE_ITALIC_FACES,
+  useTheme,
+  type NativeTheme,
+} from './theme.tsx'
 
 export type TextVariant = keyof NativeTheme['text']
 /** `fg` is the default; the rest map to the palette's foreground steps and status colours. */
@@ -42,22 +48,26 @@ export function toneColor(theme: NativeTheme, tone: TextTone): string {
 }
 
 /**
-  On a phone the weight picks the face's file by name (#692); the web keeps the family stack
-  and lets the browser pick the weight.
+  On a phone the weight picks the face's file by name (#692), and so does italic (#977): the file
+  is already slanted, so the style says normal. The web keeps the family stack and lets the
+  browser pick the weight and the slant.
 */
-function nativeWeight(mono: boolean, weight: TextStyle['fontWeight']): TextStyle | null {
+function nativeFace(
+  mono: boolean,
+  style: TextStyle | undefined,
+  spec: TextStyle,
+): TextStyle | null {
   if (Platform.OS === 'web') return null
-  return {
-    fontFamily: NATIVE_FACES[mono ? 'mono' : 'sans'][faceWeight(weight)],
-    fontWeight: 'normal',
-  }
+  const weight = faceWeight(style?.fontWeight ?? spec.fontWeight)
+  if (!mono && style?.fontStyle === 'italic')
+    return { fontFamily: NATIVE_ITALIC_FACES[weight], fontWeight: 'normal', fontStyle: 'normal' }
+  return { fontFamily: NATIVE_FACES[mono ? 'mono' : 'sans'][weight], fontWeight: 'normal' }
 }
 
 /** Themed text: `variant` sets size/weight, `tone` the colour; always the brand face. */
 export function Text({ variant = 'body', tone = 'fg', align, style, ...props }: TextProps) {
   const theme = useTheme()
   const spec = theme.text[variant]
-  const weight = StyleSheet.flatten(style)?.fontWeight ?? spec.fontWeight
   return (
     <RNText
       {...props}
@@ -71,7 +81,7 @@ export function Text({ variant = 'body', tone = 'fg', align, style, ...props }: 
           textAlign: align,
         },
         style,
-        nativeWeight(variant === 'mono', weight),
+        nativeFace(variant === 'mono', StyleSheet.flatten(style) ?? undefined, spec),
       ]}
     />
   )

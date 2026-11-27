@@ -1,10 +1,11 @@
 /** @jsxRuntime automatic */
-import { Fragment, type ReactNode } from 'react'
-import { Platform, TextInput, type TextStyle } from 'react-native'
+import { createContext, Fragment, useContext, type ReactNode } from 'react'
+import { Linking, Platform, Pressable, TextInput, View, type TextStyle } from 'react-native'
 import { InlineCode } from './Code.tsx'
-import type { Block } from './markdown.ts'
+import { Icon } from './Icon.tsx'
+import { parseAddresses, parseInline, type Block } from './markdown.ts'
 import { Text } from './Text.tsx'
-import { useTheme } from './theme.tsx'
+import { useHost, useTheme } from './theme.tsx'
 
 /** The blocks that read as running text: they join one selectable text (#947). */
 export type FlowBlock = Extract<Block, { kind: 'heading' | 'paragraph' | 'list' }>
@@ -12,19 +13,140 @@ export type FlowBlock = Extract<Block, { kind: 'heading' | 'paragraph' | 'list' 
 export const isFlow = (block: Block): block is FlowBlock =>
   block.kind === 'heading' || block.kind === 'paragraph' || block.kind === 'list'
 
-/** Inline: **bold** and `code`; the rest stays plain. */
-export function InlineSpans({ text }: { text: string }) {
-  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g).filter(Boolean)
-  return parts.map((part, i) => {
-    if (part.startsWith('**'))
+/**
+ * Files named in running text (R2-35): the screen that shows a chat says which `code` reads as
+ * one of its files and opens it. Without it code is only code.
+ */
+export interface ProseFiles {
+  /** The file a piece of inline code names; null — it is code (`react-dom/client`, `owner/repo`). */
+  fileOf: (code: string) => string | null
+  open: (path: string) => void
+}
+export const ProseFilesContext = createContext<ProseFiles | null>(null)
+
+/** A link of running text: where it leads and what opens it. */
+interface FlowLink {
+  key: string
+  label: string
+  file: boolean
+  open: () => void
+}
+
+function useLinks(): (text: string) => FlowLink[] {
+  const { openUrl } = useHost()
+  const files = useContext(ProseFilesContext)
+  const web = (url: string) => () =>
+    openUrl ? openUrl(url) : void Linking.openURL(url).catch(() => undefined)
+  return (text) =>
+    parseInline(text).flatMap((part): FlowLink[] => {
+      if (part.kind === 'link')
+        return [{ key: part.url, label: part.text, file: false, open: web(part.url) }]
+      const path = part.kind === 'code' && files ? files.fileOf(part.text) : null
+      return path
+        ? [{ key: path, label: part.text, file: true, open: () => files!.open(path) }]
+        : []
+    })
+}
+
+/** How emphasis reads (#977). */
+const MARKED: Record<'bold' | 'italic' | 'strike', TextStyle> = {
+  bold: { fontWeight: '600' },
+  italic: { fontStyle: 'italic' },
+  strike: { textDecorationLine: 'line-through' },
+}
+
+/**
+ * Inline: **bold**, *italic*, ~~struck~~, `code` and links (R2-35) — a web address, and a
+ * file's name where the screen knows its files. `pressable: false` paints the links without
+ * their press: inside an iOS text field a piece of text takes no touch, so the flow lists its
+ * links under itself.
+ */
+export function InlineSpans({ text, pressable = true }: { text: string; pressable?: boolean }) {
+  const theme = useTheme()
+  const links = useLinks()(text)
+  const open = (key: string) => (pressable ? links.find((l) => l.key === key)?.open : undefined)
+  const files = useContext(ProseFilesContext)
+  return parseInline(text).map((part, i) => {
+    if (part.kind === 'bold' || part.kind === 'italic' || part.kind === 'strike')
       return (
-        <Text key={i} style={{ fontWeight: '600' }}>
-          {part.slice(2, -2)}
+        <Text key={i} style={MARKED[part.kind]}>
+          {part.text}
         </Text>
       )
-    if (part.startsWith('`')) return <InlineCode key={i}>{part.slice(1, -1)}</InlineCode>
-    return <Fragment key={i}>{part}</Fragment>
+    if (part.kind === 'code') {
+      const path = files?.fileOf(part.text) ?? null
+      const press = path ? open(path) : undefined
+      return (
+        <InlineCode key={i} {...(press ? { onPress: press } : {})}>
+          {part.text}
+        </InlineCode>
+      )
+    }
+    if (part.kind === 'link') {
+      const press = open(part.url)
+      return (
+        <Text
+          key={i}
+          {...(press ? { onPress: press, accessibilityRole: 'link' as const } : {})}
+          style={{ color: theme.colors.primary, textDecorationLine: 'underline' }}
+        >
+          {part.text}
+        </Text>
+      )
+    }
+    return <Fragment key={i}>{part.text}</Fragment>
   })
+}
+
+const textOf = (block: FlowBlock): string =>
+  block.kind === 'list' ? block.items.join('\n') : block.text
+
+/** The links of a flow as presses of their own, under it: where the text itself takes no touch. */
+function FlowLinks({ blocks }: { blocks: FlowBlock[] }) {
+  const theme = useTheme()
+  const found = useLinks()
+  const links = [
+    ...new Map(blocks.flatMap((b) => found(textOf(b))).map((l) => [l.key, l])).values(),
+  ]
+  if (!links.length) return null
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.space(2), marginTop: 6 }}>
+      {links.map((link) => (
+        <Pressable
+          key={link.key}
+          accessibilityRole="link"
+          accessibilityLabel={link.label}
+          onPress={link.open}
+          hitSlop={6}
+          style={({ pressed }) => ({
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 4,
+            minHeight: 32,
+            maxWidth: '100%',
+            paddingHorizontal: theme.space(2),
+            borderRadius: theme.radius.full,
+            borderWidth: 1,
+            borderColor: theme.colors.border,
+            opacity: pressed ? 0.7 : 1,
+          })}
+        >
+          <Icon
+            name={link.file ? 'fileText' : 'externalLink'}
+            size={13}
+            color={theme.colors.primary}
+          />
+          <Text
+            variant="caption"
+            numberOfLines={1}
+            style={{ color: theme.colors.primary, flexShrink: 1 }}
+          >
+            {link.label}
+          </Text>
+        </Pressable>
+      ))}
+    </View>
+  )
 }
 
 /**
@@ -37,6 +159,7 @@ export function InlineSpans({ text }: { text: string }) {
  */
 export function SelectableFlow({ blocks }: { blocks: FlowBlock[] }) {
   const theme = useTheme()
+  const pressable = Platform.OS !== 'ios'
   const gap = (key: string, height: number): ReactNode => (
     <Text key={key} style={{ fontSize: height * 0.6, lineHeight: height }}>
       {'\n\n'}
@@ -55,39 +178,47 @@ export function SelectableFlow({ blocks }: { blocks: FlowBlock[] }) {
           </Fragment>
         )
       }
-      case 'list':
+      case 'list': {
+        // Items with paragraphs under them stand apart, or they run into each other (#954).
+        const gap = block.items.some((item) => item.includes('\n')) ? '\n\n' : '\n'
         return (
           <Fragment key={i}>
             {lead}
             {block.items.map((item, j) => (
               <Fragment key={j}>
-                {j > 0 && '\n'}
-                <Text tone="muted">{block.ordered ? `${j + 1}.\u00a0` : '•\u00a0\u00a0'}</Text>
-                <InlineSpans text={item} />
+                {j > 0 && gap}
+                <Text tone="muted">
+                  {block.ordered ? `${(block.start ?? 1) + j}.\u00a0` : '•\u00a0\u00a0'}
+                </Text>
+                <InlineSpans text={item} pressable={pressable} />
               </Fragment>
             ))}
           </Fragment>
         )
+      }
       default:
         return (
           <Fragment key={i}>
             {lead}
-            <InlineSpans text={block.text} />
+            <InlineSpans text={block.text} pressable={pressable} />
           </Fragment>
         )
     }
   })
-  if (Platform.OS === 'ios')
+  if (!pressable)
     return (
-      <TextInput
-        testID="prose-flow"
-        multiline
-        editable={false}
-        scrollEnabled={false}
-        style={[theme.text.body, { color: theme.colors.foreground, padding: 0 }]}
-      >
-        <Text>{body}</Text>
-      </TextInput>
+      <View>
+        <TextInput
+          testID="prose-flow"
+          multiline
+          editable={false}
+          scrollEnabled={false}
+          style={[theme.text.body, { color: theme.colors.foreground, padding: 0 }]}
+        >
+          <Text>{body}</Text>
+        </TextInput>
+        <FlowLinks blocks={blocks} />
+      </View>
     )
   return (
     <Text testID="prose-flow" selectable>
@@ -96,9 +227,13 @@ export function SelectableFlow({ blocks }: { blocks: FlowBlock[] }) {
   )
 }
 
-/** Plain text with the same selection (#947): the person's own message in its bubble. */
+/**
+ * Plain text with the same selection (#947): the person's own message in its bubble. A web
+ * address in it opens (C1-12): by a press on Android, by iOS's own link detection in its field.
+ */
 export function SelectableText({ text, color }: { text: string; color: string }) {
   const theme = useTheme()
+  const { openUrl } = useHost()
   const style: TextStyle = { color }
   if (Platform.OS === 'ios')
     return (
@@ -106,6 +241,7 @@ export function SelectableText({ text, color }: { text: string; color: string })
         multiline
         editable={false}
         scrollEnabled={false}
+        dataDetectorTypes="link"
         style={[theme.text.body, style, { padding: 0 }]}
       >
         <Text style={style}>{text}</Text>
@@ -113,7 +249,22 @@ export function SelectableText({ text, color }: { text: string; color: string })
     )
   return (
     <Text selectable style={style}>
-      {text}
+      {parseAddresses(text).map((part, i) =>
+        part.kind === 'link' ? (
+          <Text
+            key={i}
+            accessibilityRole="link"
+            onPress={() =>
+              openUrl ? openUrl(part.url) : void Linking.openURL(part.url).catch(() => undefined)
+            }
+            style={{ ...style, textDecorationLine: 'underline' }}
+          >
+            {part.text}
+          </Text>
+        ) : (
+          part.text
+        ),
+      )}
     </Text>
   )
 }

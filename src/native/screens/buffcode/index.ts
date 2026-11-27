@@ -7,14 +7,17 @@ import '../../strings/buffcode-side.ts'
 import '../../strings/buffcode-work.ts'
 
 export type {
+  // The cabinet exports its own ChangedFile / Question / QuestionOption: these carry a prefix.
+  ChangedFile as BcChangedFile,
+  ActivityRow,
+  ActivityState,
+  ActivityStep,
   Automation,
   AutomationRun,
   BcAgent,
   BcModel,
   BcProject,
   BcSession,
-  // The cabinet exports its own ChangedFile / Question / QuestionOption: these carry a prefix.
-  ChangedFile as BcChangedFile,
   CompactionStatus,
   Dock,
   FileNode,
@@ -30,6 +33,7 @@ export type {
   SessionOrigin,
   SideMessage,
   SlashCommand,
+  StepKind,
   TimelineItem,
   ToolStatus,
   TrustItem,
@@ -61,10 +65,10 @@ export { AttachmentChip, ComposerChip } from './composer-parts.tsx'
 export { DockFrame, PermissionDock } from './docks.tsx'
 export { McpDock, WebSearchDock } from './docks-more.tsx'
 export type { McpValues } from './docks-more.tsx'
-export { QuestionDock } from './question-dock.tsx'
+export { PLAN_APPROVE, PlanDock, QuestionDock } from './question-dock.tsx'
 export { ActionPaletteSheet, filterCommands, SlashSuggestions } from './commands.tsx'
 export type { PaletteAction } from './commands.tsx'
-export { ViewMenu, ViewSwitcher } from './views.tsx'
+export { sessionViews, ViewMenu, ViewSwitcher } from './views.tsx'
 export { ChangedFileCard, ChangesView, UsageView } from './changes-usage.tsx'
 export type { SessionView } from './views.tsx'
 export { FilesView, FileViewer, TerminalView } from './files-terminal.tsx'
@@ -83,3 +87,21 @@ export type { AutomationDraft, ScheduleKind } from './automation-editor.tsx'
 export { WorkflowCard, WorkflowsScreen } from './workflows.tsx'
 export { WorkflowStartSheet } from './workflow-start.tsx'
 export { WorkflowRunScreen } from './workflow-run.tsx'
+export {
+  MemorySaved,
+  MemoryScreen,
+  type MemoryNoteRow,
+  type MemoryScopeId,
+  type MemoryScopeView,
+} from './memory.tsx'
+export {
+  ConnectionsScreen,
+  type ConnectionErrors,
+  type ConnectionForm,
+  type ConnectionRow,
+  type ConnectionStatus,
+} from './connections.tsx'
+export { DeleteProjectSheet, ProjectActionsSheet, ProjectNameSheet } from './project-sheets.tsx'
+export type { RecentHit, TextSearch } from './search-hits.tsx'
+export { ProjectFilesScreen, type ProjectEntry } from './project-files.tsx'
+export { PluginsScreen, type PluginRow } from './plugins.tsx'

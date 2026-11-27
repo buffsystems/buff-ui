@@ -1,0 +1,439 @@
+/*
+  The shapes the Buff Code machine screens are drawn from (#629): what the window shows of a
+  machine — projects, sessions, the timeline, the docks, git, automations, workflows — as plain
+  data the app hands in. Presentational: nothing here knows how it was fetched.
+*/
+import type { Attachment } from './install-model.ts'
+
+export interface BcProject {
+  id: string
+  name: string
+  /** The directory on the machine. */
+  path: string
+  branch?: string
+  sessions: number
+  /** A relative time label of the last activity. */
+  lastActive?: string
+}
+
+/**
+ * Where a session was started: the window, the console, a phone — or, as a browser's build names
+ * them (#964), this browser, or a device it cannot tell (a phone or another browser: the machine
+ * reports both as «phone»).
+ */
+export type SessionOrigin = 'window' | 'console' | 'phone' | 'browser' | 'device'
+
+export interface BcSession {
+  id: string
+  projectId: string
+  title: string
+  origin: SessionOrigin
+  when: string
+  group: 'today' | 'yesterday' | 'older'
+  /** The project's name, where the list spans projects (#891: the machine's Setup place). */
+  project?: string
+  running?: boolean
+  /** Waits for the person: a permission, a question. */
+  attention?: number
+}
+
+export interface BcModel {
+  id: string
+  name: string
+  /** Whose model it is; absent where there is no provider to name — a cloud machine's tier (#965). */
+  provider?: string
+}
+
+export interface BcAgent {
+  id: string
+  name: string
+}
+
+export type PermissionMode = 'ask' | 'edit' | 'full' | 'custom'
+
+export type ToolStatus = 'running' | 'done' | 'error'
+
+export type ActivityState = 'running' | 'waiting' | 'done' | 'stopped' | 'failed'
+
+/** The kind of a step: decides its icon. */
+export type StepKind =
+  | 'read'
+  | 'folder'
+  | 'edit'
+  | 'create'
+  | 'shell'
+  | 'search'
+  | 'web'
+  | 'helper'
+  | 'skill'
+  | 'connection'
+  | 'draw'
+  | 'code'
+  | 'memory'
+  | 'note'
+  | 'other'
+
+/** One step of a turn: what was done, on what, how long, how it ended. */
+export interface ActivityStep {
+  kind: 'step'
+  id: string
+  icon: StepKind
+  /** «Прочитал файл» */
+  verb: string
+  /** A file, a command, a query: cut with an ellipsis. */
+  target?: string
+  /** The end of the target that is never cut: a path's file name. */
+  targetTail?: string
+  /** «2 с» */
+  duration?: string
+  status: ToolStatus
+  /** Said aloud where the icon alone shows the status: «не удалось», «выполняется». */
+  statusLabel?: string
+  /** What the step took and gave, each under its caption; shown when the row is opened. */
+  details?: { label: string; text: string }[]
+  /** The screen holds only the start of the details (#903): opening the row asks for the whole. */
+  clipped?: boolean
+}
+
+export type ActivityRow =
+  | ActivityStep
+  /** A run of alike steps as one row — «Прочитал 12 файлов» — that opens in place. */
+  | {
+      kind: 'group'
+      id: string
+      icon: StepKind
+      label: string
+      duration?: string
+      steps: ActivityStep[]
+    }
+  /** The model's reasoning of the whole turn as one block under its caption. */
+  | {
+      kind: 'thoughts'
+      id: string
+      label: string
+      markdown: string
+      /** The screen holds only the start (#903): the id of a fragment still cut — it names its message. */
+      cut?: string
+    }
+
+export type TimelineItem =
+  | {
+      kind: 'user'
+      id: string
+      text: string
+      when: string
+      attachments?: Attachment[]
+      /** The timeline holds only the start (#903): «Show all» fetches the whole. */
+      clipped?: boolean
+    }
+  | {
+      kind: 'assistant'
+      id: string
+      markdown: string
+      model?: string
+      streaming?: boolean
+      clipped?: boolean
+    }
+  /**
+   * What the agent did in one turn (#972), as ONE line that opens its steps: «Работал 21 с ·
+   * 9 шагов». The host words everything; the screen draws it.
+   */
+  | {
+      kind: 'activity'
+      id: string
+      state: ActivityState
+      /** The whole line once the turn is over; while it runs — «Работает», the clock is the screen's. */
+      line: string
+      /** While it runs: what is being done right now — «читает a.txt». */
+      doing?: string
+      /** Over the opened rows, muted: «Думал 12 с · 2 шага не удались». */
+      note?: string
+      rows: ActivityRow[]
+      /** The turn was stopped or failed and may be asked again: «Повторить» under its line. */
+      retry?: boolean
+      /** A long list shows its start and its end: the rows from `from` up to `to` wait a press. */
+      fold?: { from: number; to: number; label: string }
+    }
+  | { kind: 'background'; id: string; tasks: { title: string; status: ToolStatus }[] }
+  /**
+   * What the agent saved to memory in this turn (#972), with what became of it since: still
+   * there, changed, taken back; null — the memory was not read.
+   */
+  | {
+      kind: 'memory'
+      id: string
+      text: string
+      scope: 'account' | 'project'
+      status: 'saved' | 'edited' | 'removed' | null
+    }
+  /** The plan «План» mode wrote (#972): Markdown, a card of its own — what the person approves. */
+  | { kind: 'plan'; id: string; markdown: string }
+  /** The model's to-do list (#752, `todo_update`): the whole list as of this call. */
+  | { kind: 'todo'; id: string; items: TodoItem[] }
+  /** A subagent's call (#753): its session opens read-only; the result is Markdown. */
+  | {
+      kind: 'subagent'
+      id: string
+      title: string
+      agent?: string
+      status: ToolStatus
+      sessionID?: string
+      output?: string
+      background?: boolean
+    }
+  /** A file the agent handed over (#708): the path inside the session's folder. */
+  | {
+      kind: 'file'
+      id: string
+      path: string
+      name: string
+      mime: string
+      bytes: number
+      note?: string
+      /** A picture, read: shown in the chat over its card (#972, CH-03). */
+      preview?: string
+    }
+  /** A service notice (#711): the goal, a workflow — a label and what happened. */
+  | { kind: 'notice'; id: string; label: string; summary?: string }
+  /**
+   * A failed turn. `files` (#757): the model refused a request with files — the card offers to
+   * analyse them with code, switch the model or go on without them. `details` (#929): the original
+   * words, folded under «Technical details» — the text says what happened and what to do.
+   */
+  | { kind: 'error'; id: string; text: string; details?: string; files?: { names: string[] } }
+  /**
+   * A context compaction (#761): its summary for the model, clipped as the timeline comes; the
+   * whole text is fetched when the person opens it. No status — an old service.
+   */
+  | {
+      kind: 'compaction'
+      id: string
+      when: string
+      status?: CompactionStatus
+      summary?: string
+    }
+
+export type CompactionStatus = 'running' | 'completed' | 'failed'
+
+/** The ways on after a refusal with files (#757). */
+export type FileChoice = 'analyze' | 'switch-model' | 'without-files'
+
+export type TodoStatus = 'pending' | 'in_progress' | 'completed'
+export interface TodoItem {
+  content: string
+  status: TodoStatus
+}
+
+/** A subagent of the session (#753): the working ones sit behind the composer's icon (#762). */
+export interface SubagentRef {
+  id: string
+  title: string
+  status: ToolStatus
+  sessionID?: string
+  /** The agent that runs it (#762). */
+  agent?: string
+}
+
+/** The session's goal for the bar above the composer (#711). */
+export interface GoalBarState {
+  line: string
+  reason?: string
+  status: 'active' | 'checking' | 'paused' | 'complete'
+}
+
+export interface PermissionRequest {
+  title: string
+  hint?: string
+  patterns: string[]
+  diffFile?: string
+  subagent?: boolean
+  /** What «always» would cover; absent when «always» is not offered. */
+  alwaysNote?: string
+}
+
+export interface QuestionOption {
+  value: string
+  label: string
+  hint?: string
+}
+
+export interface Question {
+  text: string
+  options: QuestionOption[]
+  multiple?: boolean
+}
+
+export interface McpOption {
+  value: string
+  label: string
+}
+
+/** A field of a server's or the setup agent's form (#765): secrets are typed unseen, options may take own answers. */
+export type McpField =
+  | { key: string; kind: 'text'; label: string; hint?: string }
+  | { key: string; kind: 'secret'; label: string; hint?: string }
+  | { key: string; kind: 'switch'; label: string }
+  | { key: string; kind: 'select'; label: string; options: McpOption[]; custom?: boolean }
+  | { key: string; kind: 'multi'; label: string; options: McpOption[]; custom?: boolean }
+  | { key: string; kind: 'link'; label: string; url: string }
+
+export interface McpRequest {
+  server: string
+  message: string
+  fields: McpField[]
+}
+
+export interface WebSearchRequest {
+  providers: { id: string; name: string }[]
+}
+
+export type Dock =
+  | { kind: 'permission'; request: PermissionRequest }
+  /** `plan` — the approval of a plan (R2-13): one clear «go ahead», or a remark on what to change. */
+  | { kind: 'question'; questions: Question[]; index: number; plan?: boolean }
+  | { kind: 'mcp'; request: McpRequest }
+  | { kind: 'websearch'; request: WebSearchRequest }
+
+export interface ChangedFile {
+  path: string
+  status: 'modified' | 'added' | 'deleted'
+  added: number
+  removed: number
+  diff: string[]
+}
+
+export interface FileNode {
+  path: string
+  name: string
+  kind: 'dir' | 'file'
+  depth: number
+}
+
+export interface Usage {
+  cost: string
+  /** The context window's use, 0..100. */
+  percent: number
+  tokens: { input: number; output: number; cache: number; reasoning: number }
+  turns: { title: string; tokens: number; cost: string }[]
+}
+
+export interface GitState {
+  branch?: string
+  ahead: number
+  behind: number
+  changes: { path: string; status: ChangedFile['status'] }[]
+  branches: string[]
+  history: { hash: string; subject: string; when: string }[]
+}
+
+export interface TrustItem {
+  id: string
+  kind: 'hook' | 'command'
+  title: string
+  note: string
+}
+
+export interface SideMessage {
+  id: string
+  role: 'user' | 'assistant'
+  text: string
+  tools?: string[]
+}
+
+export interface SessionDetails {
+  directory: string
+  branch?: string
+  baseBranch?: string
+  origin: SessionOrigin
+  created: string
+  /** `on` — whether the connection is on in this chat; absent — the engine has no per-chat switch. */
+  mcp: { name: string; ok: boolean; on?: boolean }[]
+  lsp: string[]
+}
+
+export interface Automation {
+  id: string
+  title: string
+  schedule: string
+  next?: string
+  paused: boolean
+  runs: number
+  last?: string
+  state: 'idle' | 'running' | 'waiting'
+}
+
+export interface AutomationRun {
+  id: string
+  when: string
+  source: 'manual' | 'schedule'
+  status: 'done' | 'failed' | 'running' | 'waiting'
+  summary?: string
+}
+
+export interface WorkflowArg {
+  name: string
+  type: 'string' | 'number' | 'boolean'
+  required: boolean
+  description?: string
+}
+
+export interface Workflow {
+  id: string
+  name: string
+  description: string
+  whenToUse?: string
+  args: WorkflowArg[]
+  lastRun?: string
+}
+
+export interface WorkflowRun {
+  id: string
+  label: string
+  workflow?: string
+  state: 'running' | 'done' | 'failed' | 'paused'
+  elapsed: string
+  tokens: { total: number; input: number; output: number; cache: number }
+  files: {
+    added: number
+    modified: number
+    deleted: number
+    linesAdded: number
+    linesDeleted: number
+  }
+  phases: { title: string; status: ToolStatus; actor?: string }[]
+  waiting?: { actor: string }[]
+  questions?: { id: string; actor: string; text: string }[]
+  artifacts?: { name: string; version: number }[]
+  result?: string
+  log: string[]
+  amended?: boolean
+}
+
+export interface SlashCommand {
+  name: string
+  description: string
+  source: 'builtin' | 'project' | 'skill' | 'agent'
+}
+
+export type ScheduleKind = 'daily' | 'weekly' | 'monthly'
+
+export interface AutomationDraft {
+  title: string
+  schedule: ScheduleKind
+  /** 0 = Monday … 6 = Sunday, for a weekly schedule. */
+  days: number[]
+  dayOfMonth: number
+  time: string
+  task: string
+  projectName?: string
+  mode: PermissionMode
+  modelName?: string
+  /** The preview line: «ежедневно в 09:00 · следующий запуск — завтра 09:00». */
+  preview?: string
+}
+
+/** The order of the projects (#938): the latest session first, or by name. */
+export type ProjectSort = 'recent' | 'name'
+
+/** What the machine's main screen lists (#938): recent sessions of all projects, or the projects. */
+export type ProjectsView = 'recent' | 'projects'

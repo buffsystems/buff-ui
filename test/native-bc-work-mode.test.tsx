@@ -45,7 +45,9 @@ const details = {
 test('the switch offers Work, Plan and Setup, marks the mode in force and picks another', () => {
   const picked: string[] = []
   render(wrap(<WorkModeControl work="setup" onWork={(next) => picked.push(next)} />))
-  expect(screen.getByRole('tab', { name: 'Настройка' }).getAttribute('aria-selected')).toBe('true')
+  expect(screen.getByRole('tab', { name: 'Самонастройка' }).getAttribute('aria-selected')).toBe(
+    'true',
+  )
   fireEvent.click(screen.getByRole('tab', { name: 'Работа' }))
   fireEvent.click(screen.getByRole('tab', { name: 'План' }))
   expect(picked).toEqual(['work', 'plan'])
@@ -53,7 +55,7 @@ test('the switch offers Work, Plan and Setup, marks the mode in force and picks 
 
 test('a machine without the plan or the setup agent does not offer that mode', () => {
   render(wrap(<WorkModeControl work="work" setup={false} onWork={() => {}} />))
-  expect(screen.queryByRole('tab', { name: 'Настройка' })).toBeNull()
+  expect(screen.queryByRole('tab', { name: 'Самонастройка' })).toBeNull()
   expect(screen.getByRole('tab', { name: 'План' })).toBeTruthy()
 })
 
@@ -71,7 +73,7 @@ test("the session's settings carry the work mode on top; Setup is no lone toggle
     ),
   )
   expect(screen.getByText('Режим работы')).toBeTruthy()
-  expect(screen.queryByText('Режим настройки включён')).toBeNull()
+  expect(screen.queryByText('Режим самонастройки включён')).toBeNull()
   fireEvent.click(screen.getByRole('tab', { name: 'Работа' }))
   expect(picked).toEqual(['work'])
 })
@@ -82,9 +84,33 @@ test('the context line over the composer names Setup and Plan; plain work is not
     render(wrap(<SessionContextLine model="Buff Large" mode="ask" work={work} />))
     return screen.getByRole('button').textContent ?? ''
   }
-  expect(line('setup')).toMatch(/^Настройка · Buff Large/)
+  expect(line('setup')).toMatch(/^Самонастройка · Buff Large/)
   expect(line('plan')).toMatch(/^План · Buff Large/)
   expect(line('work')).toMatch(/^Buff Large/)
+})
+
+// CO-02 (#972): the model and its thinking mode are one press from the chat, in the same line.
+test('the model and the thinking mode in the context line open their pickers at once', () => {
+  const opened: string[] = []
+  render(
+    wrap(
+      <SessionContextLine
+        model="Buff Large"
+        variant="default"
+        mode="ask"
+        work="plan"
+        onPress={() => opened.push('details')}
+        onModel={() => opened.push('model')}
+        onVariant={() => opened.push('variant')}
+      />,
+    ),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Модель: Buff Large' }))
+  fireEvent.click(screen.getByRole('button', { name: /^Режим размышлений: / }))
+  const rest = screen.getByRole('button', { name: 'О чате' })
+  expect(rest.textContent).toMatch(/^План · Спрашивать/)
+  fireEvent.click(rest)
+  expect(opened).toEqual(['model', 'variant', 'details'])
 })
 
 test('a new session picks its work mode with the same switch; Setup turns the page into a new setup', () => {
@@ -103,7 +129,7 @@ test('a new session picks its work mode with the same switch; Setup turns the pa
   )
   expect(screen.getByText('Режим работы')).toBeTruthy()
   expect(screen.getByText(/^Проект/)).toBeTruthy()
-  fireEvent.click(screen.getByRole('tab', { name: 'Настройка' }))
+  fireEvent.click(screen.getByRole('tab', { name: 'Самонастройка' }))
   fireEvent.click(screen.getByRole('tab', { name: 'План' }))
   expect(picked).toEqual(['setup', 'plan'])
 })

@@ -29,6 +29,10 @@ export const WelcomeStarter: Story = {
 export const WelcomeStarterNoDemo: Story = {
   render: () => <WelcomeScreen onOpen={() => undefined} />,
 }
+/** A browser scans nothing (#964): the link and its code lead, the QR is not offered. */
+export const WelcomeLinkOnly: Story = {
+  render: () => <WelcomeScreen onEnterCode={() => undefined} onSignIn={() => undefined} />,
+}
 export const Scanner: Story = { render: () => <ScanScreen /> }
 export const ScannerFound: Story = { render: () => <ScanScreen found /> }
 export const EnterCode: Story = {

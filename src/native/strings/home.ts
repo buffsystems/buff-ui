@@ -7,6 +7,10 @@ export const S = defineStrings({
     ru: 'Отсканируйте QR-код из кабинета Buff или из Buff Code на компьютере, либо введите ссылку и код.',
     en: 'Scan the QR code from the Buff cabinet or Buff Code on your computer, or enter the link and the code.',
   },
+  'pair.welcomeTextLink': {
+    ru: 'Откройте подключение телефона в кабинете Buff или в Buff Code на компьютере и введите ссылку и код оттуда.',
+    en: 'Open phone pairing in the Buff cabinet or in Buff Code on your computer and enter the link and the code from there.',
+  },
   'pair.scan': { ru: 'Сканировать QR', en: 'Scan QR' },
   'pair.enterCode': { ru: 'Ввести ссылку и код', en: 'Enter link and code' },
   'pair.scanHint': {

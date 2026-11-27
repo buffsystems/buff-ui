@@ -1,12 +1,12 @@
 /** @jsxRuntime automatic */
-import { Pressable, View } from 'react-native'
+import { Image, Pressable, View } from 'react-native'
 import { IconButton } from '../../Button.tsx'
 import { sizeLabel } from '../../download.ts'
 import { Icon } from '../../Icon.tsx'
 import type { IconName } from '../../icons.ts'
 import type { Attachment } from '../../model.ts'
 import { Text } from '../../Text.tsx'
-import { useT, useTheme } from '../../theme.tsx'
+import { useLocale, useT, useTheme } from '../../theme.tsx'
 import type { PermissionMode } from './model.ts'
 import { MODE_KEY } from './new-session.tsx'
 
@@ -22,6 +22,7 @@ export function AttachmentChip({
   onRemove?: () => void
 }) {
   const t = useT()
+  const locale = useLocale()
   const theme = useTheme()
   const c = theme.colors
   const uploading = attachment.progress !== undefined && attachment.progress < 1
@@ -41,22 +42,31 @@ export function AttachmentChip({
         maxWidth: 220,
       }}
     >
-      <View
-        style={{
-          width: 26,
-          height: 26,
-          borderRadius: 6,
-          backgroundColor: attachment.kind === 'image' ? c.primary : c.muted2,
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        <Icon
-          name={attachment.kind === 'image' ? 'image' : 'fileText'}
-          size={14}
-          color={attachment.kind === 'image' ? '#fff' : c.mutedForeground}
+      {attachment.preview ? (
+        // The picture itself, not an icon of a picture (R2-12).
+        <Image
+          source={{ uri: attachment.preview }}
+          accessibilityIgnoresInvertColors
+          style={{ width: 26, height: 26, borderRadius: 6 }}
         />
-      </View>
+      ) : (
+        <View
+          style={{
+            width: 26,
+            height: 26,
+            borderRadius: 6,
+            backgroundColor: attachment.kind === 'image' ? c.primary : c.muted2,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Icon
+            name={attachment.kind === 'image' ? 'image' : 'fileText'}
+            size={14}
+            color={attachment.kind === 'image' ? '#fff' : c.mutedForeground}
+          />
+        </View>
+      )}
       <View style={{ flexShrink: 1 }}>
         <Text variant="caption" numberOfLines={1}>
           {attachment.name}
@@ -64,7 +74,7 @@ export function AttachmentChip({
         <Text variant="caption" tone="muted" style={{ fontSize: 10, lineHeight: 12 }}>
           {uploading
             ? t('buffcode.uploading', { percent: Math.round((attachment.progress ?? 0) * 100) })
-            : sizeLabel(attachment.size)}
+            : sizeLabel(attachment.size, locale)}
         </Text>
         {uploading && (
           <View style={{ height: 2, backgroundColor: c.muted2, borderRadius: 2, marginTop: 2 }}>

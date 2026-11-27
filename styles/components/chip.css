@@ -1,7 +1,8 @@
 /*
   Chip and Segmented (#561, from #270).
   A filter chip: a pressed one inverts to the foreground colour so the active filter is
-  unmistakable; the count rides inside it. 44px on touch, 36px from the desktop breakpoint.
+  unmistakable; the count rides inside it. As tall as the pointer needs (`--control-h`): 36px
+  under a mouse, 44px under a finger.
     <button class="ui-chip" aria-pressed="true">Все <span class="ui-chip__count">9</span></button>
   Without aria-pressed the chip is a plain action button in the same look.
   A segmented control: equal cells that read as one object. Two per row on a phone (three
@@ -19,7 +20,7 @@
     display: inline-flex;
     align-items: center;
     gap: 0.375rem;
-    min-height: 2.75rem;
+    min-height: var(--control-h);
     border: 1px solid var(--border);
     border-radius: 999px;
     background-color: var(--card);
@@ -99,10 +100,12 @@
     color: var(--muted-foreground);
   }
 
+  .ui-chip:focus-visible,
+  .ui-segmented__item:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
   @media (min-width: 64rem) {
-    .ui-chip {
-      min-height: 2.25rem;
-    }
     .ui-segmented--4 {
       --ui-segmented-cols: 4;
     }
@@ -122,6 +125,14 @@
     white-space: nowrap;
     padding: 0 0.625rem;
     font-size: 0.75rem;
+  }
+  /* Under a finger its cells are full targets and its words a readable size (#969). */
+  @media (pointer: coarse) {
+    .ui-segmented--sm .ui-segmented__item {
+      min-height: 2.75rem;
+      padding: 0 0.875rem;
+      font-size: 0.875rem;
+    }
   }
 }
 

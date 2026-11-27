@@ -1,0 +1,1118 @@
+/*
+  The chat transcript (#969).
+    .ui-chat > a.ui-skip? + header.ui-chat-header? + .ui-chat__scroll (> .__column.__transcript + .__float + .__dock > .__column) + p.ui-sr-only×2 + .ui-drop?
+    section.ui-turn(.ui-turn--last)
+    .ui-msg.ui-msg--user > .__bubble (> p.__text(--folded) + button.__more) + .ui-msg-actions
+    .ui-msg.ui-msg--assistant > .__body + .ui-msg-actions(--always) > .__bar[role=toolbar] + .__aside
+    .ui-activity.ui-activity--running|done|waiting|stopped|failed[data-open] > .__head (> .__line (> __icon + __label + __chevron) + .__action) + .__steps
+    .ui-steps > .__header (> __note) + ol.__list(--nested) > li.ui-step.ui-step--running|done|error|group[data-open]
+      > .__row (> __icon + __text (> __verb + __target > __target-head + __target-tail) + code.__code + __duration + __status + __chevron) + .__panel
+      li.ui-step.ui-step--more > button.__row       the rows left out of a long list
+    .ui-step-detail > p.__label + pre.__text;   .ui-thinking > p.__label + .__text
+    .ui-file-card(--missing) > .__main (> __icon + __text > __name + __meta + __note) + .__actions
+    figure.ui-image-card > .__frame (> img.__img | .__blank) + figcaption.__caption (> __name + __meta + __actions)
+    section.ui-todo > header.__header (> h3.__title + __progress) + ul.__list > li.__item.__item--pending|in_progress|completed
+    .ui-memory-chip > __icon + p.__text (> __label);   .ui-notice-row > __icon + p.__text
+    .ui-turn-status.ui-turn-status--stopped|failed > .__row > __icon + p.__label + .__actions
+    form.ui-form-dock > .__body (> h2.__title + .__lead + fields) + .__footer (> p.__problem + buttons)
+    button.ui-scroll-end > svg + span.__dot
+*/
+@layer components {
+  .ui-chat {
+    position: relative;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
+  .ui-chat-header {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: var(--layout-bar);
+    box-sizing: border-box;
+    padding: 0.25rem 0.75rem 0.25rem 1rem;
+  }
+  .ui-chat-header__title {
+    flex: 1;
+    min-width: 0;
+  }
+  .ui-chat-header__title > h1 {
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.9375rem;
+    line-height: 1.5rem;
+    font-weight: 600;
+  }
+  .ui-chat-header__actions {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.125rem;
+  }
+  /* One scroller holds the transcript and, pinned to its bottom edge, the dock. */
+  .ui-chat__scroll {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable both-edges;
+    padding-inline: 1rem;
+  }
+  .ui-chat__column {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: var(--layout-text);
+    box-sizing: border-box;
+    margin-inline: auto;
+  }
+  .ui-chat__transcript {
+    flex: 1 0 auto;
+    gap: 1.5rem;
+    padding: 1.25rem 0 1.5rem;
+  }
+  .ui-chat__dock {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    flex: none;
+    background-color: var(--background);
+    padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+  }
+  /* The text fades out under the dock instead of being cut by its edge. */
+  .ui-chat__dock::before {
+    content: '';
+    position: absolute;
+    right: 0;
+    bottom: 100%;
+    left: 0;
+    height: 1.25rem;
+    background: linear-gradient(to top, var(--background), transparent);
+    pointer-events: none;
+  }
+  .ui-chat__dock > .ui-chat__column {
+    gap: 0.375rem;
+  }
+  /* «To the newest» rides over the dock's top edge wherever the reader is: a strip of no height
+     that sticks above the dock. While the button is there, the text fades out whole under it —
+     the button never lies on a line someone is reading. */
+  .ui-chat__float {
+    position: sticky;
+    bottom: calc(var(--ui-chat-dock, 0px) + 0.5rem);
+    z-index: 3;
+    display: flex;
+    flex: none;
+    align-items: flex-end;
+    justify-content: center;
+    height: 0;
+    pointer-events: none;
+  }
+  .ui-chat__float > * {
+    pointer-events: auto;
+  }
+  .ui-chat__scroll:has(> .ui-chat__float > .ui-scroll-end) > .ui-chat__dock::before {
+    height: calc(var(--control-h) + 1.5rem);
+    background: linear-gradient(to top, var(--background) 72%, transparent);
+  }
+  /* The first Tab stop of a chat: out of sight until the keyboard reaches it. */
+  .ui-skip {
+    position: absolute;
+    top: 0.5rem;
+    left: 1rem;
+    z-index: 30;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: var(--control-h);
+    box-sizing: border-box;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-md);
+    background-color: var(--card);
+    padding: 0 0.75rem;
+    color: var(--foreground);
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    font-weight: 500;
+    text-decoration: none;
+    box-shadow: 0 2px 8px -2px rgb(0 0 0 / 0.18);
+  }
+  .ui-skip:not(:focus-visible) {
+    width: 1px;
+    height: 1px;
+    min-height: 0;
+    overflow: hidden;
+    border: 0;
+    padding: 0;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .ui-skip:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  .ui-chat__transcript:focus {
+    outline: none;
+  }
+
+  .ui-turn {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-width: 0;
+    scroll-margin-top: 0.75rem;
+  }
+  /* The newest exchange can stand at the top of the window: room is kept under it. */
+  .ui-turn--last {
+    min-height: var(--ui-chat-room, 0px);
+  }
+
+  .ui-msg {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    min-width: 0;
+  }
+  .ui-msg--user {
+    align-items: flex-end;
+  }
+  .ui-msg__bubble {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    max-width: min(100%, 36rem);
+    box-sizing: border-box;
+    border-radius: 1.25rem;
+    background-color: var(--chat-user-bg);
+    padding: 0.625rem 1rem;
+    color: var(--foreground);
+  }
+  .ui-msg__text {
+    margin: 0;
+    font-size: 1rem;
+    line-height: 1.5rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .ui-msg__text--folded {
+    max-height: 12rem;
+    overflow: hidden;
+    mask-image: linear-gradient(to bottom, #000 70%, transparent);
+  }
+  .ui-msg__more {
+    align-self: flex-start;
+    min-height: var(--control-h);
+    margin: -0.25rem 0 -0.375rem;
+    border: 0;
+    background: none;
+    padding: 0;
+    color: var(--primary);
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .ui-msg__more:hover {
+    text-decoration: underline;
+  }
+  .ui-msg__more:focus-visible {
+    border-radius: var(--radius-sm);
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  .ui-msg__body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-width: 0;
+  }
+
+  .ui-msg-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2rem;
+    color: var(--muted-foreground);
+    opacity: 0;
+    transition: opacity 120ms;
+  }
+  .ui-msg--assistant > .ui-msg-actions {
+    margin-left: -0.5rem;
+  }
+  .ui-msg:hover > .ui-msg-actions,
+  .ui-msg:focus-within > .ui-msg-actions,
+  .ui-msg-actions--always {
+    opacity: 1;
+  }
+  .ui-msg-actions__bar {
+    display: flex;
+    align-items: center;
+  }
+  .ui-msg-actions__bar .ui-btn {
+    color: var(--muted-foreground);
+  }
+  .ui-msg-actions__bar .ui-btn:hover {
+    color: var(--foreground);
+  }
+  .ui-msg-actions__bar .ui-btn[aria-disabled='true'] {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .ui-msg-actions__aside {
+    font-size: 0.75rem;
+    line-height: 1rem;
+  }
+
+  .ui-activity {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  /* The line's own row: the line at its start, the opened list's action at its end. */
+  .ui-activity__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+  .ui-activity__action {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.25rem;
+  }
+  .ui-activity__line {
+    display: inline-flex;
+    flex: 0 1 auto;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+    max-width: 100%;
+    min-height: var(--control-h);
+    box-sizing: border-box;
+    margin: 0 0 0 -0.5rem;
+    border: 0;
+    border-radius: var(--radius-md);
+    background: none;
+    padding: 0 0.5rem;
+    color: var(--muted-foreground);
+    font: inherit;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    text-align: left;
+  }
+  button.ui-activity__line {
+    cursor: pointer;
+  }
+  button.ui-activity__line:hover {
+    background-color: var(--muted);
+  }
+  button.ui-activity__line:hover .ui-activity__label:not([data-active]) {
+    color: var(--foreground);
+  }
+  .ui-activity__line:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+  }
+  .ui-activity__icon,
+  .ui-activity__chevron {
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+  }
+  .ui-activity__chevron {
+    transition: transform 150ms;
+  }
+  .ui-activity[data-open] .ui-activity__chevron {
+    transform: rotate(90deg);
+  }
+  .ui-activity__label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .ui-activity--failed .ui-activity__icon {
+    color: var(--destructive);
+  }
+  /* Opened, the line stays in sight while its steps scroll under it: a strip as wide as the
+     column, so no row shows beside it. */
+  .ui-activity[data-open] > .ui-activity__head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background-color: var(--background);
+  }
+  .ui-activity__steps {
+    margin-top: 0.125rem;
+  }
+
+  .ui-steps {
+    margin-left: 0.4375rem;
+    border-left: 1px solid var(--border);
+    padding-left: 0.875rem;
+  }
+  .ui-steps__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    min-height: 2rem;
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+    color: var(--muted-foreground);
+  }
+  .ui-steps__note {
+    min-width: 0;
+  }
+  .ui-steps__list {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .ui-steps__list--nested {
+    margin-left: 0.4375rem;
+    border-left: 1px solid var(--border);
+    padding-left: 0.875rem;
+  }
+  .ui-step {
+    min-width: 0;
+  }
+  .ui-step__row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    min-height: 2rem;
+    box-sizing: border-box;
+    border: 0;
+    border-radius: var(--radius-md);
+    background: none;
+    padding: 0.25rem 0.375rem 0.25rem 0;
+    color: var(--fg-2);
+    font: inherit;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    text-align: left;
+  }
+  button.ui-step__row {
+    cursor: pointer;
+  }
+  button.ui-step__row:hover {
+    background-color: var(--muted);
+  }
+  .ui-step__row:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+  }
+  .ui-step__icon,
+  .ui-step__status,
+  .ui-step__chevron {
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+    color: var(--muted-foreground);
+  }
+  .ui-step__chevron {
+    transition: transform 150ms;
+  }
+  .ui-step[data-open] > .ui-step__row .ui-step__chevron {
+    transform: rotate(90deg);
+  }
+  .ui-step__text {
+    display: flex;
+    flex: 1;
+    align-items: baseline;
+    gap: 0.5rem;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .ui-step__verb {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--fg-2);
+  }
+  /* With a target beside it the verb is whole; the target gives way. */
+  .ui-step__verb:not(:only-child) {
+    flex-shrink: 0;
+  }
+  /* A target is cut in its middle: the start gives way first, the end — a file's name — stays. */
+  .ui-step__target {
+    display: flex;
+    flex: 0 1 auto;
+    min-width: 0;
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    color: var(--muted-foreground);
+  }
+  .ui-step__target-head {
+    flex: 0 1000 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ui-step__target-tail {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ui-step__target-head:not(:only-child) {
+    min-width: 1.5rem;
+  }
+  .ui-step--more .ui-step__verb {
+    color: var(--muted-foreground);
+  }
+  .ui-step__code {
+    flex: 0 1 auto;
+    max-width: 9rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    color: var(--muted-foreground);
+  }
+  .ui-step__duration {
+    flex: none;
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted-foreground);
+  }
+  .ui-step__panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin: 0.125rem 0 0.5rem 1.5rem;
+  }
+  .ui-step-detail__label {
+    margin: 0 0 0.25rem;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    color: var(--muted-foreground);
+  }
+  .ui-step-detail__text {
+    max-height: 16rem;
+    margin: 0;
+    overflow: auto;
+    border: 1px solid var(--code-border);
+    border-radius: var(--radius-md);
+    background-color: var(--code-block-bg);
+    padding: 0.5rem 0.75rem;
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    line-height: 1.375rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .ui-step-detail__text:focus-visible {
+    outline: 2px solid var(--ring);
+  }
+
+  .ui-thinking {
+    margin: 0.375rem 0;
+    border-left: 2px solid var(--border-strong);
+    padding-left: 0.75rem;
+    list-style: none;
+  }
+  .ui-thinking__label {
+    margin: 0 0 0.125rem;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    font-weight: 500;
+    color: var(--muted-foreground);
+  }
+  .ui-thinking__text {
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+    color: var(--muted-foreground);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .ui-thinking__text .ui-prose {
+    color: inherit;
+    white-space: normal;
+  }
+
+  .ui-file-card {
+    display: flex;
+    align-items: center;
+    align-self: flex-start;
+    width: 100%;
+    max-width: 24rem;
+    box-sizing: border-box;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background-color: var(--card);
+  }
+  .ui-file-card__main {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 0.75rem;
+    min-width: 0;
+    min-height: 3.25rem;
+    box-sizing: border-box;
+    border: 0;
+    border-radius: inherit;
+    background: none;
+    padding: 0.5rem 0.75rem;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    text-decoration: none;
+  }
+  a.ui-file-card__main,
+  button.ui-file-card__main {
+    cursor: pointer;
+  }
+  a.ui-file-card__main:hover,
+  button.ui-file-card__main:hover {
+    background-color: var(--muted);
+  }
+  .ui-file-card__main:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+  }
+  .ui-file-card__icon {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: var(--radius-md);
+    background-color: var(--muted-2);
+    color: var(--fg-2);
+  }
+  .ui-file-card__icon svg {
+    width: 1.125rem;
+    height: 1.125rem;
+  }
+  .ui-file-card__text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .ui-file-card__name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    font-weight: 500;
+  }
+  .ui-file-card__meta,
+  .ui-file-card__note {
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+    color: var(--muted-foreground);
+  }
+  .ui-file-card__note {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  .ui-file-card--missing .ui-file-card__name {
+    color: var(--muted-foreground);
+  }
+  .ui-file-card__actions {
+    display: flex;
+    flex: none;
+    padding-right: 0.375rem;
+  }
+
+  .ui-image-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.375rem;
+    max-width: 100%;
+    margin: 0;
+  }
+  .ui-image-card__frame {
+    display: block;
+    max-width: min(100%, 24rem);
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background-color: var(--muted);
+    padding: 0;
+    color: inherit;
+    font: inherit;
+    cursor: zoom-in;
+  }
+  .ui-image-card__frame:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  .ui-image-card__img {
+    display: block;
+    width: auto;
+    max-width: 100%;
+    height: auto;
+    max-height: 24rem;
+    /* A tiny picture is still something to press. */
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    object-fit: contain;
+  }
+  .ui-image-card__blank {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    width: 16rem;
+    max-width: 100%;
+    aspect-ratio: 4 / 3;
+    border-radius: 0;
+    padding: 0.75rem;
+    box-sizing: border-box;
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+    color: var(--muted-foreground);
+    text-align: center;
+  }
+  .ui-image-card__blank svg {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+  .ui-image-card__caption {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    max-width: 100%;
+    min-width: 0;
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+    color: var(--muted-foreground);
+  }
+  .ui-image-card__name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--fg-2);
+  }
+  .ui-image-card__meta {
+    flex: none;
+  }
+  .ui-image-card__actions {
+    display: inline-flex;
+    flex: none;
+  }
+
+  .ui-todo {
+    align-self: stretch;
+    max-width: 32rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background-color: var(--card);
+    padding: 0.75rem 1rem;
+  }
+  .ui-todo__header {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--fg-2);
+  }
+  .ui-todo__header svg {
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+  }
+  .ui-todo__title {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    font-weight: 600;
+    color: var(--foreground);
+  }
+  .ui-todo__progress {
+    flex: none;
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted-foreground);
+  }
+  /* A plan is read whole: as wide as the column; a long one scrolls inside past half a window. */
+  .ui-plan-card {
+    max-width: none;
+  }
+  .ui-plan-card__body {
+    max-height: 50dvh;
+    overflow-y: auto;
+    margin-top: 0.5rem;
+    overscroll-behavior: contain;
+    border-radius: 0.25rem;
+  }
+  .ui-plan-card__body:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  /* The message being edited in the box. */
+  .ui-msg--marked > .ui-msg__bubble {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  .ui-msg__mark {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+    color: var(--muted-foreground);
+  }
+
+  .ui-transcript-skeleton {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+  .ui-transcript-skeleton__ask {
+    align-self: flex-end;
+    width: 60%;
+    height: 2.75rem;
+    border-radius: 1.25rem;
+  }
+  .ui-transcript-skeleton__line {
+    width: 90%;
+    height: 1rem;
+  }
+  .ui-transcript-skeleton__line--short {
+    width: 35%;
+  }
+  .ui-transcript-skeleton__line--mid {
+    width: 75%;
+  }
+
+  .ui-todo__list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    margin: 0.5rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .ui-todo__item {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    padding: 0.1875rem 0;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    overflow-wrap: anywhere;
+  }
+  .ui-todo__item svg {
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+    margin-top: 0.125rem;
+    color: var(--muted-foreground);
+  }
+  .ui-todo__item--pending {
+    color: var(--fg-2);
+  }
+  .ui-todo__item--in_progress {
+    font-weight: 500;
+  }
+  .ui-todo__item--in_progress svg {
+    color: var(--primary);
+  }
+  .ui-todo__item--completed {
+    color: var(--muted-foreground);
+  }
+  .ui-todo__item--completed svg {
+    color: var(--success);
+  }
+
+  .ui-memory-chip {
+    display: flex;
+    align-items: center;
+    align-self: flex-start;
+    gap: 0.5rem;
+    max-width: 100%;
+    min-height: var(--control-h);
+    box-sizing: border-box;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background-color: var(--muted);
+    padding: 0.25rem 0.375rem 0.25rem 0.75rem;
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+  }
+  .ui-memory-chip__icon {
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+    color: var(--muted-foreground);
+  }
+  .ui-memory-chip__text {
+    display: -webkit-box;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow-wrap: anywhere;
+  }
+  .ui-memory-chip__label {
+    color: var(--muted-foreground);
+  }
+
+  .ui-notice-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 2rem;
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+    color: var(--muted-foreground);
+  }
+  .ui-notice-row::before,
+  .ui-notice-row::after {
+    content: '';
+    flex: 1;
+    min-width: 1rem;
+    border-top: 1px solid var(--border);
+  }
+  .ui-notice-row__icon {
+    flex: none;
+    width: 0.875rem;
+    height: 0.875rem;
+  }
+  .ui-notice-row__text {
+    min-width: 0;
+    margin: 0;
+    text-align: center;
+  }
+
+  .ui-turn-status {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+  .ui-turn-status__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.5rem;
+    min-height: var(--control-h);
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    color: var(--muted-foreground);
+  }
+  .ui-turn-status__icon {
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+  }
+  .ui-turn-status--failed .ui-turn-status__icon {
+    color: var(--destructive);
+  }
+  .ui-turn-status__label {
+    margin: 0 0.5rem 0 0;
+    font-variant-numeric: tabular-nums;
+  }
+  .ui-turn-status__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem;
+  }
+
+  .ui-form-dock {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: var(--layout-text);
+    max-height: min(50dvh, 28rem);
+    box-sizing: border-box;
+    border: 1px solid var(--control-border);
+    border-radius: 1.25rem;
+    background-color: var(--card);
+    box-shadow: 0 4px 16px -4px rgb(0 0 0 / 0.12);
+  }
+  .ui-form-dock__body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 1rem 1rem 0.75rem;
+  }
+  .ui-form-dock__title {
+    margin: 0;
+    font-size: 1rem;
+    line-height: 1.5rem;
+    font-weight: 600;
+  }
+  .ui-form-dock__lead {
+    font-size: 0.875rem;
+    line-height: 1.375rem;
+    color: var(--fg-2);
+  }
+  .ui-form-dock__footer {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    border-top: 1px solid var(--border);
+    padding: 0.625rem 0.75rem;
+  }
+  .ui-form-dock__problem {
+    flex: 1 1 12rem;
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+    color: var(--destructive-soft-foreground);
+  }
+
+  .ui-scroll-end {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    width: var(--control-h);
+    height: var(--control-h);
+    border: 1px solid var(--border-strong);
+    border-radius: 999px;
+    background-color: var(--card);
+    box-shadow: 0 2px 8px -2px rgb(0 0 0 / 0.18);
+    padding: 0;
+    color: var(--foreground);
+    cursor: pointer;
+  }
+  .ui-scroll-end:hover {
+    background-color: var(--muted);
+  }
+  .ui-scroll-end:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  .ui-scroll-end svg {
+    width: 1rem;
+    height: 1rem;
+  }
+  .ui-scroll-end__dot {
+    position: absolute;
+    top: -0.125rem;
+    right: -0.125rem;
+    width: 0.625rem;
+    height: 0.625rem;
+    border: 2px solid var(--card);
+    border-radius: 999px;
+    background-color: var(--primary);
+  }
+}
+
+/* Under a finger nothing hides behind a hover, and rows that open are full targets. */
+@media (hover: none) {
+  .ui-msg-actions {
+    opacity: 1;
+  }
+}
+@media (pointer: coarse) {
+  button.ui-step__row {
+    min-height: 2.75rem;
+  }
+  /* Small buttons among the messages («undo», «retry», «expand all») are full targets. */
+  .ui-chat .ui-btn--sm:not(.ui-btn--icon) {
+    min-height: 2.75rem;
+  }
+  /* No pointer to hover a cut target: under a finger a step's row wraps and shows it whole. */
+  .ui-step__text {
+    flex-wrap: wrap;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .ui-step__target {
+    flex-wrap: wrap;
+  }
+  .ui-step__target-head,
+  .ui-step__target-tail {
+    overflow: visible;
+  }
+}
+@media (max-width: 47.99rem) {
+  .ui-chat__transcript {
+    padding-top: 1rem;
+  }
+  .ui-step__code {
+    display: none;
+  }
+  .ui-msg__bubble {
+    max-width: 88%;
+  }
+}
+/* A phone on its side: the dock stays pinned — the composer there is one row (composer.css) —
+   and gives the transcript every line it can. */
+@media (max-height: 26rem) {
+  .ui-chat__transcript {
+    gap: 1rem;
+    padding: 0.5rem 0 1rem;
+  }
+  .ui-chat__dock {
+    padding-bottom: max(0.375rem, env(safe-area-inset-bottom));
+  }
+  .ui-form-dock {
+    max-height: 60dvh;
+  }
+}
+/* A window too short for any pinned dock (a 400% zoom): everything scrolls as one page, the
+   composer is at its end, and «to the newest» stays at the window's own bottom edge. */
+@media (max-height: 17rem) {
+  .ui-chat__dock {
+    position: static;
+  }
+  .ui-chat__float {
+    bottom: 0.5rem;
+  }
+  .ui-chat__scroll:has(> .ui-chat__float > .ui-scroll-end) > .ui-chat__dock::before {
+    height: 1.25rem;
+  }
+  .ui-turn--last {
+    min-height: 0;
+  }
+  .ui-activity[data-open] > .ui-activity__head {
+    position: static;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-msg-actions,
+  .ui-activity__chevron,
+  .ui-step__chevron {
+    transition: none;
+  }
+}
+@layer components {
+  .ui-activity--running,
+  .ui-activity--done,
+  .ui-activity--waiting,
+  .ui-activity--stopped,
+  .ui-step--running,
+  .ui-step--done,
+  .ui-step--error,
+  .ui-step--group,
+  .ui-status-row--neutral,
+  .ui-turn-status--stopped {
+    /* Named states: their look is the base. */
+  }
+}

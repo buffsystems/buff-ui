@@ -7,13 +7,14 @@ export {
   faceWeight,
   makeTheme,
   NATIVE_FACES,
+  NATIVE_ITALIC_FACES,
   NativeProvider,
   useIcons,
   useLocale,
   useT,
   useTheme,
 } from './theme.tsx'
-export type { FontWeight, NativeProviderProps, NativeTheme, Scheme } from './theme.tsx'
+export type { FontWeight, NativeHost, NativeProviderProps, NativeTheme, Scheme } from './theme.tsx'
 export { ICON_NAMES } from './icons.ts'
 export type { IconComponent, IconName, IconProps, IconSet } from './icons.ts'
 export { defineStrings, makeTranslate, rubles, registeredStrings } from './i18n.ts'
@@ -55,6 +56,14 @@ export { CodeBlock, DiffView, HighlightedCode, InlineCode, Terminal } from './Co
 export { highlight, highlightLine } from './highlight.ts'
 export type { Token, TokenKind } from './highlight.ts'
 export { Prose } from './Prose.tsx'
+export { NativePluginsProvider, useNativePlugins } from './plugin/host.tsx'
+export type {
+  NativePluginFrameViewProps,
+  NativePluginRef,
+  NativePluginsHost,
+} from './plugin/host.tsx'
+export { NativePluginFrame } from './plugin/PluginFrame.tsx'
+export { ProseFilesContext, type ProseFiles } from './SelectableFlow.tsx'
 export { MessageActions } from './MessageActions.tsx'
 export { parseMarkdown } from './markdown.ts'
 export type { Block as MarkdownBlock } from './markdown.ts'
@@ -64,6 +73,7 @@ export type {
   Attachment,
   AttentionItem,
   AttentionKind,
+  CloudState,
   Install,
   InstallKind,
   InstallStatus,
@@ -103,6 +113,7 @@ export {
   AttentionRow,
   HomeScreen,
   installDetail,
+  installIcon,
   InstallRow,
   InstallSwitchButton,
   InstallSwitcherSheet,
@@ -112,6 +123,7 @@ export * from './screens/cabinet/index.ts'
 export * from './screens/buffcode/index.ts'
 export * from './screens/notifications/index.ts'
 export * from './screens/settings/index.ts'
+export * from './screens/account/index.ts'
 export * from './screens/share/index.ts'
 export { IncomingBar, incomingLine, IncomingScreen } from './screens/incoming.tsx'
 export type { IncomingPlace } from './screens/incoming.tsx'

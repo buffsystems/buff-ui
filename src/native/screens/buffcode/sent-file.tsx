@@ -1,8 +1,8 @@
 /** @jsxRuntime automatic */
-import { Pressable, View } from 'react-native'
+import { Image, Pressable, View } from 'react-native'
 import { Icon } from '../../Icon.tsx'
 import { Text } from '../../Text.tsx'
-import { useT, useTheme } from '../../theme.tsx'
+import { useLocale, useT, useTheme } from '../../theme.tsx'
 import { sizeLabel } from '../../download.ts'
 
 /**
@@ -14,19 +14,23 @@ export function SentFile({
   mime,
   bytes,
   note,
+  preview,
   onOpen,
 }: {
   name: string
   mime: string
   bytes: number
   note?: string
+  /** The picture itself, once read: shown, not only named (CH-03). */
+  preview?: string
   onOpen?: () => void
 }) {
   const t = useT()
+  const locale = useLocale()
   const theme = useTheme()
   const c = theme.colors
   const icon = mime.startsWith('image/') ? 'image' : mime.startsWith('text/') ? 'fileText' : 'file'
-  return (
+  const card = (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${t('buffcode.sentFile')}: ${name}`}
@@ -58,7 +62,7 @@ export function SentFile({
       </View>
       <View style={{ flex: 1, gap: 2 }}>
         <Text variant="caption" tone="muted">
-          {t('buffcode.sentFile')} · {sizeLabel(bytes)}
+          {t('buffcode.sentFile')} · {sizeLabel(bytes, locale)}
         </Text>
         <Text numberOfLines={2} style={{ fontWeight: '500' }}>
           {name}
@@ -71,5 +75,30 @@ export function SentFile({
       </View>
       <Icon name="chevronRight" size={16} color={c.mutedForeground} />
     </Pressable>
+  )
+  if (!preview) return card
+  return (
+    <View style={{ gap: theme.space(2) }}>
+      <Pressable
+        accessibilityRole="imagebutton"
+        accessibilityLabel={`${t('buffcode.sentFile')}: ${name}`}
+        disabled={!onOpen}
+        onPress={onOpen}
+        style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}
+      >
+        <Image
+          source={{ uri: preview }}
+          accessibilityIgnoresInvertColors
+          resizeMode="contain"
+          style={{
+            width: '100%',
+            aspectRatio: 4 / 3,
+            borderRadius: theme.radius.md,
+            backgroundColor: c.muted,
+          }}
+        />
+      </Pressable>
+      {card}
+    </View>
   )
 }

@@ -8,6 +8,7 @@ import {
   DropdownMenuTrigger,
 } from './DropdownMenu.tsx'
 import { IconButton } from './IconButton.tsx'
+import { Tooltip } from './Tooltip.tsx'
 import { useWords } from './words.ts'
 
 // A language is named in itself, so it is found whatever the current one is.
@@ -36,15 +37,11 @@ export function LanguageToggle({
   const label = labelProp ?? words.language
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <IconButton
-          icon={Languages}
-          aria-label={label}
-          title={label}
-          size="xs"
-          className={className}
-        />
-      </DropdownMenuTrigger>
+      <Tooltip content={label}>
+        <DropdownMenuTrigger asChild>
+          <IconButton icon={Languages} aria-label={label} size="xs" className={className} />
+        </DropdownMenuTrigger>
+      </Tooltip>
       <DropdownMenuContent align="end">
         {OPTIONS.map(({ value, name }) => (
           <DropdownMenuItem key={value} onSelect={() => onChange(value)}>

@@ -1,0 +1,350 @@
+/*
+  The app shell (#969): a sidebar, the main area and an optional side panel, for four form
+  factors (the React AppShell picks the parts by the layout mode; the widths are layout tokens).
+    .ui-shell.ui-shell--desktop|tablet-landscape|tablet-portrait|phone
+      > .ui-shell__sidebar(.ui-shell__sidebar--rail) > .ui-sidebar + .ui-shell__resize--sidebar
+      + .ui-shell__content > .ui-top-bar? + main.ui-shell__main | .ui-shell__page
+      + aside.ui-shell__panel > .ui-shell__resize--panel + .ui-side-panel
+    Layers over the content are drawers: .ui-shell__drawer (the sidebar, from the left) and
+    .ui-shell__panel-drawer (the panel, from the right).
+  Sidebar: .ui-sidebar > __header (__brand > __mark + __name, an icon button) + __body
+           (__section, __note, .ui-nav) + __footer
+  Rail:    nav.ui-sidebar.ui-sidebar--rail > __rail-group(+ __rail-group--end) > icon buttons
+  Panel:   section.ui-side-panel > __header (__heading > __title | tabs, icon buttons) + __body(--flush)
+  Top bar: header.ui-top-bar > icon button + h1.ui-top-bar__title + __trailing
+*/
+@layer components {
+  /* An on-screen keyboard that does not shrink the page (iOS) is taken off the bottom
+     (`--ui-keyboard`, set by useKeyboardInset): the composer stays above it. */
+  .ui-shell {
+    display: flex;
+    width: 100%;
+    height: calc(100% - var(--ui-keyboard, 0px));
+    min-height: 0;
+    overflow: hidden;
+    background-color: var(--background);
+    color: var(--foreground);
+  }
+  /* Each form is its own stacking context: the resize handles never rise over a layer above. */
+  .ui-shell--desktop,
+  .ui-shell--tablet-landscape,
+  .ui-shell--tablet-portrait,
+  .ui-shell--phone {
+    isolation: isolate;
+  }
+  /* A portrait tablet reads a slightly narrower column. */
+  .ui-shell--tablet-portrait {
+    --layout-text: 45rem;
+  }
+  .ui-shell__sidebar {
+    position: relative;
+    display: flex;
+    flex: none;
+    min-width: 0;
+    height: 100%;
+    border-right: 1px solid var(--border);
+    background-color: var(--muted);
+  }
+  .ui-shell__sidebar--rail {
+    width: var(--layout-rail);
+  }
+  .ui-shell__sidebar > .ui-sidebar {
+    flex: 1;
+  }
+  .ui-shell__content {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    height: 100%;
+  }
+  .ui-shell__main,
+  .ui-shell__page {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
+  .ui-shell__main[hidden] {
+    display: none;
+  }
+  .ui-shell__panel {
+    position: relative;
+    display: flex;
+    flex: none;
+    min-width: 0;
+    height: 100%;
+    border-left: 1px solid var(--border);
+    background-color: var(--card);
+  }
+  .ui-shell__panel > .ui-side-panel,
+  .ui-shell__page > .ui-side-panel {
+    flex: 1;
+  }
+  /* The handles sit over the border between the panes, half on each side. */
+  .ui-shell__resize {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+  }
+  .ui-shell__resize--sidebar {
+    right: -4px;
+  }
+  .ui-shell__resize--panel {
+    left: -4px;
+  }
+
+  /* The sidebar over the content: 300px on a tablet, most of a phone's width. */
+  .ui-drawer.ui-shell__drawer {
+    width: min(86vw, 20.625rem);
+    background-color: var(--muted);
+  }
+  .ui-drawer.ui-shell__drawer--tablet {
+    width: 18.75rem;
+  }
+  .ui-drawer.ui-shell__panel-drawer {
+    width: min(35rem, 90vw);
+  }
+  .ui-shell__drawer > .ui-sidebar,
+  .ui-shell__panel-drawer > .ui-side-panel {
+    flex: 1;
+    min-height: 0;
+  }
+
+  .ui-sidebar {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    height: 100%;
+    box-sizing: border-box;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+  .ui-sidebar__header {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.25rem;
+    min-height: var(--layout-bar);
+    box-sizing: border-box;
+    padding: 0.375rem 0.5rem 0.375rem 0.75rem;
+  }
+  .ui-sidebar__brand {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+  .ui-sidebar__brand > a {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+    min-height: var(--control-h);
+    border-radius: 9px;
+    color: inherit;
+    text-decoration: none;
+  }
+  .ui-sidebar__brand > a:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  .ui-sidebar__mark {
+    display: inline-flex;
+    flex: none;
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+  .ui-sidebar__mark > * {
+    width: 100%;
+    height: 100%;
+  }
+  .ui-brand-mark {
+    flex: none;
+  }
+  .ui-brand-mark__tile {
+    fill: var(--primary);
+  }
+  .ui-brand-mark__glyph {
+    fill: none;
+    stroke: var(--primary-foreground);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .ui-sidebar__name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--foreground);
+  }
+  .ui-sidebar__body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.5rem;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0.25rem 0.5rem 0.75rem;
+    scrollbar-width: thin;
+  }
+  .ui-sidebar__section {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 0.125rem;
+  }
+  /* A block aligned with the rows' text: a button under a note. */
+  .ui-sidebar__section--inset {
+    padding: 0.25rem 0.625rem;
+  }
+  .ui-sidebar__note {
+    margin: 0;
+    padding: 0.25rem 0.625rem;
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+    color: var(--muted-foreground);
+  }
+  .ui-sidebar__footer {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 0.25rem;
+    border-top: 1px solid var(--border);
+    padding: 0.5rem;
+    padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  }
+  /* In a sidebar the rows sit on the muted rail: the current one is a card lifted off it. */
+  @media (hover: hover) {
+    .ui-sidebar .ui-nav-item:hover {
+      background-color: var(--muted-2);
+    }
+  }
+  .ui-sidebar .ui-nav-item[aria-current='page'] {
+    background-color: var(--card);
+  }
+
+  /* A key hint is for a keyboard: not shown where a finger points. */
+  @media (pointer: coarse) {
+    .ui-sidebar__footer .ui-btn--icon.ui-btn--xs {
+      width: 2.75rem;
+      height: 2.75rem;
+    }
+    .ui-sidebar .ui-kbd {
+      display: none;
+    }
+  }
+
+  .ui-sidebar--rail {
+    align-items: center;
+    justify-content: space-between;
+    width: var(--layout-rail);
+    padding: 0.375rem 0;
+    padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  }
+  /* The rail marks where the person is, as the full sidebar does. */
+  .ui-sidebar--rail .ui-btn[aria-current='page'] {
+    background-color: var(--card);
+    color: var(--primary);
+    box-shadow: inset 0 0 0 1px var(--border);
+  }
+  .ui-sidebar__rail-group {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  .ui-sidebar__rail-group--end {
+    margin-top: auto;
+  }
+
+  .ui-side-panel {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    height: 100%;
+  }
+  .ui-side-panel__header {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.25rem;
+    min-height: var(--layout-bar);
+    box-sizing: border-box;
+    border-bottom: 1px solid var(--border);
+    padding: 0 0.5rem 0 1rem;
+  }
+  .ui-side-panel__header > .ui-btn:first-child {
+    margin-left: -0.5rem;
+  }
+  .ui-side-panel__heading {
+    flex: 1;
+    min-width: 0;
+  }
+  .ui-side-panel__title {
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.9375rem;
+    line-height: 1.5rem;
+    font-weight: 600;
+  }
+  /* A tab bar in the header carries the header's own bottom line. */
+  .ui-side-panel__heading .ui-tabs--underline {
+    border-bottom: 0;
+    margin-bottom: -1px;
+  }
+  .ui-side-panel__body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 1rem;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+  .ui-side-panel__body--flush {
+    padding: 0;
+  }
+
+  .ui-top-bar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.25rem;
+    height: var(--layout-bar);
+    box-sizing: content-box;
+    border-bottom: 1px solid var(--border);
+    padding: env(safe-area-inset-top) 0.125rem 0;
+    background-color: var(--background);
+  }
+  .ui-top-bar__title {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding: 0 0.25rem;
+    font-size: 1rem;
+    line-height: 1.5rem;
+    font-weight: 600;
+  }
+  .ui-top-bar > .ui-top-bar__title:first-child {
+    padding-left: 0.875rem;
+  }
+  .ui-top-bar__trailing {
+    display: flex;
+    flex: none;
+    align-items: center;
+  }
+}

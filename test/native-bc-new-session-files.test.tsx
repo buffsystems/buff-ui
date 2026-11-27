@@ -39,7 +39,17 @@ test('a new session shows its files and attaches more', () => {
     </NativeProvider>,
   )
   expect(screen.getByText('file-1.pdf')).toBeTruthy()
-  fireEvent.click(screen.getByRole('button', { name: 'Прикрепить' }))
+  // #971: the paperclip sits beside «Start» and says how many files go with the first message.
+  fireEvent.click(screen.getByRole('button', { name: 'Прикрепить · 1' }))
   fireEvent.click(screen.getByRole('button', { name: 'Убрать' }))
   expect(did).toEqual(['attach', 'f1'])
+})
+
+test('with nothing attached the paperclip is just «Attach»', () => {
+  render(
+    <NativeProvider icons={icons} locale="en">
+      <NewSessionScreen install={machine} status={machine.status} onAttach={() => undefined} />
+    </NativeProvider>,
+  )
+  expect(screen.getByRole('button', { name: 'Attach' })).toBeTruthy()
 })

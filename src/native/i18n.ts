@@ -9,7 +9,8 @@ export type { Locale }
 
 export type Dictionary = Record<string, { ru: string; en: string }>
 
-export type Translate = (key: string, vars?: Record<string, string | number>) => string
+export type { Translate } from '../shared/translate.ts'
+import type { Translate } from '../shared/translate.ts'
 
 const registry: Dictionary = {}
 

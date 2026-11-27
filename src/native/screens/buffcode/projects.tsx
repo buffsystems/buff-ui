@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { View } from 'react-native'
 import { Avatar } from '../../Avatar.tsx'
 import { Badge } from '../../Badge.tsx'
-import { IconButton } from '../../Button.tsx'
+import { Button, IconButton } from '../../Button.tsx'
 import { SectionHeader } from '../../Card.tsx'
 import { EmptyState } from '../../Feedback.tsx'
 import { Segmented } from '../../Field.tsx'
@@ -11,9 +11,10 @@ import type { Install, InstallStatus } from '../../model.ts'
 import { Row, RowGroup } from '../../Row.tsx'
 import { Text } from '../../Text.tsx'
 import { useT, useTheme } from '../../theme.tsx'
-import type { BcProject, BcSession } from './model.ts'
+import type { BcProject, BcSession, ProjectsView } from './model.ts'
 import { ProjectSortButton, ProjectSortSheet, type ProjectSort } from './project-sort.tsx'
 import { Recents } from './recents.tsx'
+import type { RecentHit, TextSearch } from './search-hits.tsx'
 import { Gutter, isLive, MachineShell, skeletonRows } from './shell.tsx'
 
 /** One project the service knows: its directory, branch and how many sessions it has. */
@@ -21,10 +22,13 @@ export function ProjectRow({
   project,
   disabled = false,
   onPress,
+  onMore,
 }: {
   project: BcProject
   disabled?: boolean
   onPress?: () => void
+  /** The project's «…»: rename, delete — where the machine's projects are the person's to manage. */
+  onMore?: () => void
 }) {
   const t = useT()
   const branch = project.branch ? `⎇ ${project.branch} · ` : ''
@@ -34,7 +38,14 @@ export function ProjectRow({
       title={project.name}
       subtitle={`${branch}${t('buffcode.sessionsCount', { n: project.sessions })}${project.lastActive ? ` · ${project.lastActive}` : ''}`}
       trailing={project.lastActive ? undefined : <Badge tone="neutral">{t('common.empty')}</Badge>}
-      chevron
+      chevron={!onMore}
+      {...(onMore
+        ? {
+            actions: (
+              <IconButton icon="ellipsis" label={t('common.more')} onPress={onMore} size="sm" />
+            ),
+          }
+        : {})}
       onPress={onPress}
       disabled={disabled}
     />
@@ -43,8 +54,7 @@ export function ProjectRow({
 
 export type { ProjectSort }
 
-/** What the machine's main screen lists (#938): recent sessions of all projects, or the projects. */
-export type ProjectsView = 'recent' | 'projects'
+export type { ProjectsView }
 
 /**
  * The main screen of a Buff Code machine. With `onView` (#938) it has two views: «Recent» — the
@@ -68,6 +78,12 @@ export function ProjectsScreen({
   onOpen,
   onOpenSession,
   onMoreRecents,
+  onSessionMore,
+  onNewProject,
+  onProjectMore,
+  search,
+  onOpenHit,
+  onStart,
   onNewSession,
   onMenu,
   onRepair,
@@ -88,6 +104,17 @@ export function ProjectsScreen({
   onQuery?: (text: string) => void
   onOpen?: (id: string) => void
   onOpenSession?: (projectId: string, id: string) => void
+  /** The «…» of a recent session's row: rename, delete (IA-10). */
+  onSessionMore?: (projectId: string, id: string) => void
+  /** What the search found in the chats' text (IA-11). */
+  search?: TextSearch
+  /** A new chat begun with this text, from the first screen of an account with no chat. */
+  onStart?: (text: string) => void
+  onOpenHit?: (hit: RecentHit) => void
+  /** «Новый проект» under the list: a cloud machine's projects are made from the phone. */
+  onNewProject?: () => void
+  /** The «…» of a project's row. */
+  onProjectMore?: (id: string) => void
   /** More recent sessions match than `recents` holds: «Show more» asks for the next ones. */
   onMoreRecents?: () => void
   onNewSession?: () => void
@@ -98,14 +125,28 @@ export function ProjectsScreen({
   const theme = useTheme()
   const [sorting, setSorting] = useState(false)
   const live = isLive(status)
-  const empty = !loading && projects.length === 0
-  const view = onView ? asked : 'projects'
+  // A machine on a computer with no project has nothing to show. A cloud machine's chats need no
+  // project (PR-02): with none made yet its chats and the way to a new one are all still there.
+  const empty = !loading && projects.length === 0 && !install.cloud
+  // A cloud account with nothing yet — no project, no chat (FL-09): the screen is where a chat
+  // starts, with no «Recent / Projects» switch over two empty lists.
+  const first =
+    !!install.cloud &&
+    !!onStart &&
+    !loading &&
+    !recentsLoading &&
+    projects.length === 0 &&
+    recents.length === 0 &&
+    !query
+  const view = first ? 'recent' : onView ? asked : 'projects'
   return (
     <>
       <MachineShell
         install={install}
         status={status}
-        title={t(view === 'recent' ? 'buffcode.recent' : 'buffcode.projects')}
+        title={t(
+          first ? 'buffcode.sessions' : view === 'recent' ? 'buffcode.recent' : 'buffcode.projects',
+        )}
         onMenu={onMenu}
         onRepair={onRepair}
         scroll={!empty}
@@ -121,12 +162,12 @@ export function ProjectsScreen({
         {empty ? (
           <EmptyState
             icon="folderOpen"
-            title={t('buffcode.noProjects')}
-            text={t('buffcode.noProjectsText')}
+            title={t(install.cloud ? 'buffcode.noProjectsCloud' : 'buffcode.noProjects')}
+            text={t(install.cloud ? 'buffcode.noProjectsCloudText' : 'buffcode.noProjectsText')}
           />
         ) : (
           <>
-            {onView && (
+            {onView && !first && (
               <View
                 accessibilityLabel={t('buffcode.view')}
                 style={{ paddingHorizontal: theme.space(4), paddingTop: theme.space(3) }}
@@ -148,8 +189,13 @@ export function ProjectsScreen({
                 query={query}
                 onQuery={onQuery}
                 onOpen={onOpenSession}
+                {...(live && onSessionMore ? { onSessionMore } : {})}
+                {...(search ? { search } : {})}
+                {...(onOpenHit ? { onOpenHit } : {})}
                 onMore={onMoreRecents}
                 onNew={live ? onNewSession : undefined}
+                {...(live && onStart ? { onStart } : {})}
+                cloud={install.cloud}
               />
             ) : loading ? (
               <View style={{ paddingTop: theme.space(4) }}>{skeletonRows(theme, 4)}</View>
@@ -169,12 +215,35 @@ export function ProjectsScreen({
                         key={project.id}
                         project={project}
                         onPress={() => onOpen?.(project.id)}
+                        {...(live && onProjectMore
+                          ? { onMore: () => onProjectMore(project.id) }
+                          : {})}
                       />
                     ))}
                   </RowGroup>
-                  <Text variant="caption" tone="muted">
-                    {t('buffcode.noProjectsText')}
-                  </Text>
+                  {/* A cloud machine's projects are made here (PR-01). */}
+                  {install.cloud && projects.length === 0 && (
+                    <Text variant="caption" tone="muted">
+                      {t('buffcode.noCloudProjects')}
+                    </Text>
+                  )}
+                  {onNewProject && (
+                    <Button
+                      variant="outline"
+                      block
+                      leadingIcon="plus"
+                      disabled={!live}
+                      onPress={onNewProject}
+                    >
+                      {t('buffcode.projectNew')}
+                    </Button>
+                  )}
+                  {/* How projects get here — on a computer; a cloud machine (#964) has none. */}
+                  {!install.cloud && (
+                    <Text variant="caption" tone="muted">
+                      {t('buffcode.noProjectsText')}
+                    </Text>
+                  )}
                 </Gutter>
               </>
             )}

@@ -4,8 +4,9 @@ import type { Tone } from '../Badge.tsx'
 import { Button } from '../Button.tsx'
 import { Callout, EmptyState } from '../Feedback.tsx'
 import type { IconName } from '../icons.ts'
-import type { InstallStatus } from '../model.ts'
+import type { CloudState, InstallStatus } from '../model.ts'
 import { Screen, TopBar } from '../Screen.tsx'
+import '../strings/account.ts'
 import { useT, useTheme } from '../theme.tsx'
 
 const OFFLINE_LABEL = {
@@ -63,7 +64,17 @@ export function statusLabel(
       return t('common.incompatible')
     case 'serviceDown':
       return t('common.serviceDown')
+    case 'cloud':
+      return t(`cloud.${status.state}`)
   }
+}
+
+const CLOUD_TONE: Record<CloudState, Tone> = {
+  waking: 'neutral',
+  noSubscription: 'warn',
+  silent: 'warn',
+  blocked: 'crit',
+  failed: 'crit',
 }
 
 export function statusTone(status: InstallStatus): Tone {
@@ -77,6 +88,8 @@ export function statusTone(status: InstallStatus): Tone {
     case 'incompatible':
     case 'serviceDown':
       return 'warn'
+    case 'cloud':
+      return CLOUD_TONE[status.state]
     default:
       return 'crit'
   }
@@ -112,7 +125,9 @@ export function InstallBanner({
             ? t('pair.errBlockedEeText')
             : status.kind === 'serviceDown'
               ? t('status.serviceDownText')
-              : t('status.repairText')
+              : status.kind === 'cloud'
+                ? t(`cloud.${status.state}Text`)
+                : t('status.repairText')
   return (
     <View style={{ padding: theme.space(3), paddingBottom: 0 }}>
       <Callout
@@ -141,6 +156,8 @@ function bannerIcon(status: InstallStatus): IconName {
       return 'unplug'
     case 'serviceDown':
       return 'cpu'
+    case 'cloud':
+      return 'cloud'
     case 'incompatible':
       return 'alertTriangle'
     default:

@@ -2,4 +2,6 @@ node_modules
 package-lock.json
 styles/tokens.css
 styles/theme.css
+src/shared/plugin-frame/kit.gen.ts
 storybook-static
+shots

@@ -26,7 +26,10 @@
     font-family: var(--font-mono);
     font-size: 0.8125rem;
   }
-  .ui-copy-field__button {
+  /* Stronger than the button's own touch rule (button.css: an `xs` icon under a finger is
+     made `relative` for its 44px ::after): inside the field it stays put — on a phone it
+     fell out of the field (#968). The ::after target works from `absolute` too. */
+  .ui-copy-field .ui-btn.ui-copy-field__button {
     position: absolute;
     inset-inline-end: 0.25rem;
   }

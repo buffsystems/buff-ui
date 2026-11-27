@@ -1,9 +1,10 @@
 /** @jsxRuntime automatic */
 import { TextInput, View } from 'react-native'
 import { NO_WEB_OUTLINE } from '../../Field.tsx'
-import { IconButton } from '../../Button.tsx'
+import { Button, IconButton } from '../../Button.tsx'
 import type { Attachment } from '../../model.ts'
 import { Row, RowGroup } from '../../Row.tsx'
+import { sendOnEnter } from '../../send-key.ts'
 import { Sheet } from '../../Sheet.tsx'
 import { useT, useTheme } from '../../theme.tsx'
 import { AttachmentChip, ModeButton } from './composer-parts.tsx'
@@ -12,13 +13,16 @@ import { SubagentsButton } from './subagents.tsx'
 
 /**
  * The composer under the timeline: attachments, the text, the chips (model, mode, agent),
- * attach / commands / send. While the agent runs — stop, and send queues the message for the end
- * of its turn (#812). Every control is disabled offline.
+ * attach / commands / send. While the agent runs the one button at the end says what a press
+ * does: «stop» while the box is empty, «В очередь» in words once there is something to send — the
+ * message waits for the end of the turn (#812, CO-07). Every control is disabled offline.
  */
 export function Composer({
   value = '',
   running = false,
   disabled = false,
+  blocked = false,
+  sending = false,
   attachments = [],
   chips,
   mode,
@@ -36,6 +40,10 @@ export function Composer({
   value?: string
   running?: boolean
   disabled?: boolean
+  /** The text can be written and kept, a new message is not taken now (a used-up limit). */
+  blocked?: boolean
+  /** A message is on its way to the machine: the send waits, nothing else changes. */
+  sending?: boolean
   attachments?: Attachment[]
   /** The model / mode / agent chips, built by the screen. */
   chips?: React.ReactNode
@@ -57,7 +65,11 @@ export function Composer({
   const t = useT()
   const theme = useTheme()
   const c = theme.colors
-  const canSend = !disabled && (value.trim().length > 0 || attachments.length > 0)
+  // «Стоп» shows only over an EMPTY box. With something typed the button is the send's, armed
+  // or not — a send on its way (C6-01) or a used-up limit (C7-04) makes it wait or dims it,
+  // and never turns it into «Стоп» under the person's text: that press would end the answer.
+  const typed = value.trim().length > 0 || attachments.length > 0
+  const canSend = !disabled && !blocked && !sending && typed
   return (
     <View style={{ padding: theme.space(3), gap: theme.space(2) }}>
       {attachments.length > 0 && (
@@ -66,7 +78,9 @@ export function Composer({
             <AttachmentChip
               key={a.id}
               attachment={a}
-              disabled={disabled}
+              // Going up with a message, a file is that message's (C7-02): its «✕» would take
+              // the chip away and send the file all the same.
+              disabled={disabled || sending}
               onRemove={() => onRemoveAttachment?.(a.id)}
             />
           ))}
@@ -76,7 +90,8 @@ export function Composer({
         style={{
           borderRadius: theme.radius.lg,
           borderWidth: 1,
-          borderColor: c.borderStrong,
+          // The box a person types in: its boundary is 3:1 on the page (R1-28).
+          borderColor: c.controlBorder,
           backgroundColor: c.card,
           padding: theme.space(2),
           gap: theme.space(2),
@@ -88,6 +103,8 @@ export function Composer({
           editable={!disabled}
           value={value}
           onChangeText={onChange}
+          // A browser with a keyboard (#964): Enter sends, Shift+Enter breaks the line.
+          {...sendOnEnter(onSend, canSend)}
           placeholder={t('buffcode.promptPlaceholder')}
           placeholderTextColor={c.mutedForeground}
           accessibilityLabel={t('buffcode.promptPlaceholder')}
@@ -134,25 +151,38 @@ export function Composer({
           >
             {chips}
           </View>
-          {running && (
+          {running && (!typed || disabled) ? (
             <IconButton
               icon="square"
               label={t('buffcode.stop')}
               onPress={onStop}
-              variant="destructive"
+              // The one live action while the answer runs: filled, not a pale tile (C2-09).
+              variant="primary"
               size="sm"
               disabled={disabled}
             />
+          ) : running ? (
+            // Not the send arrow: the message will not go now, and the button says so.
+            <Button
+              variant="primary"
+              size="sm"
+              leadingIcon="clock"
+              loading={sending}
+              disabled={!canSend && !sending}
+              onPress={canSend ? onSend : undefined}
+            >
+              {t('buffcode.queue')}
+            </Button>
+          ) : (
+            <IconButton
+              icon="send"
+              label={t('common.send')}
+              onPress={onSend}
+              variant="primary"
+              size="sm"
+              disabled={!canSend}
+            />
           )}
-          {/* While the agent works the message waits for the end of its turn (#812). */}
-          <IconButton
-            icon="send"
-            label={running ? t('buffcode.queue') : t('common.send')}
-            onPress={onSend}
-            variant="primary"
-            size="sm"
-            disabled={!canSend}
-          />
         </View>
       </View>
     </View>

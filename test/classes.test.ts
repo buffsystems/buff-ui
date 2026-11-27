@@ -24,6 +24,15 @@ const used = new Set(
 
 // Classes built from a prop (`ui-btn--${variant}`): every value the prop type allows.
 const variants: Record<string, string[]> = {
+  'ui-send--': ['send', 'queue', 'stop'],
+  'ui-activity--': ['running', 'done', 'waiting', 'stopped', 'failed'],
+  'ui-step--': ['running', 'done', 'error', 'group'],
+  'ui-status-row--': ['neutral', 'warn', 'crit'],
+  'ui-turn-status--': ['stopped', 'failed'],
+  'ui-todo__item--': ['pending', 'in_progress', 'completed'],
+  'ui-chat-row__status--': ['running', 'waiting', 'unread'],
+  'ui-meter--': ['ok', 'warn', 'crit'],
+  'ui-shell--': ['desktop', 'tablet-landscape', 'tablet-portrait', 'phone'],
   'ui-btn--': [
     'primary',
     'outline',

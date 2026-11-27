@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { Bookmark, MessageSquare } from 'lucide-react'
 import { useState } from 'react'
 import {
   Avatar,
@@ -114,6 +115,27 @@ describe('Tabs', () => {
     const audit = screen.getByRole('tab', { name: 'Аудит' })
     await user.click(audit)
     expect(audit.getAttribute('aria-selected')).toBe('true')
+  })
+})
+
+describe('Tabs, stacked', () => {
+  test('each tab is its icon over a short label, sharing the width: no scrolling, no chevron', () => {
+    render(
+      <Tabs
+        label="Разделы проекта"
+        stacked
+        value="chats"
+        onValueChange={() => {}}
+        items={[
+          { id: 'chats', label: 'Чаты', icon: MessageSquare },
+          { id: 'memory', label: 'Память', icon: Bookmark },
+        ]}
+      />,
+    )
+    const list = screen.getByRole('tablist', { name: 'Разделы проекта' })
+    expect(list.className).toBe('ui-tabs ui-tabs--underline ui-tabs--stacked')
+    expect(list.parentElement?.className).not.toContain('ui-tabs-frame')
+    expect(screen.getByRole('tab', { name: 'Память' }).querySelector('svg')).not.toBeNull()
   })
 })
 

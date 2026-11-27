@@ -1,8 +1,9 @@
 /** @jsxRuntime automatic */
-import type { ReactNode } from 'react'
+import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { X } from 'lucide-react'
 import { cx } from './cx.ts'
+import { keepOwnEscape } from './escape.ts'
 import { IconButton } from './IconButton.tsx'
 import { useWords } from './words.ts'
 
@@ -18,6 +19,14 @@ export interface DialogProps {
   busy?: boolean
   /** Hide the × in the corner (a dialog that must be answered by its actions). */
   hideClose?: boolean
+  /** Keep the title for screen readers only (a dialog whose content names itself). */
+  hideTitle?: boolean
+  /** A press outside does not close it (a half-filled form); Escape and the × still do. */
+  keepOnOutsidePress?: boolean
+  /** `top`: the dialog keeps its top edge while its content changes height (a form in steps). */
+  align?: 'center' | 'top'
+  /** On a phone the dialog takes the whole screen: a form with a keyboard under it. */
+  phonePage?: boolean
   closeLabel?: string
   className?: string
   children?: ReactNode
@@ -25,7 +34,9 @@ export interface DialogProps {
 
 /**
  * A modal dialog: focus is trapped inside, Escape and the backdrop close it, the page under
- * it is inert. Compose the inside from DialogBody and DialogFooter.
+ * it is inert. Compose the inside from DialogBody and DialogFooter. A field that takes Escape
+ * for itself (an inline editor cancelling its edit) marks itself — or a wrapper — with
+ * `data-own-escape`: Escape pressed there is left to it and does not close the dialog.
  */
 export function Dialog({
   open,
@@ -35,6 +46,10 @@ export function Dialog({
   size = 'md',
   busy = false,
   hideClose = false,
+  hideTitle = false,
+  phonePage = false,
+  align = 'center',
+  keepOnOutsidePress = false,
   closeLabel: closeLabelProp,
   className,
   children,
@@ -44,6 +59,13 @@ export function Dialog({
   const change = (next: boolean) => {
     if (!busy || next) onOpenChange(next)
   }
+  // What had the focus when the dialog opened (a «…» — not a Radix trigger) gets it back once on
+  // closing, if it is still there. Read before Radix moves the focus inside (a passive effect).
+  const opener = useRef<HTMLElement | null>(null)
+  useLayoutEffect(() => {
+    if (open)
+      opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+  }, [open])
   return (
     <DialogPrimitive.Root open={open} onOpenChange={change}>
       <DialogPrimitive.Portal>
@@ -51,11 +73,33 @@ export function Dialog({
             menu inside it — a combobox list — is placed against the viewport. */}
         <DialogPrimitive.Overlay className="ui-dialog-overlay">
           <DialogPrimitive.Content
-            className={cx('ui-dialog', `ui-dialog--${size}`, className)}
+            className={cx(
+              'ui-dialog',
+              `ui-dialog--${size}`,
+              phonePage && 'ui-dialog--phone-page',
+              align === 'top' && 'ui-dialog--top',
+              className,
+            )}
             // No description: tell Radix there is none rather than point at a missing node.
             {...(description ? {} : { 'aria-describedby': undefined })}
+            onPointerDownOutside={keepOnOutsidePress ? (e) => e.preventDefault() : undefined}
+            onEscapeKeyDown={keepOwnEscape}
+            onCloseAutoFocus={(event) => {
+              const back = opener.current
+              opener.current = null
+              if (back?.isConnected && back !== document.body) {
+                event.preventDefault()
+                back.focus()
+              }
+            }}
           >
-            <div className={cx('ui-dialog__header', !hideClose && 'ui-dialog__header--closable')}>
+            <div
+              className={cx(
+                'ui-dialog__header',
+                !hideClose && 'ui-dialog__header--closable',
+                hideTitle && 'ui-sr-only',
+              )}
+            >
               <div className="ui-dialog__heading">
                 <DialogPrimitive.Title className="ui-dialog__title">{title}</DialogPrimitive.Title>
                 {description && (

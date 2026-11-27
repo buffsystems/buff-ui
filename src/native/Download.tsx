@@ -3,7 +3,7 @@ import { View } from 'react-native'
 import { downloadLabel, downloadShare, type Download } from './download.ts'
 import { Icon } from './Icon.tsx'
 import { Text } from './Text.tsx'
-import { useT, useTheme } from './theme.tsx'
+import { useLocale, useT, useTheme } from './theme.tsx'
 
 /** A thin bar filled to the share that came (#809). */
 export function ProgressBar({ value }: { value: number }) {
@@ -28,6 +28,7 @@ export function ProgressBar({ value }: { value: number }) {
  */
 export function DownloadProgress({ name, ...download }: Download & { name?: string }) {
   const t = useT()
+  const locale = useLocale()
   const theme = useTheme()
   const c = theme.colors
   return (
@@ -49,7 +50,7 @@ export function DownloadProgress({ name, ...download }: Download & { name?: stri
       <View style={{ alignSelf: 'stretch', gap: theme.space(2) }}>
         <ProgressBar value={downloadShare(download)} />
         <Text variant="caption" tone="muted" align="center">
-          {downloadLabel(download, t)}
+          {downloadLabel(download, t, locale)}
         </Text>
       </View>
     </View>

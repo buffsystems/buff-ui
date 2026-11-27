@@ -1,6 +1,16 @@
 import { useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { Bot, ClipboardList, GitBranch, ShieldCheck } from 'lucide-react'
+import {
+  Bookmark,
+  Bot,
+  ClipboardList,
+  FileText,
+  Folder,
+  GitBranch,
+  MessageSquare,
+  ScrollText,
+  ShieldCheck,
+} from 'lucide-react'
 import {
   Avatar,
   avatarColor,
@@ -65,6 +75,35 @@ export const ScrollingTabs: Story = {
       <ManyTabsDemo start="billing" />
     </div>
   ),
+}
+
+const projectSections = [
+  { id: 'chats', label: 'Чаты', icon: MessageSquare },
+  { id: 'instructions', label: 'Инструкции', icon: ScrollText },
+  { id: 'files', label: 'Файлы', icon: Folder },
+  { id: 'results', label: 'Результаты', icon: FileText },
+  { id: 'memory', label: 'Память', icon: Bookmark },
+]
+
+function StackedTabsDemo() {
+  const [tab, setTab] = useState('chats')
+  return (
+    <div style={{ maxWidth: 358 }}>
+      <Tabs
+        label="Разделы проекта"
+        stacked
+        items={projectSections}
+        value={tab}
+        onValueChange={setTab}
+      />
+    </div>
+  )
+}
+
+// A phone's sections: five tabs, each an icon over a short label, all in sight at 390px.
+export const StackedTabs: Story = {
+  args: { items: [], value: '', onValueChange: () => {} },
+  render: () => <StackedTabsDemo />,
 }
 
 function VerticalTabsDemo() {

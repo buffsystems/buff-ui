@@ -1,8 +1,9 @@
 /** @jsxRuntime automatic */
-import type { HTMLAttributes, ReactNode } from 'react'
+import type { HTMLAttributes, ReactNode, RefObject } from 'react'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { X } from 'lucide-react'
 import { cx } from './cx.ts'
+import { keepOwnEscape } from './escape.ts'
 import { IconButton } from './IconButton.tsx'
 import { useWords } from './words.ts'
 
@@ -22,6 +23,21 @@ export interface DrawerProps {
   hideClose?: boolean
   /** Keep the title for screen readers only (a sheet whose content names itself). */
   hideTitle?: boolean
+  /**
+   * Where focus goes on opening: the first control (default), or the sheet itself — a
+   * navigation, where a ring on its first button would say nothing.
+   */
+  initialFocus?: 'first' | 'sheet'
+  /**
+   * After the sheet has closed and put its focus back (to its trigger, or nowhere): run a picked
+   * action here when it places the focus itself — an inline rename — so the return does not undo it.
+   */
+  onClosed?: () => void
+  /**
+   * The control that opened the sheet when it is not a Radix trigger (a «…» beside it): the focus
+   * goes back to it once, when the sheet closes — Escape, the scrim or an action alike.
+   */
+  returnFocus?: RefObject<HTMLElement | null>
   /** Extra attributes (data-*, handlers) for the backdrop, the sheet and the bottom handle. */
   overlayProps?: HTMLAttributes<HTMLDivElement>
   contentProps?: HTMLAttributes<HTMLDivElement>
@@ -33,8 +49,9 @@ export interface DrawerProps {
 
 /**
  * A modal sheet at an edge of the screen: the phone's tab sheet, an inspector. Like Dialog it
- * traps focus, makes the page under it inert, and closes on Escape and the backdrop. Compose the
- * inside from DrawerBody (scrolls) and DrawerFooter.
+ * traps focus, makes the page under it inert, and closes on Escape and the backdrop — Escape in a
+ * field marked `data-own-escape` (an inline rename) stays the field's. Compose the inside from
+ * DrawerBody (scrolls) and DrawerFooter.
  */
 export function Drawer({
   open,
@@ -45,10 +62,13 @@ export function Drawer({
   size = 'md',
   hideClose = false,
   hideTitle = false,
+  initialFocus = 'first',
   overlayProps,
   contentProps,
   handleProps,
   closeLabel: closeLabelProp,
+  onClosed,
+  returnFocus,
   className,
   children,
 }: DrawerProps) {
@@ -71,6 +91,24 @@ export function Drawer({
             contentProps?.className,
           )}
           {...(description ? {} : { 'aria-describedby': undefined })}
+          onEscapeKeyDown={keepOwnEscape}
+          onCloseAutoFocus={(event) => {
+            const back = returnFocus?.current
+            if (back?.isConnected) {
+              event.preventDefault()
+              back.focus()
+            }
+            // Radix puts the focus back right after this handler: run `onClosed` once it has.
+            if (onClosed) setTimeout(onClosed, 0)
+          }}
+          onOpenAutoFocus={
+            initialFocus === 'sheet'
+              ? (event) => {
+                  event.preventDefault()
+                  ;(event.currentTarget as HTMLElement | null)?.focus()
+                }
+              : undefined
+          }
         >
           {side === 'bottom' && (
             <div

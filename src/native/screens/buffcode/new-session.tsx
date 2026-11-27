@@ -5,6 +5,7 @@ import { Chip } from '../../Chip.tsx'
 import { Field, Input, Segmented, SelectField } from '../../Field.tsx'
 import type { Attachment, Install, InstallStatus } from '../../model.ts'
 import { RowGroup } from '../../Row.tsx'
+import { sendOnEnter } from '../../send-key.ts'
 import { Text } from '../../Text.tsx'
 import { useLocale, useT, useTheme } from '../../theme.tsx'
 import type { BcAgent, BcModel, BcProject, PermissionMode } from './model.ts'
@@ -160,17 +161,61 @@ export function NewSessionScreen({
       onRepair={onRepair}
       footer={
         <View style={{ padding: theme.space(4), gap: theme.space(2) }}>
-          <Button variant="primary" block leadingIcon="play" disabled={!ready} onPress={onStart}>
-            {t('buffcode.start')}
-          </Button>
-          <Text variant="caption" tone="muted" align="center">
-            {t(setup && !project ? 'buffcode.setupNoProject' : 'buffcode.startHint')}
-          </Text>
+          {/* #971: the paperclip stays in sight beside «Start», as in a chat's composer — below the
+              form it hid under the keyboard and past the fold. */}
+          <View style={{ flexDirection: 'row', gap: theme.space(2) }}>
+            {onAttach && (
+              <Button variant="outline" leadingIcon="paperclip" onPress={onAttach} disabled={!live}>
+                {staged.length ? `${t('cabinet.attach')} · ${staged.length}` : t('cabinet.attach')}
+              </Button>
+            )}
+            <View style={{ flex: 1 }}>
+              <Button
+                variant="primary"
+                block
+                leadingIcon="play"
+                disabled={!ready}
+                onPress={onStart}
+              >
+                {t('buffcode.start')}
+              </Button>
+            </View>
+          </View>
+          {/* #964: a cloud machine has no computer for the session to open on. */}
+          {(!install.cloud || (setup && !project)) && (
+            <Text variant="caption" tone="muted" align="center">
+              {t(setup && !project ? 'buffcode.setupNoProject' : 'buffcode.startHint')}
+            </Text>
+          )}
         </View>
       }
     >
       <View style={{ paddingTop: theme.space(4) }}>
         <Gutter gap={theme.space(4)}>
+          {/* The text comes first, as in the leaders' apps and the web client (FL-10): what the
+              chat runs with is below it, already chosen. */}
+          <Input
+            rows={4}
+            autoFocus={live}
+            placeholder={t(setup ? 'buffcode.setupPrompt' : 'buffcode.promptPlaceholder')}
+            value={prompt}
+            onChangeText={onPrompt}
+            editable={live}
+            // A browser with a keyboard (#964): Enter starts the session with what is typed.
+            {...sendOnEnter(onStart, ready && !!prompt?.trim())}
+          />
+          {staged.length > 0 && (
+            <RowGroup title={t('cabinet.attachments')}>
+              {staged.map((a) => (
+                <AttachmentRow
+                  key={a.id}
+                  attachment={a}
+                  onRemove={() => onRemoveStaged?.(a.id)}
+                  disabled={!live}
+                />
+              ))}
+            </RowGroup>
+          )}
           {onWork && work && (
             <Field label={t('buffcode.workMode')}>
               <WorkModeControl work={work} disabled={!live} onWork={onWork} />
@@ -181,7 +226,7 @@ export function NewSessionScreen({
               <Text tone="muted">{t('buffcode.setupHint')}</Text>
             )
           ) : (
-            <Field label={t('buffcode.project')} required>
+            <Field label={t('buffcode.project')} required={!install.cloud}>
               <SelectField
                 icon="folderGit"
                 value={project?.name}
@@ -194,7 +239,7 @@ export function NewSessionScreen({
           <Field label={t('buffcode.model')} required>
             <SelectField
               icon="cpu"
-              value={model ? `${model.name} · ${model.provider}` : undefined}
+              value={model ? [model.name, model.provider].filter(Boolean).join(' · ') : undefined}
               placeholder={t('buffcode.chooseModel')}
               onPress={onPickModel}
               disabled={!live}
@@ -211,7 +256,8 @@ export function NewSessionScreen({
               />
             </Field>
           )}
-          {onPickContext && (
+          {/* A cloud machine's window is its own: a number with nothing to decide by. */}
+          {onPickContext && !install.cloud && (
             <Field label={t('buffcode.contextWindow')} hint={t('buffcode.contextHint')}>
               <SelectField
                 icon="layers"
@@ -222,7 +268,9 @@ export function NewSessionScreen({
               />
             </Field>
           )}
-          {!setup && (
+          {/* The engine's own agents are the work mode above: the field is for a choice among the
+              person's own agents, and without one to make there is no field (TX-02). */}
+          {!setup && onPickAgent && (
             <Field label={t('buffcode.agent')}>
               <SelectField
                 icon="bot"
@@ -233,41 +281,18 @@ export function NewSessionScreen({
               />
             </Field>
           )}
-          <Field label={t('buffcode.permissionMode')}>
-            <PermissionModeControl
-              mode={mode}
-              plan={!setup && planned}
-              hasPlan={!setup && !onWork}
-              disabled={!live}
-              onMode={onMode}
-              onPlan={onPlan}
-            />
-          </Field>
-          <Input
-            rows={4}
-            placeholder={t(setup ? 'buffcode.setupPrompt' : 'buffcode.promptPlaceholder')}
-            value={prompt}
-            onChangeText={onPrompt}
-            editable={live}
-          />
-          {staged.length > 0 && (
-            <RowGroup title={t('cabinet.attachments')}>
-              {staged.map((a) => (
-                <AttachmentRow
-                  key={a.id}
-                  attachment={a}
-                  onRemove={() => onRemoveStaged?.(a.id)}
-                  disabled={!live}
-                />
-              ))}
-            </RowGroup>
-          )}
-          {onAttach && (
-            <View style={{ alignItems: 'flex-start' }}>
-              <Button variant="ghost" leadingIcon="paperclip" onPress={onAttach} disabled={!live}>
-                {t('cabinet.attach')}
-              </Button>
-            </View>
+          {/* #964: a cloud machine's permission rules are its own — nothing to choose. */}
+          {!install.cloud && (
+            <Field label={t('buffcode.permissionMode')}>
+              <PermissionModeControl
+                mode={mode}
+                plan={!setup && planned}
+                hasPlan={!setup && !onWork}
+                disabled={!live}
+                onMode={onMode}
+                onPlan={onPlan}
+              />
+            </Field>
           )}
         </Gutter>
       </View>

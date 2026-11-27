@@ -1,0 +1,260 @@
+/*
+  Files beside the chat (#969).
+    ul.ui-files(--nested|--loading) > li.ui-files__item > .ui-file-row(--current)
+        > button.__open (> __chevron? + __icon + __name + __size + __date) + __actions
+        + ul.ui-files.ui-files--nested (an open folder)
+    .ui-files-bar                                  the listing's own actions (upload, new folder)
+    .ui-preview > __head (__title > __name + __meta, __actions) + __progress + __body
+        (> pre.__text | .__image > img | iframe.__page | p.__note)
+*/
+@layer components {
+  .ui-files {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+  .ui-files:not(.ui-files--nested) {
+    container-type: inline-size;
+  }
+  .ui-files--nested {
+    margin-left: 1.0625rem;
+    border-left: 1px solid var(--border);
+    padding-left: 0.25rem;
+  }
+  .ui-files--loading {
+    gap: 0.875rem;
+    padding: 0.75rem 0.625rem;
+  }
+  .ui-files__item {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+  }
+  .ui-file-row {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    min-height: var(--control-h);
+    border-radius: var(--radius-md);
+  }
+  @media (hover: hover) {
+    .ui-file-row:hover {
+      background-color: var(--muted);
+    }
+  }
+  .ui-file-row--current {
+    background-color: var(--accent);
+    color: var(--accent-foreground);
+  }
+  .ui-file-row__open {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 0.5rem;
+    align-self: stretch;
+    min-width: 0;
+    box-sizing: border-box;
+    border: 0;
+    border-radius: inherit;
+    background: none;
+    padding: 0 0.5rem;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+  }
+  .ui-file-row__open:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+  }
+  .ui-file-row__chevron,
+  .ui-file-row__icon {
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+    color: var(--muted-foreground);
+  }
+  .ui-file-row__chevron {
+    width: 0.875rem;
+    height: 0.875rem;
+    margin-right: -0.25rem;
+    transition: transform 150ms;
+  }
+  .ui-file-row__open[aria-expanded='true'] > .ui-file-row__chevron {
+    transform: rotate(90deg);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ui-file-row__chevron {
+      transition: none;
+    }
+  }
+  .ui-file-row__name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ui-file-row__field {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    field-sizing: fixed;
+    width: 100%;
+  }
+  .ui-file-row__size,
+  .ui-file-row__date {
+    flex: none;
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    color: var(--muted-foreground);
+  }
+  .ui-file-row__size {
+    min-width: 3.5rem;
+    text-align: end;
+  }
+  .ui-file-row__date {
+    min-width: 4rem;
+    text-align: end;
+  }
+  .ui-file-row__actions {
+    display: flex;
+    flex: none;
+    align-items: center;
+  }
+  /* A narrow panel keeps the name: the date goes first. */
+  @container (max-width: 24rem) {
+    .ui-file-row__date {
+      display: none;
+    }
+  }
+  .ui-files-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem;
+    min-width: 0;
+  }
+
+  .ui-preview {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    height: 100%;
+  }
+  .ui-preview__head {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: var(--layout-bar);
+    box-sizing: border-box;
+    border-bottom: 1px solid var(--border);
+    padding: 0.375rem 0.5rem 0.375rem 1rem;
+  }
+  .ui-preview__title {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .ui-preview__name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    font-weight: 500;
+  }
+  .ui-preview__meta {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    color: var(--muted-foreground);
+  }
+  .ui-preview__actions {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.125rem;
+  }
+  .ui-preview__progress {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.5rem 1rem;
+    font-size: 0.8125rem;
+    color: var(--muted-foreground);
+  }
+  .ui-preview__body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    overflow: auto;
+  }
+  .ui-preview__text {
+    flex: 1;
+    min-width: max-content;
+    margin: 0;
+    padding: 1rem;
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+    white-space: pre;
+    tab-size: 2;
+    color: var(--foreground);
+  }
+  .ui-preview__text:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+  }
+  .ui-preview__image {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
+    padding: 1rem;
+    background-color: var(--muted);
+  }
+  .ui-preview__image > img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    border-radius: var(--radius-sm);
+  }
+  .ui-preview__page {
+    flex: 1;
+    width: 100%;
+    min-height: 0;
+    border: 0;
+    /* A page brings its own colours; without any it is black on white, as in a browser. */
+    color-scheme: light;
+    background-color: Canvas;
+  }
+  .ui-preview__note {
+    margin: auto;
+    max-width: 22rem;
+    padding: 1.5rem 1rem;
+    text-align: center;
+    color: var(--muted-foreground);
+  }
+  @media (pointer: coarse) {
+    .ui-file-row__field {
+      align-self: stretch;
+      min-height: 2.75rem;
+    }
+  }
+}

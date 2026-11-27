@@ -1,0 +1,272 @@
+/*
+  The lists of an app's sidebar (#969): parts with a heading that folds, and chat rows.
+    section.ui-side-group(--nested) > __head (button.__toggle(--static) > svg? + __title +
+        __chevron, an icon button) + __body (> h3.__date, .ui-chat-row…)
+    .ui-chat-row(--current|--editing|--dragging|--drop-ready|--drop-over) > a.__link (> __mark +
+        __text > __title + __hint)
+        + __status(--running|waiting|unread) + __menu (an icon button)
+  The «…» shows under the pointer and with keyboard focus; under a finger it is always there.
+*/
+@layer components {
+  .ui-side-group {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .ui-side-group + .ui-side-group:not(.ui-side-group--nested) {
+    margin-top: 0.25rem;
+  }
+  .ui-side-group__head {
+    display: flex;
+    align-items: center;
+    gap: 0.125rem;
+    min-height: var(--control-h);
+  }
+  .ui-side-group__toggle {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 0.375rem;
+    min-width: 0;
+    min-height: var(--control-h);
+    box-sizing: border-box;
+    margin: 0;
+    border: 0;
+    border-radius: 9px;
+    background: none;
+    padding: 0 0.625rem;
+    color: var(--muted-foreground);
+    font: inherit;
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+    font-weight: 500;
+    text-align: start;
+    cursor: pointer;
+  }
+  .ui-side-group__toggle--static {
+    cursor: default;
+  }
+  .ui-side-group__toggle > svg:first-child {
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+  }
+  @media (hover: hover) {
+    button.ui-side-group__toggle:hover {
+      color: var(--foreground);
+    }
+  }
+  .ui-side-group__toggle:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+  }
+  .ui-side-group__title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ui-side-group__chevron {
+    flex: none;
+    width: 0.875rem;
+    height: 0.875rem;
+    transition: transform 150ms;
+  }
+  .ui-side-group__toggle[aria-expanded='true'] > .ui-side-group__chevron {
+    transform: rotate(90deg);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ui-side-group__chevron {
+      transition: none;
+    }
+  }
+  .ui-side-group__body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    min-width: 0;
+  }
+  .ui-side-group__date {
+    margin: 0.5rem 0 0.125rem;
+    padding: 0 0.625rem;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    font-weight: 500;
+    color: var(--muted-foreground);
+  }
+  .ui-side-group__body > .ui-side-group__date:first-child {
+    margin-top: 0;
+  }
+  /* A project among projects: a row that opens its chats under itself, set in by a step. */
+  .ui-side-group--nested > .ui-side-group__head > .ui-side-group__toggle {
+    color: var(--fg-2);
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    font-weight: 400;
+  }
+  .ui-side-group--nested > .ui-side-group__body {
+    margin-left: 1.0625rem;
+    border-left: 1px solid var(--border);
+    padding-left: 0.3125rem;
+  }
+
+  .ui-chat-row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    min-height: var(--control-h);
+    border-radius: 9px;
+    color: var(--fg-2);
+  }
+  @media (hover: hover) {
+    .ui-chat-row:hover {
+      background-color: var(--muted-2);
+      color: var(--foreground);
+    }
+  }
+  /* A chat dragged onto a project: every project that takes it is outlined while the drag is on;
+     the one under the pointer fills, so the drop's place is plain before the button is let go. */
+  .ui-chat-row--dragging {
+    opacity: 0.5;
+  }
+  .ui-chat-row--drop-ready {
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 35%, transparent);
+  }
+  .ui-chat-row.ui-chat-row--drop-over {
+    background-color: color-mix(in srgb, var(--primary) 14%, transparent);
+    box-shadow: inset 0 0 0 2px var(--primary);
+    color: var(--foreground);
+  }
+  .ui-chat-row--current {
+    background-color: var(--card);
+    color: var(--foreground);
+    box-shadow: inset 0 0 0 1px var(--border);
+  }
+  .ui-chat-row--editing {
+    background-color: var(--card);
+  }
+  .ui-chat-row__link {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 0.375rem;
+    align-self: stretch;
+    min-width: 0;
+    box-sizing: border-box;
+    border-radius: inherit;
+    padding: 0 0.625rem;
+    color: inherit;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    text-decoration: none;
+    -webkit-touch-callout: none;
+  }
+  .ui-chat-row__link:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+  }
+  .ui-chat-row__mark {
+    display: inline-flex;
+    flex: none;
+    color: var(--muted-foreground);
+  }
+  .ui-chat-row__mark > svg {
+    width: 0.875rem;
+    height: 0.875rem;
+  }
+  .ui-chat-row__text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    padding: 0.25rem 0;
+  }
+  .ui-chat-row__title,
+  .ui-chat-row__hint {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ui-chat-row__hint {
+    font-size: 0.75rem;
+    line-height: 1rem;
+    color: var(--muted-foreground);
+  }
+  .ui-chat-row__field {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    field-sizing: fixed;
+    width: 100%;
+  }
+  .ui-chat-row__status {
+    flex: none;
+    width: 0.5rem;
+    height: 0.5rem;
+    margin: 0 0.75rem 0 0.25rem;
+    border-radius: 999px;
+    background-color: var(--primary);
+  }
+  /* Finished while the person was elsewhere: the plain brand dot. */
+  .ui-chat-row__status--unread {
+    background-color: var(--primary);
+  }
+  .ui-chat-row__status--waiting {
+    background-color: var(--warning);
+  }
+  .ui-chat-row__status--running {
+    background-color: transparent;
+    box-shadow: inset 0 0 0 2px var(--primary);
+    animation: ui-chat-row-pulse 1.4s ease-in-out infinite;
+  }
+  @keyframes ui-chat-row-pulse {
+    50% {
+      opacity: 0.35;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ui-chat-row__status--running {
+      animation: none;
+    }
+  }
+  .ui-chat-row__menu {
+    display: flex;
+    flex: none;
+    align-items: center;
+    margin-right: 0.125rem;
+  }
+  /* Under a mouse the «…» takes the dot's place while the row is pointed at or focused. */
+  @media (hover: hover) and (pointer: fine) {
+    .ui-chat-row__menu {
+      position: absolute;
+      right: 0;
+      opacity: 0;
+      pointer-events: none;
+    }
+    .ui-chat-row:hover > .ui-chat-row__menu,
+    .ui-chat-row:focus-within > .ui-chat-row__menu,
+    .ui-chat-row__menu:has([aria-expanded='true']) {
+      position: static;
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .ui-chat-row:hover > .ui-chat-row__status,
+    .ui-chat-row:focus-within > .ui-chat-row__status,
+    .ui-chat-row:has(.ui-chat-row__menu [aria-expanded='true']) > .ui-chat-row__status {
+      display: none;
+    }
+  }
+  /* Under a finger: a field as tall as its row, and text buttons of the lists at full height. */
+  @media (pointer: coarse) {
+    .ui-chat-row__field {
+      align-self: stretch;
+      min-height: 2.75rem;
+    }
+    .ui-sidebar .ui-btn--sm:not(.ui-btn--icon),
+    .ui-side-panel .ui-btn--sm:not(.ui-btn--icon) {
+      min-height: 2.75rem;
+    }
+  }
+}

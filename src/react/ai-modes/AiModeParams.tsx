@@ -50,7 +50,7 @@ export function AiModeParams({
           note={
             note ??
             (locale === 'ru'
-              ? 'Для этой сессии; не задано — как в настройках.'
+              ? 'Для этого чата; не задано — как в настройках.'
               : 'For this session; unset — as in the settings.')
           }
         />

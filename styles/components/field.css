@@ -44,7 +44,7 @@
     width: 100%;
     min-width: 0;
     box-sizing: border-box;
-    border: 1px solid var(--input);
+    border: 1px solid var(--control-border);
     border-radius: var(--radius-md);
     background-color: transparent;
     color: inherit;
@@ -57,9 +57,10 @@
       color 150ms,
       box-shadow 150ms;
   }
+  /* As tall as the pointer needs (#969): 36px under a mouse, 44px under a finger. */
   .ui-input,
   .ui-select select {
-    height: 2.25rem;
+    height: var(--control-h);
     padding: 0.25rem 0.75rem;
   }
   .ui-textarea {

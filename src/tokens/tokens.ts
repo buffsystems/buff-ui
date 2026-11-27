@@ -16,7 +16,9 @@ const light = {
   secondary: '#f1f5f9',
   secondaryForeground: '#0f172a',
   muted: '#f1f5f9',
-  mutedForeground: '#64748b',
+  // Small secondary text: ≥4.5:1 on every surface it sits on — the page, a muted bubble, the
+  // selected row (test/contrast.test.ts).
+  mutedForeground: '#566377',
   // Selected/active: a clearly visible light blue, so selection doesn't blend into a white sidebar.
   accent: '#dbeafe',
   accentForeground: '#1d4ed8',
@@ -36,6 +38,10 @@ const light = {
   muted2: '#eceef2',
   // A border that reads as an edge, not a hairline: inputs, outline buttons.
   borderStrong: '#d0d3dc',
+  // The boundary of a control a person types or ticks in: 3:1 on the surfaces it sits on.
+  controlBorder: '#858d9e',
+  // A primary button under the pointer: darker, never dimmer (its text keeps its contrast).
+  primaryHover: '#1d4ed8',
   // Status "soft" pairs: a tinted background plus text that passes 4.5:1 on it.
   brandSoft: '#e8efff',
   brandSoftForeground: '#1e40af',
@@ -86,6 +92,19 @@ const light = {
   avatarBlue: '#2f6fe0',
   avatarPurple: '#8250df',
   avatarGray: '#6b7280',
+
+  // Chart series (#595): eight categorical hues in a fixed order — a series takes the next slot,
+  // never a generated colour. The order keeps neighbours apart for colour-blind readers in both
+  // themes (checked with a palette validator when chosen). Three light slots are under 3:1 on
+  // white, so a chart always carries a legend or labels beside the colour.
+  chart1: '#2563eb',
+  chart2: '#eb6834',
+  chart3: '#1baf7a',
+  chart4: '#eda100',
+  chart5: '#e87ba4',
+  chart6: '#008300',
+  chart7: '#6250d6',
+  chart8: '#e34948',
 }
 
 export type ColorToken = keyof typeof light
@@ -137,6 +156,8 @@ const dark: Palette = {
   fg2: '#c3c7d1',
   muted2: '#1a1e27',
   borderStrong: '#323747',
+  controlBorder: '#667089',
+  primaryHover: '#7aa1ff',
   brandSoft: '#16223f',
   brandSoftForeground: '#a9c1ff',
   successSoft: '#0f2a20',
@@ -182,6 +203,16 @@ const dark: Palette = {
   avatarBlue: '#4479e0',
   avatarPurple: '#8a63d8',
   avatarGray: '#717886',
+
+  // Chart series: the same hues stepped for the dark surface, each ≥3:1 on it.
+  chart1: '#5b8bff',
+  chart2: '#d95926',
+  chart3: '#199e70',
+  chart4: '#c98500',
+  chart5: '#d55181',
+  chart6: '#0ca30c',
+  chart7: '#9085e9',
+  chart8: '#e66767',
 }
 
 export type Font = {
@@ -191,18 +222,39 @@ export type Font = {
   fallback: string
 }
 
+/**
+ * The widths of an app's shell, px (#969): a docked sidebar and its icon rail, the reading
+ * column of a chat, the widest a table or a code block may grow, the narrowest side panel.
+ */
+export type Layout = {
+  sidebar: number
+  rail: number
+  text: number
+  wide: number
+  panelMin: number
+  /** A top bar's height on a phone. */
+  bar: number
+}
+
+/** A control's height by what points at it, px: a finger needs more than a mouse. */
+export type ControlHeight = { fine: number; coarse: number }
+
 export type Tokens = {
   light: Palette
   dark: Palette
   /** The base corner radius; the smaller and larger steps derive from it. */
   radius: string
   fonts: { sans: Font; mono: Font }
+  layout: Layout
+  control: ControlHeight
 }
 
 export const tokens: Tokens = {
   light,
   dark,
   radius: '0.625rem',
+  layout: { sidebar: 280, rail: 56, text: 760, wide: 960, panelMin: 360, bar: 48 },
+  control: { fine: 36, coarse: 44 },
   fonts: {
     sans: {
       family: 'Geist',

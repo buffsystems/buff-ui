@@ -21,7 +21,8 @@ export interface InlineInputProps extends InputHTMLAttributes<HTMLInputElement> 
 /**
  * An input that reads as plain text until hovered or focused: renaming a tab, a session, a
  * project in place. It grows with its text. Enter commits, Escape cancels (never while an IME
- * is composing). Name it with aria-label.
+ * is composing) — inside a Dialog or Drawer only the edit, not the layer (`data-own-escape`).
+ * Name it with aria-label.
  */
 export function InlineInput({
   onCommit,
@@ -38,8 +39,11 @@ export function InlineInput({
   const settled = useRef(false)
 
   const key = (e: KeyboardEvent<HTMLInputElement>) => {
+    // Only the caller's handler may claim the key: a modal layer around the field has already
+    // marked Escape handled to stay open (`data-own-escape`), and the edit must still cancel.
+    const claimed = e.defaultPrevented
     onKeyDown?.(e)
-    if (e.defaultPrevented || e.nativeEvent.isComposing) return
+    if ((!claimed && e.defaultPrevented) || e.nativeEvent.isComposing) return
     if (e.key === 'Enter' && onCommit) {
       e.preventDefault()
       settled.current = true
@@ -66,6 +70,7 @@ export function InlineInput({
     <input
       type="text"
       className={cx('ui-inline-input', bare && 'ui-inline-input--bare', className)}
+      data-own-escape={onCancel ? '' : undefined}
       onKeyDown={key}
       onBlur={blur}
       onFocus={focus}

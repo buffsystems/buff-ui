@@ -5,12 +5,11 @@ import { Button } from '../Button.tsx'
 import { Card } from '../Card.tsx'
 import { Icon } from '../Icon.tsx'
 import type { IconName } from '../icons.ts'
+import type { StarterLink } from '../model.ts'
 import { Text } from '../Text.tsx'
 import { useT, useTheme } from '../theme.tsx'
 
-/** A link out of the app (#745): the host turns it into an address in the app's language. */
-export type StarterLink =
-  'buffcode-site' | 'buffcode-github' | 'community-site' | 'community-github'
+export type { StarterLink }
 
 function StarterCard({
   icon,

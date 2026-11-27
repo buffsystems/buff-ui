@@ -1,19 +1,54 @@
 /** @jsxRuntime automatic */
-import type { ComponentProps, ReactNode } from 'react'
+import {
+  useRef,
+  type ComponentProps,
+  type FocusEvent,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react'
 import * as RadioPrimitive from '@radix-ui/react-radio-group'
 import { cx } from './cx.ts'
 
+const ARROWS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'])
+
 /**
- * One choice out of a few, all visible at once. Arrow keys move and pick (Radix). Name the set
- * with aria-label, aria-labelledby or a <Field group>.
+ * One choice out of a few, all visible at once. Arrow keys move and pick. Name the set with
+ * aria-label, aria-labelledby or a <Field group>.
+ *
+ * Radix picks on the focus an arrow brings only while it has seen the key on `document` — but
+ * React hands the key to the group at its root first, so a single press moved the focus and
+ * picked nothing (#969, R2-24). The group picks the radio the arrow landed on itself.
  */
 export function RadioGroup({
   orientation = 'vertical',
   className,
+  onKeyDown,
+  onFocusCapture,
   ...props
 }: ComponentProps<typeof RadioPrimitive.Root>) {
+  // The arrow moves the focus a task later (Radix): the focus that follows is the arrow's.
+  const arrowed = useRef(false)
+  const keyed = (e: KeyboardEvent<HTMLDivElement>) => {
+    onKeyDown?.(e)
+    if (!ARROWS.has(e.key)) return
+    arrowed.current = true
+    setTimeout(() => (arrowed.current = false))
+  }
+  const landed = (e: FocusEvent<HTMLDivElement>) => {
+    onFocusCapture?.(e)
+    const radio = e.target
+    if (
+      arrowed.current &&
+      radio instanceof HTMLElement &&
+      radio.getAttribute('role') === 'radio' &&
+      radio.getAttribute('aria-checked') !== 'true'
+    )
+      radio.click()
+  }
   return (
     <RadioPrimitive.Root
+      onKeyDown={keyed}
+      onFocusCapture={landed}
       orientation={orientation}
       className={cx(
         'ui-radio-group',

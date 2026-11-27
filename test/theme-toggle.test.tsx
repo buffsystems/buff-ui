@@ -29,7 +29,7 @@ describe('ThemeToggle', () => {
     await openMenu(user)
     expect(await screen.findByText('Светлая')).toBeDefined()
     expect(screen.getByText('Тёмная')).toBeDefined()
-    expect(screen.getByText('Системная')).toBeDefined()
+    expect(screen.getByText('Как в системе')).toBeDefined()
   })
 
   test('selecting «Тёмная» persists and applies the dark class', async () => {

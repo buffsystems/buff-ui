@@ -18,11 +18,17 @@ export const ContextMenuRadioGroup = MenuPrimitive.RadioGroup
 
 export function ContextMenuContent({
   className,
+  collisionPadding = 8,
   ...props
 }: ComponentProps<typeof MenuPrimitive.Content>) {
   return (
     <MenuPrimitive.Portal>
-      <MenuPrimitive.Content className={cx('ui-menu', className)} {...props} />
+      <MenuPrimitive.Content
+        // A menu too tall for a short window ends short of its edge and scrolls inside.
+        collisionPadding={collisionPadding}
+        className={cx('ui-menu', className)}
+        {...props}
+      />
     </MenuPrimitive.Portal>
   )
 }

@@ -13,8 +13,8 @@ export const S = defineStrings({
     en: 'Buff reads the sources and answers — read only, no changes.',
   },
   'ask.listError': { ru: 'Не удалось загрузить список', en: 'Could not load the list' },
-  'ask.threadError': { ru: 'Не удалось загрузить диалог', en: 'Could not load the thread' },
-  'ask.notFound': { ru: 'Диалог не найден', en: 'Thread not found' },
+  'ask.threadError': { ru: 'Не удалось загрузить чат', en: 'Could not load the chat' },
+  'ask.notFound': { ru: 'Чат не найден', en: 'Chat not found' },
   'ask.notFoundText': {
     ru: 'Возможно, он был удалён или ссылка неверна.',
     en: 'It may have been deleted, or the link is wrong.',
@@ -28,8 +28,8 @@ export const S = defineStrings({
   'ask.followUp': { ru: 'Задать уточняющий вопрос', en: 'Ask a follow-up' },
   'ask.followUpReview': { ru: 'Продолжить разбор изменений…', en: 'Continue the change review…' },
   'ask.noWrite': {
-    ru: 'Продолжить этот диалог может его автор или участник с правом менять чужие диалоги.',
-    en: 'Only the author or a member allowed to change others’ threads can continue it.',
+    ru: 'Продолжить этот чат может его автор или участник с правом менять чужие чаты.',
+    en: 'Only the author or a member allowed to change others’ chats can continue it.',
   },
   'ask.mergedNote': {
     ru: 'Задача влита: новые обсуждения не открываются, прошедшие доступны на чтение.',
@@ -65,8 +65,8 @@ export const S = defineStrings({
     en: 'Do the changes match the statement? What is missed or may break?',
   },
   'ask.noCreateRight': {
-    ru: 'Задавать вопросы может участник с правом «Задавать вопросы»; чужие диалоги открываются отсюда.',
-    en: 'Asking needs the “Ask questions” right; others’ threads open from here.',
+    ru: 'Задавать вопросы может участник с правом «Задавать вопросы»; чужие чаты открываются отсюда.',
+    en: 'Asking needs the “Ask questions” right; others’ chats open from here.',
   },
   'ask.noCreateDemo': {
     ru: 'В демо задавать вопросы нельзя — готовые вопросы и ответы открываются отсюда.',
@@ -76,9 +76,9 @@ export const S = defineStrings({
   'ask.now': { ru: 'Сейчас: {model}', en: 'Now: {model}' },
   'ask.context': { ru: 'контекст {k}K', en: 'context {k}K' },
   'ask.renamePlaceholder': { ru: 'Новое название', en: 'New title' },
-  'ask.deleteTitle': { ru: 'Удалить диалог?', en: 'Delete the thread?' },
+  'ask.deleteTitle': { ru: 'Удалить чат?', en: 'Delete the chat?' },
   'ask.deleteText': {
-    ru: 'Диалог будет удалён без возможности восстановления.',
-    en: 'The thread is deleted and cannot be restored.',
+    ru: 'Чат будет удалён без возможности восстановления.',
+    en: 'The chat is deleted and cannot be restored.',
   },
 })

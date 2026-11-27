@@ -22,12 +22,15 @@ export interface DropdownMenuContentProps extends ComponentProps<typeof MenuPrim
 export function DropdownMenuContent({
   className,
   sideOffset = 4,
+  collisionPadding = 8,
   ...props
 }: DropdownMenuContentProps) {
   return (
     <MenuPrimitive.Portal>
       <MenuPrimitive.Content
         sideOffset={sideOffset}
+        // A menu too tall for a short window ends short of its edge and scrolls inside.
+        collisionPadding={collisionPadding}
         className={cx('ui-menu', className)}
         {...props}
       />

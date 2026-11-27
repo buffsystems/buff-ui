@@ -1,0 +1,374 @@
+// @vitest-environment jsdom
+// The chat's parts after the second review (#969): a pressed disclosure keeps its place, the
+// skip link and the live regions, a long list's «more» row, a cut target's tail, the plan's
+// question with one primary, chips that open and hand the focus on, the slash list wired to the
+// box, the «+» menu's arrows, the short level on the tier chip, a toast that keeps off the box.
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { FileText, Upload, Wrench } from 'lucide-react'
+import { afterEach, beforeAll, expect, test, vi } from 'vitest'
+import {
+  ActivityList,
+  ActivityMore,
+  ActivityStep,
+  ActivitySummary,
+  AttachmentChips,
+  ChatLayout,
+  Composer,
+  ComposerMenu,
+  ComposerMenuItem,
+  ComposerSuggest,
+  PlanCard,
+  PlanDock,
+  ThinkingBlock,
+  TierPicker,
+  Toaster,
+  TranscriptSkeleton,
+  TurnStatus,
+  UserMessage,
+  suggestOptionId,
+  toast,
+} from '../src/react/index.ts'
+import { shimLayoutApis } from './jsdom-shims.ts'
+
+beforeAll(shimLayoutApis)
+afterEach(cleanup)
+
+const frame = () => new Promise((done) => requestAnimationFrame(() => done(null)))
+
+test('a disclosure pressed in the transcript stays where it was; that is not growth', async () => {
+  const onGrow = vi.fn()
+  const onOwnChange = vi.fn()
+  render(
+    <ChatLayout label="Chat" onGrow={onGrow} onOwnChange={onOwnChange} dock={<p>box</p>}>
+      <button type="button" aria-expanded={false}>
+        Worked 21 s
+      </button>
+    </ChatLayout>,
+  )
+  const line = screen.getByRole('button', { name: 'Worked 21 s' })
+  const scroll = document.querySelector<HTMLElement>('.ui-chat__scroll')!
+  scroll.scrollTop = 400
+  let top = 300
+  line.getBoundingClientRect = () => ({ top }) as DOMRect
+  fireEvent.click(line)
+  // The list unfolded and the page followed the end: the line went 180 px up.
+  top = 120
+  await act(frame)
+  expect(scroll.scrollTop).toBe(220)
+  expect(onOwnChange).toHaveBeenCalled()
+  expect(onGrow).not.toHaveBeenCalled()
+})
+
+test('a picture that loads above the line being read does not move it', () => {
+  let observed: ResizeObserverCallback = () => {}
+  const Real = globalThis.ResizeObserver
+  globalThis.ResizeObserver = class {
+    constructor(callback: ResizeObserverCallback) {
+      observed = callback
+    }
+    observe(): void {}
+    unobserve(): void {}
+    disconnect(): void {}
+  }
+  const onGrow = vi.fn()
+  render(
+    <ChatLayout label="Chat" onGrow={onGrow} dock={null}>
+      <p>An answer being read</p>
+    </ChatLayout>,
+  )
+  globalThis.ResizeObserver = Real
+  const read = screen.getByText('An answer being read')
+  const scroll = document.querySelector<HTMLElement>('.ui-chat__scroll')!
+  // jsdom places nothing: the reader looks at this line.
+  document.elementFromPoint = () => read
+  let top = 200
+  read.getBoundingClientRect = () => ({ top }) as DOMRect
+  scroll.scrollTop = 500
+  fireEvent.scroll(scroll)
+  // The picture above grew by 190 px: the line went down by as much.
+  top = 390
+  observed([], {} as ResizeObserver)
+  expect(scroll.scrollTop).toBe(690)
+  expect(onGrow).toHaveBeenCalled()
+  delete (document as Partial<Document>).elementFromPoint
+})
+
+test('the chat has a skip link to the box and two live regions', async () => {
+  const onSelect = vi.fn()
+  const { rerender } = render(
+    <ChatLayout label="Chat" skip={{ label: 'To the message box', onSelect }} dock={null}>
+      <p>turn</p>
+    </ChatLayout>,
+  )
+  const skip = screen.getByRole('link', { name: 'To the message box' })
+  expect(document.querySelector('.ui-chat')!.firstElementChild).toBe(skip)
+  await userEvent.click(skip)
+  expect(onSelect).toHaveBeenCalledOnce()
+  rerender(
+    <ChatLayout label="Chat" status="Answer ready" alert="Not finished" dock={null}>
+      <p>turn</p>
+    </ChatLayout>,
+  )
+  expect(screen.getByRole('status').textContent).toBe('Answer ready')
+  expect(screen.getByRole('alert').textContent).toBe('Not finished')
+  expect(screen.getByRole('log').getAttribute('aria-live')).toBe('off')
+})
+
+test('an opened line carries the list’s action; closed, it has none', () => {
+  const { rerender } = render(
+    <ActivitySummary
+      state="done"
+      icon={Wrench}
+      label="Worked 21 s"
+      onOpenChange={() => {}}
+      action={<button type="button">Expand all</button>}
+    >
+      <ActivityList label="Steps">
+        <ActivityStep icon={FileText} verb="Read" />
+      </ActivityList>
+    </ActivitySummary>,
+  )
+  expect(screen.queryByRole('button', { name: 'Expand all' })).toBeNull()
+  rerender(
+    <ActivitySummary
+      state="done"
+      icon={Wrench}
+      label="Worked 21 s"
+      open
+      onOpenChange={() => {}}
+      action={<button type="button">Expand all</button>}
+    >
+      <ActivityList label="Steps">
+        <ActivityStep icon={FileText} verb="Read" />
+      </ActivityList>
+    </ActivitySummary>,
+  )
+  const action = screen.getByRole('button', { name: 'Expand all' })
+  expect(action.closest('.ui-activity__head')).toBeTruthy()
+})
+
+test('a target keeps its tail; a long list says how many rows it left out', async () => {
+  const onMore = vi.fn()
+  render(
+    <ActivityList label="Steps">
+      <ActivityStep icon={FileText} verb="Read" target="/home/user/october/" targetTail="a.txt" />
+      <ActivityMore label="30 more steps" onClick={onMore} />
+    </ActivityList>,
+  )
+  expect(document.querySelector('.ui-step__target-head')!.textContent).toBe('/home/user/october/')
+  expect(document.querySelector('.ui-step__target-tail')!.textContent).toBe('a.txt')
+  const more = screen.getByRole('button', { name: '30 more steps' })
+  expect(more.getAttribute('aria-expanded')).toBe('false')
+  await userEvent.click(more)
+  expect(onMore).toHaveBeenCalledOnce()
+})
+
+test('reasoning among steps names itself once: a quiet block only reads its caption aloud', () => {
+  render(
+    <ul>
+      <ThinkingBlock as="li" label="Model reasoning" quiet>
+        Now read a.txt.
+      </ThinkingBlock>
+    </ul>,
+  )
+  expect(screen.getByText('Model reasoning').className).toBe('ui-sr-only')
+})
+
+test('a failed turn reads: how it ended, why, what to do', () => {
+  render(
+    <TurnStatus
+      tone="failed"
+      label="Not finished · 0:30"
+      actions={<button type="button">Retry</button>}
+    >
+      <p>The limit is used up.</p>
+    </TurnStatus>,
+  )
+  const order = [...document.querySelectorAll('.ui-turn-status > *')].map((el) => el.textContent)
+  expect(order).toEqual(['Not finished · 0:30', 'The limit is used up.', 'Retry'])
+})
+
+test('the plan’s question: one press starts; «revise» asks what to change; decline is quiet', async () => {
+  const onApprove = vi.fn()
+  const onRevise = vi.fn()
+  const onDecline = vi.fn()
+  render(
+    <>
+      <PlanCard title="Plan">
+        <p>1. Read.</p>
+      </PlanCard>
+      <PlanDock
+        title="The plan is ready"
+        approveLabel="Go ahead"
+        reviseLabel="Revise"
+        declineLabel="Don’t do it"
+        remarkLabel="What to change"
+        sendLabel="Send remarks"
+        backLabel="Back"
+        emptyProblem="Say what to change"
+        onApprove={onApprove}
+        onRevise={onRevise}
+        onDecline={onDecline}
+      />
+    </>,
+  )
+  expect(screen.getByRole('heading', { name: 'Plan' })).toBeTruthy()
+  // The plan's text scrolls on its own: a named region the keyboard reaches (axe scrollable-region-focusable).
+  expect(screen.getByRole('region', { name: 'Plan' }).tabIndex).toBe(0)
+  const go = screen.getByRole('button', { name: 'Go ahead' })
+  expect(go.className).toContain('ui-btn--primary')
+  expect(screen.getByRole('button', { name: 'Don’t do it' }).className).toContain('ui-btn--ghost')
+  await userEvent.click(go)
+  expect(onApprove).toHaveBeenCalledOnce()
+  await userEvent.click(screen.getByRole('button', { name: 'Revise' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Send remarks' }))
+  expect(screen.getByText('Say what to change')).toBeTruthy()
+  expect(onRevise).not.toHaveBeenCalled()
+  await userEvent.type(screen.getByRole('textbox', { name: 'What to change' }), 'Shorter')
+  await userEvent.click(screen.getByRole('button', { name: 'Send remarks' }))
+  expect(onRevise).toHaveBeenCalledWith('Shorter')
+  await userEvent.click(screen.getByRole('button', { name: 'Back' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Don’t do it' }))
+  expect(onDecline).toHaveBeenCalledOnce()
+})
+
+test('a picture shows itself; a sent file opens; a removed chip hands the focus on', async () => {
+  const onOpen = vi.fn()
+  const { rerender } = render(
+    <AttachmentChips
+      label="Files"
+      removeLabel=""
+      openLabel="Open {name}"
+      onOpen={onOpen}
+      items={[{ id: 'a', name: 'image.png', kind: 'image', thumb: 'data:image/png;base64,AA==' }]}
+    />,
+  )
+  expect(document.querySelector('img.ui-attachment__thumb')).toBeTruthy()
+  await userEvent.click(screen.getByRole('button', { name: 'Open image.png' }))
+  expect(onOpen).toHaveBeenCalledWith('a')
+
+  const onEmptied = vi.fn()
+  let items = [
+    { id: 'a', name: 'a.txt', kind: 'file' as const },
+    { id: 'b', name: 'b.txt', kind: 'file' as const },
+  ]
+  const chips = () => (
+    <AttachmentChips
+      label="Files"
+      removeLabel="Remove {name}"
+      items={items}
+      onEmptied={onEmptied}
+      onRemove={(id) => {
+        items = items.filter((x) => x.id !== id)
+        rerender(chips())
+      }}
+    />
+  )
+  rerender(chips())
+  screen.getByRole('button', { name: 'Remove a.txt' }).focus()
+  await userEvent.keyboard('{Enter}')
+  await act(frame)
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Remove b.txt' }))
+  await userEvent.keyboard('{Enter}')
+  await act(frame)
+  expect(onEmptied).toHaveBeenCalledOnce()
+})
+
+test('the slash list is driven from the box: it names the list and the current row', () => {
+  render(
+    <>
+      <ComposerSuggest
+        id="cmds"
+        label="Commands"
+        items={[
+          { id: 'plan', label: '/plan', description: 'Plan first' },
+          { id: 'compact', label: '/compact' },
+        ]}
+        active="compact"
+        onActiveChange={() => {}}
+        onSelect={() => {}}
+        emptyText="Nothing"
+      />
+      <Composer
+        value="/"
+        onChange={() => {}}
+        onSubmit={() => {}}
+        label="Message"
+        placeholder="Ask"
+        send={null}
+        suggest={{ listId: 'cmds', activeId: suggestOptionId('cmds', 'compact') }}
+      />
+    </>,
+  )
+  const box = screen.getByRole('textbox', { name: 'Message' })
+  expect(box.getAttribute('aria-controls')).toBe('cmds')
+  const active = document.getElementById(box.getAttribute('aria-activedescendant')!)!
+  expect(active.getAttribute('aria-selected')).toBe('true')
+  expect(active.textContent).toContain('/compact')
+  expect(screen.getByRole('listbox', { name: 'Commands' })).toBeTruthy()
+})
+
+test('the «+» menu moves by the arrows', async () => {
+  render(
+    <ComposerMenu label="Add" open onOpenChange={() => {}}>
+      <ComposerMenuItem icon={Upload} label="File" onSelect={() => {}} />
+      <ComposerMenuItem icon={Upload} label="Storage" onSelect={() => {}} />
+    </ComposerMenu>,
+  )
+  screen.getByRole('button', { name: 'File' }).focus()
+  await userEvent.keyboard('{ArrowDown}')
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Storage' }))
+  await userEvent.keyboard('{ArrowDown}')
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'File' }))
+  await userEvent.keyboard('{End}')
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Storage' }))
+})
+
+test('a chip with no room says the level in a word', () => {
+  render(
+    <TierPicker
+      label="Model"
+      tiers={[{ id: 'o', name: 'Optimal', hint: '' }]}
+      value="o"
+      onChange={() => {}}
+      thinkingLabel="Thinking"
+      chipLevel="normal thinking"
+      chipLevelShort="normal"
+      open={false}
+      onOpenChange={() => {}}
+    />,
+  )
+  const short = document.querySelector('.ui-tier-chip__level--short')!
+  expect(short.textContent).toBe('· normal')
+  expect(short.getAttribute('aria-hidden')).toBe('true')
+  expect(screen.getByRole('button').getAttribute('aria-label')).toBe(
+    'Model: Optimal, normal thinking',
+  )
+})
+
+test('a toast can stand at the top, off a composer', () => {
+  render(<Toaster placement="top" />)
+  act(() => void toast('Saved'))
+  expect(document.querySelector('.ui-toaster')!.className).toBe('ui-toaster ui-toaster--top')
+})
+
+test('a loading chat is the DS skeleton, announced as busy', () => {
+  render(<TranscriptSkeleton label="Loading the chat" />)
+  expect(screen.getByRole('status', { name: 'Loading the chat' }).className).toBe(
+    'ui-transcript-skeleton',
+  )
+})
+
+test('the message being edited is outlined and says so in place of its actions', () => {
+  render(
+    <UserMessage
+      text="Make a.txt"
+      marked="Editing"
+      actions={<button type="button">Copy</button>}
+    />,
+  )
+  expect(document.querySelector('.ui-msg--marked')).toBeTruthy()
+  expect(screen.getByText('Editing')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Copy' })).toBeNull()
+})

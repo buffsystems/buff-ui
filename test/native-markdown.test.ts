@@ -21,7 +21,7 @@ describe('parseMarkdown', () => {
 
   it('keeps an unterminated fence and CRLF input', () => {
     expect(parseMarkdown('```\na\r\nb')).toEqual([
-      { kind: 'code', language: undefined, code: 'a\nb' },
+      { kind: 'code', language: undefined, code: 'a\nb', open: true },
     ])
     expect(parseMarkdown('')).toEqual([])
   })
@@ -49,6 +49,26 @@ describe('parseMarkdown', () => {
   it('a pipe line without the alignment row stays a paragraph', () => {
     expect(parseMarkdown('| a | b |\nтекст')).toEqual([
       { kind: 'paragraph', text: '| a | b | текст' },
+    ])
+  })
+
+  // Seen on the phone (#977): GFM takes any number of dashes in the alignment row.
+  it('reads an alignment row of one or two dashes', () => {
+    expect(parseMarkdown('| a | b |\n|:-|--:|\n| 1 | 2 |')).toEqual([
+      { kind: 'table', header: ['a', 'b'], rows: [['1', '2']] },
+    ])
+    expect(parseMarkdown('| a |\n|-|\n| 1 |')).toEqual([
+      { kind: 'table', header: ['a'], rows: [['1']] },
+    ])
+  })
+
+  it('a dash line under a pipe line with other columns is no table', () => {
+    expect(parseMarkdown('a | b\n---')[0]).not.toMatchObject({ kind: 'table' })
+  })
+
+  it('an escaped pipe stays in its cell; <br> breaks the line', () => {
+    expect(parseMarkdown('| a | b |\n|---|---|\n| x \\| y | один<br>два<BR/>три |')).toEqual([
+      { kind: 'table', header: ['a', 'b'], rows: [['x | y', 'один\nдва\nтри']] },
     ])
   })
 
@@ -128,4 +148,49 @@ test('a line of three or more - * _ alone is a rule; a code fence keeps it as te
     { kind: 'paragraph', text: 'Дальше' },
   ])
   expect(parseMarkdown('-- не черта')).toEqual([{ kind: 'paragraph', text: '-- не черта' }])
+})
+
+// #954: an answer's numbered list with a paragraph under each item came out on the phone as
+// «1.» everywhere, and the paragraphs began with visible spaces.
+describe('lists with paragraphs under the items (#954)', () => {
+  it('a blank line and an indented paragraph stay inside one numbered list', () => {
+    expect(
+      parseMarkdown(
+        'Риски:\n\n1. **OpenRouter — тоже получатель ПД.**\n\n   Цепочка: вы → OpenRouter\n   → провайдер.\n\n2. **Динамический список.**\n\n   Если завтра.\n\n3. **Model ≠ provider.**\n\n   Пользователь выбирает модель.\n\nИтог.',
+      ),
+    ).toEqual([
+      { kind: 'paragraph', text: 'Риски:' },
+      {
+        kind: 'list',
+        ordered: true,
+        items: [
+          '**OpenRouter — тоже получатель ПД.**\nЦепочка: вы → OpenRouter → провайдер.',
+          '**Динамический список.**\nЕсли завтра.',
+          '**Model ≠ provider.**\nПользователь выбирает модель.',
+        ],
+      },
+      { kind: 'paragraph', text: 'Итог.' },
+    ])
+  })
+
+  it('a list keeps the number it starts with', () => {
+    expect(parseMarkdown('1. раз\n\nНе в списке.\n\n2. два\n3. три')).toEqual([
+      { kind: 'list', ordered: true, items: ['раз'] },
+      { kind: 'paragraph', text: 'Не в списке.' },
+      { kind: 'list', ordered: true, start: 2, items: ['два', 'три'] },
+    ])
+  })
+
+  it('an unindented line right under an item continues it; a new kind of list starts anew', () => {
+    expect(parseMarkdown('- первый\nпродолжение\n\n- второй\n\n1. раз')).toEqual([
+      { kind: 'list', ordered: false, items: ['первый продолжение', 'второй'] },
+      { kind: 'list', ordered: true, items: ['раз'] },
+    ])
+  })
+
+  it('a paragraph shows no leading spaces', () => {
+    expect(parseMarkdown('  Абзац с отступом\n   и вторая строка')).toEqual([
+      { kind: 'paragraph', text: 'Абзац с отступом и вторая строка' },
+    ])
+  })
 })

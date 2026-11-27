@@ -26,29 +26,31 @@ const base: SessionScreenProps = {
   items: [],
 }
 
-test('while the agent works the composer queues the message next to «stop»', () => {
+// CO-07 (#972): one button at the end of the box, and it says what a press does.
+test('while the agent works a typed message goes «В очередь», in words', () => {
   const onSend = vi.fn()
+  render(
+    <NativeProvider icons={icons} locale="ru">
+      <SessionScreen {...base} running prompt="и ещё тесты" onSend={onSend} />
+    </NativeProvider>,
+  )
+  expect(screen.getByText('В очередь')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'В очередь' }))
+  expect(onSend).toHaveBeenCalledTimes(1)
+  // Not two buttons side by side: the stop comes back once the box is empty.
+  expect(screen.queryByRole('button', { name: 'Остановить' })).toBeNull()
+})
+
+test('an empty box while the agent works offers «stop», and nothing to queue', () => {
   const onStop = vi.fn()
   render(
     <NativeProvider icons={icons} locale="ru">
-      <SessionScreen {...base} running prompt="и ещё тесты" onSend={onSend} onStop={onStop} />
+      <SessionScreen {...base} running prompt="" onStop={onStop} />
     </NativeProvider>,
   )
-  fireEvent.click(screen.getByRole('button', { name: 'В очередь' }))
-  expect(onSend).toHaveBeenCalledTimes(1)
   fireEvent.click(screen.getByRole('button', { name: 'Остановить' }))
   expect(onStop).toHaveBeenCalledTimes(1)
-})
-
-test('an empty prompt while the agent works has nothing to queue', () => {
-  render(
-    <NativeProvider icons={icons} locale="ru">
-      <SessionScreen {...base} running prompt="" />
-    </NativeProvider>,
-  )
-  expect(screen.getByRole('button', { name: 'В очередь' }).getAttribute('aria-disabled')).toBe(
-    'true',
-  )
+  expect(screen.queryByRole('button', { name: 'В очередь' })).toBeNull()
 })
 
 test('the queued messages are listed; one is dropped, another sent at once', () => {
@@ -68,12 +70,12 @@ test('the queued messages are listed; one is dropped, another sent at once', () 
       />
     </NativeProvider>,
   )
-  expect(screen.getByText('В очереди: 2')).toBeTruthy()
+  expect(screen.getByText(/^В очереди: 2 · /)).toBeTruthy()
   expect(screen.getByText('и ещё тесты')).toBeTruthy()
   expect(screen.getByText('Файлов: 2')).toBeTruthy()
-  fireEvent.click(screen.getByRole('button', { name: 'Убрать из очереди: и ещё тесты' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Вернуть в поле: и ещё тесты' }))
   expect(onCancel).toHaveBeenCalledWith('q1')
-  fireEvent.click(screen.getByRole('button', { name: 'Отправить сейчас: Файлов: 2' }))
+  fireEvent.click(screen.getByRole('button', { name: /^Отправить сейчас.*: Файлов: 2$/ }))
   expect(onSendNow).toHaveBeenCalledWith('q2')
 })
 
@@ -84,4 +86,80 @@ test('nothing waits — no queue block', () => {
     </NativeProvider>,
   )
   expect(screen.queryByText(/В очереди/)).toBeNull()
+})
+
+// #972 (SE-02, R2-14): the plan's limit is said in the chat; used up, a typed message stays in
+// the box and is not taken.
+test('a used-up limit is said over the composer and holds the send', () => {
+  const onSend = vi.fn()
+  const onLimitUsage = vi.fn()
+  render(
+    <NativeProvider icons={icons} locale="ru">
+      <SessionScreen
+        {...base}
+        prompt="ещё вопрос"
+        onSend={onSend}
+        limit={{
+          text: 'Пятичасовой лимит исчерпан — обновится в 12:30',
+          lead: 'Ответ…',
+          closed: true,
+        }}
+        onLimitUsage={onLimitUsage}
+      />
+    </NativeProvider>,
+  )
+  expect(screen.getByText('Пятичасовой лимит исчерпан — обновится в 12:30')).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Отправить' }).getAttribute('aria-disabled')).toBe(
+    'true',
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Использование' }))
+  expect(onLimitUsage).toHaveBeenCalledTimes(1)
+  expect(onSend).not.toHaveBeenCalled()
+})
+
+// C6-01: while a queued message is on its way to the machine the button under the person's new
+// text still queues (and waits) — it must not become «Стоп», whose press ends the answer.
+test('a send on its way keeps the queue button, waiting — never «Стоп»', () => {
+  const onSend = vi.fn()
+  const onStop = vi.fn()
+  render(
+    <NativeProvider icons={icons} locale="ru">
+      <SessionScreen {...base} running sending prompt="и ещё" onSend={onSend} onStop={onStop} />
+    </NativeProvider>,
+  )
+  expect(screen.queryByRole('button', { name: 'Остановить' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'В очередь' }))
+  expect(onSend).not.toHaveBeenCalled()
+  expect(onStop).not.toHaveBeenCalled()
+})
+
+test('with nothing typed a running chat offers «Стоп», sending or not', () => {
+  render(
+    <NativeProvider icons={icons} locale="ru">
+      <SessionScreen {...base} running sending prompt="" />
+    </NativeProvider>,
+  )
+  expect(screen.getByRole('button', { name: 'Остановить' })).toBeTruthy()
+})
+
+// C7-04: the same on a used-up limit — text under the button, the button is not «Стоп».
+test('a closed limit dims the queue button under typed text — never «Стоп»', () => {
+  const onSend = vi.fn()
+  const onStop = vi.fn()
+  render(
+    <NativeProvider icons={icons} locale="ru">
+      <SessionScreen
+        {...base}
+        running
+        prompt="и ещё"
+        limit={{ text: 'Лимит исчерпан', closed: true }}
+        onSend={onSend}
+        onStop={onStop}
+      />
+    </NativeProvider>,
+  )
+  expect(screen.queryByRole('button', { name: 'Остановить' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'В очередь' }))
+  expect(onSend).not.toHaveBeenCalled()
+  expect(onStop).not.toHaveBeenCalled()
 })

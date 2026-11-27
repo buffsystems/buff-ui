@@ -46,8 +46,8 @@ export const S = defineStrings({
   'settings.demo': { ru: 'Демо-установка', en: 'Demo install' },
   'settings.demoTitle': { ru: 'Посмотреть демо', en: 'Try the demo' },
   'settings.demoText': {
-    ru: 'Подключите демонстрационную установку buff.systems: готовые проекты, задачи и сессии Buff Code — без регистрации.',
-    en: 'Connect the buff.systems demo install: ready projects, tasks and Buff Code sessions — no sign-up.',
+    ru: 'Подключите демонстрационную установку buff.systems: готовые проекты, задачи и чаты Buff Code — без регистрации.',
+    en: 'Connect the buff.systems demo install: ready projects, tasks and Buff Code chats — no sign-up.',
   },
   'settings.demoConnect': { ru: 'Подключить демо', en: 'Connect the demo' },
   'settings.demoConnecting': { ru: 'Подключаем…', en: 'Connecting…' },

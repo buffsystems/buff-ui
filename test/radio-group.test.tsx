@@ -41,6 +41,16 @@ describe('RadioGroup', () => {
     await vi.waitFor(() => expect(onValueChange).toHaveBeenLastCalledWith('bottom'))
   })
 
+  test('one press of an arrow moves and picks (#969, R2-24)', async () => {
+    const user = userEvent.setup()
+    const onValueChange = vi.fn()
+    render(<Placement onValueChange={onValueChange} />)
+    screen.getByRole('radio', { name: /Снизу/ }).focus()
+    await user.keyboard('{ArrowDown}')
+    expect(document.activeElement).toBe(screen.getByRole('radio', { name: 'Справа' }))
+    expect(onValueChange).toHaveBeenLastCalledWith('right')
+  })
+
   test('a horizontal group lays the radios in a row', () => {
     render(
       <RadioGroup aria-label="Вид" orientation="horizontal">

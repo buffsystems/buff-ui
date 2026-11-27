@@ -49,9 +49,12 @@ const machineContent: SidebarContent = {
   kind: 'machine',
   selectedSession: sessions[0].id,
   totalSessions: 12,
+  // #952: the project the drawer was opened from is open; the other opens by a tap.
+  expanded: projects[0].id,
   projects: projects.slice(0, 2).map((p, i) => ({
     id: p.id,
     name: p.name,
+    total: i === 0 ? 8 : 2,
     sessions: (i === 0 ? sessions.slice(0, 3) : sessions.slice(3, 5)).map((s) => ({
       id: s.id,
       title: s.title,
@@ -110,6 +113,34 @@ export const OverBuffCode: Story = {
         content={machineContent}
         user="Анна Громова"
         notifications={1}
+        {...footer}
+      />
+    </>
+  ),
+}
+
+/**
+ * Projects as a tree (#952): all closed until tapped — a tap opens a project's latest sessions,
+ * a second tap goes to the page of its sessions; a project may have none, or still be loading.
+ */
+export const ProjectsClosed: Story = {
+  render: () => (
+    <>
+      <SessionScreen {...base} />
+      <SidebarDrawer
+        installs={installs}
+        currentId={machine.id}
+        content={{
+          ...machineContent,
+          expanded: undefined,
+          selectedSession: undefined,
+          projects: [
+            ...machineContent.projects,
+            { id: 'empty', name: 'landing', total: 0, sessions: [] },
+            { id: 'coming', name: 'docs', total: 3, sessions: [], loading: true },
+          ],
+        }}
+        user="Анна Громова"
         {...footer}
       />
     </>

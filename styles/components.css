@@ -29,3 +29,13 @@
 @import './components/tab-strip.css';
 @import './components/pairing.css';
 @import './components/ai-modes.css';
+@import './components/shell.css';
+@import './components/sidebar-list.css';
+@import './components/usage.css';
+@import './components/files.css';
+@import './components/library.css';
+@import './components/settings.css';
+@import './components/auth.css';
+@import './components/composer.css';
+@import './components/markdown.css';
+@import './components/transcript.css';

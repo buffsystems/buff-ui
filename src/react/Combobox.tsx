@@ -143,6 +143,8 @@ export function Combobox({
           aria-label={ariaLabel}
           role="combobox"
           aria-expanded={open}
+          // An open list takes Escape for itself: the dialog around it stays.
+          data-own-escape={open ? '' : undefined}
           aria-autocomplete="list"
           onChange={(e) => {
             onChange(e.target.value)

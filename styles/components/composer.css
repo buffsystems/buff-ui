@@ -1,0 +1,609 @@
+/*
+  The composer (#969): a chat's message box.
+    .ui-popover.ui-suggest > [role=listbox].ui-command__list > [role=option].ui-command__item   over the box
+    form.ui-composer(.ui-composer--disabled) > __header? + textarea.__input + __row
+      (> __leading + __trailing > chips… + button.ui-send.ui-send--send|queue|stop)
+  The box is as wide as its place: the screen gives it the reading column (--layout-text).
+*/
+@layer components {
+  .ui-composer {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: var(--layout-text);
+    box-sizing: border-box;
+    border: 1px solid var(--control-border);
+    border-radius: 1.25rem;
+    background-color: var(--card);
+    padding: 0.5rem;
+    box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+    cursor: text;
+    transition:
+      border-color 150ms,
+      box-shadow 150ms;
+  }
+  .ui-composer:focus-within {
+    border-color: var(--ring);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 22%, transparent);
+  }
+  .ui-composer--disabled {
+    background-color: var(--muted);
+    cursor: default;
+  }
+  .ui-composer__header {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+    padding: 0.25rem 0.25rem 0.5rem;
+  }
+  .ui-composer__input {
+    display: block;
+    width: 100%;
+    min-height: 1.5rem;
+    max-height: 40dvh;
+    box-sizing: content-box;
+    overflow-y: auto;
+    resize: none;
+    border: 0;
+    background: none;
+    padding: 0.375rem 0.5rem 0.5rem;
+    /* The padding is inside the given width. */
+    width: calc(100% - 1rem);
+    color: var(--foreground);
+    font: inherit;
+    font-size: 1rem;
+    line-height: 1.5rem;
+    outline: none;
+  }
+  .ui-composer__input::placeholder {
+    color: var(--muted-foreground);
+  }
+  .ui-composer__row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    cursor: default;
+  }
+  .ui-composer__leading,
+  .ui-composer__trailing {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-width: 0;
+  }
+  .ui-composer__trailing {
+    gap: 0.5rem;
+  }
+
+  .ui-send {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: var(--control-h);
+    height: var(--control-h);
+    border: 0;
+    border-radius: 999px;
+    background-color: var(--primary);
+    padding: 0;
+    color: var(--primary-foreground);
+    outline: none;
+    transition:
+      background-color 150ms,
+      opacity 150ms;
+  }
+  .ui-send svg {
+    width: 1.125rem;
+    height: 1.125rem;
+  }
+  .ui-send:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  /* Nothing to send yet: quiet, still pressable — a press says what is missing. */
+  .ui-send[aria-disabled='true'] {
+    background-color: var(--muted-2);
+    color: var(--muted-foreground);
+  }
+  /* Stop is not a danger: a neutral button, the brand colour stays for «send». */
+  .ui-send--stop {
+    background-color: var(--foreground);
+    color: var(--background);
+  }
+  .ui-send--stop svg {
+    width: 0.875rem;
+    height: 0.875rem;
+    fill: currentColor;
+  }
+  .ui-send--queue {
+    background-color: var(--secondary);
+    color: var(--foreground);
+    box-shadow: inset 0 0 0 1px var(--border-strong);
+  }
+
+  /* Messages that wait above the box: .ui-queue > p.__note + ul.__list > li.__item > __text + buttons */
+  .ui-queue {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    width: 100%;
+    max-width: var(--layout-text);
+  }
+  .ui-queue__note {
+    margin: 0;
+    padding: 0 0.25rem;
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+    color: var(--muted-foreground);
+  }
+  .ui-queue__list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .ui-queue__item {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-height: var(--control-h);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background-color: var(--muted);
+    padding: 0.125rem 0.25rem 0.125rem 0.75rem;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+  .ui-queue__text {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+/*
+  The composer's parts (#969):
+    .ui-menu-list > p.__label | hr.__rule | .ui-menu-row(--static|--disabled|--destructive) > __icon + __text (> __hint) + __trailing
+    .ui-composer-menu                       the «+» popover's panel
+    button.ui-chip.ui-tier-chip > __name + __level;  button.ui-chip.ui-thinking-chip > svg + __name;  .ui-tier-panel > .ui-tier > radio groups + p.__label
+    ul.ui-attachments > li.ui-attachment(--failed|--thumb) > (button.__open >)? (__icon | img.__thumb) + __name + __meta + button.__remove
+    .ui-status-row(--neutral|warn|crit) > __icon + p.__text (> __aside) + __action
+    .ui-drop > __frame > __icon + p.__label + p.__hint
+*/
+@layer components {
+  .ui-menu-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+  }
+  .ui-menu-list__label {
+    margin: 0;
+    padding: 0.5rem 0.5rem 0.25rem;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    font-weight: 500;
+    color: var(--muted-foreground);
+  }
+  .ui-menu-list__rule {
+    height: 0;
+    margin: 0.25rem 0;
+    border: 0;
+    border-top: 1px solid var(--border);
+  }
+  .ui-menu-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    min-height: var(--control-h);
+    box-sizing: border-box;
+    border: 0;
+    border-radius: var(--radius-md);
+    background: none;
+    padding: 0.375rem 0.5rem;
+    color: var(--foreground);
+    font: inherit;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    text-align: left;
+    cursor: pointer;
+    outline: none;
+  }
+  .ui-menu-row:hover {
+    background-color: var(--muted);
+  }
+  .ui-menu-row:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+  }
+  .ui-menu-row:disabled,
+  .ui-menu-row--disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+  .ui-menu-row--destructive,
+  .ui-menu-row--destructive > .ui-menu-row__icon {
+    color: var(--destructive);
+  }
+  .ui-menu-row--static {
+    cursor: default;
+  }
+  .ui-menu-row--static:hover {
+    background: none;
+  }
+  .ui-menu-row__icon {
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+    color: var(--muted-foreground);
+  }
+  .ui-menu-row__text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .ui-menu-row__hint,
+  .ui-menu-row__trailing {
+    font-size: 0.8125rem;
+    color: var(--muted-foreground);
+  }
+  .ui-menu-row__trailing {
+    flex: none;
+  }
+  .ui-popover.ui-composer-menu {
+    width: 18rem;
+    padding: 0.375rem;
+  }
+  /* Suggestions for the text being typed stand over the box, at its start. */
+  .ui-popover.ui-suggest {
+    align-self: flex-start;
+    max-width: 100%;
+    margin-bottom: 0.25rem;
+    padding: 0;
+    --ui-command-max-height: min(40dvh, 16rem);
+  }
+
+  .ui-tier-chip {
+    max-width: 100%;
+    min-width: 0;
+    cursor: pointer;
+  }
+  .ui-tier-chip svg {
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+  }
+  .ui-tier-chip__name,
+  .ui-tier-chip__level {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ui-tier-chip__level {
+    font-weight: 400;
+    color: var(--muted-foreground);
+  }
+  /* The short form of the level is for a chip with no room for the long one. */
+  .ui-tier-chip__level--short {
+    display: none;
+  }
+  .ui-popover.ui-tier-panel {
+    width: 20rem;
+  }
+  /* The thinking chip beside the model chip: an icon and the level in a word. */
+  .ui-thinking-chip {
+    flex: none;
+    cursor: pointer;
+  }
+  .ui-thinking-chip svg {
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+  }
+  .ui-thinking-chip__name {
+    white-space: nowrap;
+  }
+  /* Every choice is a row of one height, with or without a second line. */
+  .ui-tier .ui-radio {
+    min-height: 2.25rem;
+    box-sizing: border-box;
+    align-items: center;
+  }
+  .ui-tier {
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+  }
+  .ui-tier__label {
+    margin: 0.25rem 0 0;
+    border-top: 1px solid var(--border);
+    padding-top: 0.75rem;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    font-weight: 500;
+    color: var(--muted-foreground);
+  }
+
+  .ui-attachments {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .ui-attachment {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 2rem;
+    box-sizing: border-box;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background-color: var(--muted);
+    padding: 0 0.5rem;
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+  }
+  .ui-attachment--failed {
+    border-color: color-mix(in srgb, var(--destructive) 45%, var(--border));
+  }
+  .ui-attachment__icon {
+    flex: none;
+    width: 0.875rem;
+    height: 0.875rem;
+    color: var(--muted-foreground);
+  }
+  .ui-attachment--failed .ui-attachment__icon,
+  .ui-attachment--failed .ui-attachment__meta {
+    color: var(--destructive-soft-foreground);
+  }
+  .ui-attachment__name {
+    min-width: 0;
+    max-width: 14rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--foreground);
+  }
+  .ui-attachment__meta {
+    flex: none;
+    color: var(--muted-foreground);
+  }
+  /* A picture shows itself: a small square in place of the icon. */
+  .ui-attachment__thumb {
+    flex: none;
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: var(--radius-sm);
+    background-color: var(--muted-2);
+    object-fit: cover;
+  }
+  .ui-attachment--thumb {
+    padding-left: 0.25rem;
+  }
+  /* A sent file is pressed to open: the icon and the name are the button. */
+  .ui-attachment__open {
+    display: inline-flex;
+    align-items: center;
+    align-self: stretch;
+    gap: 0.375rem;
+    min-width: 0;
+    margin: 0 -0.25rem;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    padding: 0 0.25rem;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+  .ui-attachment__open:hover .ui-attachment__name {
+    text-decoration: underline;
+  }
+  .ui-attachment__open:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 1px;
+  }
+  .ui-attachment__remove {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    margin-right: -0.25rem;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    padding: 0;
+    color: var(--muted-foreground);
+    cursor: pointer;
+  }
+  .ui-attachment__remove:hover {
+    background-color: var(--muted-2);
+    color: var(--foreground);
+  }
+  .ui-attachment__remove:focus-visible {
+    outline: 2px solid var(--ring);
+  }
+  .ui-attachment__remove svg {
+    width: 0.875rem;
+    height: 0.875rem;
+  }
+
+  .ui-status-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    max-width: var(--layout-text);
+    min-height: 2rem;
+    box-sizing: border-box;
+    padding: 0 0.5rem;
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+    color: var(--fg-2);
+  }
+  .ui-status-row__icon {
+    flex: none;
+    width: 0.875rem;
+    height: 0.875rem;
+    color: var(--muted-foreground);
+  }
+  .ui-status-row--warn .ui-status-row__icon {
+    color: var(--warning);
+  }
+  .ui-status-row--crit .ui-status-row__icon {
+    color: var(--destructive);
+  }
+  .ui-status-row__text {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+  }
+  .ui-status-row__aside {
+    font-variant-numeric: tabular-nums;
+    color: var(--muted-foreground);
+  }
+  .ui-status-row__action {
+    flex: none;
+  }
+
+  .ui-drop {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    box-sizing: border-box;
+    background-color: color-mix(in srgb, var(--background) 85%, transparent);
+    padding: 1rem;
+    pointer-events: none;
+  }
+  .ui-drop__frame {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+    height: 100%;
+    box-sizing: border-box;
+    border: 2px dashed var(--primary);
+    border-radius: var(--radius-xl);
+    text-align: center;
+  }
+  .ui-drop__icon {
+    width: 1.5rem;
+    height: 1.5rem;
+    color: var(--primary);
+  }
+  .ui-drop__label,
+  .ui-drop__hint {
+    margin: 0;
+  }
+  .ui-drop__label {
+    font-size: 1rem;
+    line-height: 1.5rem;
+    font-weight: 600;
+  }
+  .ui-drop__hint {
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    color: var(--muted-foreground);
+  }
+}
+
+/* A narrow box has no room for the level in full beside the tier: the chip says it in a word
+   («· обычные») where the screen gave one, else names the tier alone. */
+@media (max-width: 30rem) {
+  .ui-tier-chip__level:not(.ui-tier-chip__level--short) {
+    display: none;
+  }
+  .ui-tier-chip__level--short {
+    display: inline;
+  }
+  /* No room for the word: the thinking chip keeps its icon (its name is in the label). */
+  .ui-thinking-chip__name {
+    display: none;
+  }
+}
+/* A phone on its side: the box is ONE row — the menu, the text, the model, send — so the
+   transcript keeps the window. The text grows to three lines, then scrolls. */
+@media (max-height: 26rem) and (min-height: 17.0625rem) {
+  .ui-composer {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'header header header'
+      'leading input trailing';
+    align-items: end;
+    column-gap: 0.25rem;
+    border-radius: 1rem;
+    padding: 0.25rem;
+  }
+  .ui-composer__header {
+    grid-area: header;
+    padding-bottom: 0.25rem;
+  }
+  .ui-composer__input {
+    grid-area: input;
+    width: auto;
+    max-height: 4.5rem;
+    padding: 0.375rem 0.25rem;
+  }
+  .ui-composer__row {
+    display: contents;
+  }
+  .ui-composer__leading {
+    grid-area: leading;
+  }
+  .ui-composer__trailing {
+    grid-area: trailing;
+    gap: 0.25rem;
+  }
+  .ui-tier-chip__level:not(.ui-tier-chip__level--short) {
+    display: none;
+  }
+  .ui-tier-chip__level--short {
+    display: inline;
+  }
+  .ui-thinking-chip__name {
+    display: none;
+  }
+}
+/* Under a finger: the ✕ of a file is a full target, and so is the file's row. */
+@media (pointer: coarse) {
+  /* Icon-only on a phone: still a full 44 px target. */
+  .ui-thinking-chip {
+    min-width: 2.75rem;
+    justify-content: center;
+  }
+  .ui-tier .ui-radio {
+    min-height: 2.75rem;
+    box-sizing: border-box;
+  }
+  .ui-attachment {
+    min-height: 2.75rem;
+  }
+  .ui-attachment__thumb {
+    width: 2rem;
+    height: 2rem;
+  }
+  .ui-attachment__remove {
+    width: 2.75rem;
+    height: 2.75rem;
+    margin-right: -0.5rem;
+  }
+  /* A sent file's own press is a full target too: through the chip's border to its edges. */
+  .ui-attachment__open {
+    min-height: 2.75rem;
+    margin-block: -1px;
+  }
+}

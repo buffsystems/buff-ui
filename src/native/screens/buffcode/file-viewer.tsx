@@ -8,7 +8,7 @@ import { EmptyState, Spinner } from '../../Feedback.tsx'
 import { Icon } from '../../Icon.tsx'
 import { Prose } from '../../Prose.tsx'
 import { Text } from '../../Text.tsx'
-import { useT, useTheme } from '../../theme.tsx'
+import { useLocale, useT, useTheme } from '../../theme.tsx'
 import { isMarkdown, PageOrSource, Source } from './file-source.tsx'
 
 /** What a document is, for its card: PDF, Word, Excel, PowerPoint or just a file. */
@@ -73,6 +73,7 @@ export function FileViewer({
   onAddToChat?: () => void
 }) {
   const t = useT()
+  const locale = useLocale()
   const theme = useTheme()
   const c = theme.colors
   const name = path.split('/').pop() ?? path
@@ -117,7 +118,9 @@ export function FileViewer({
             {name}
           </Text>
           <Text variant="caption" tone="muted">
-            {[documentKind(binary.mime), sizeLabel(binary.bytes)].filter(Boolean).join(' · ')}
+            {[documentKind(binary.mime), sizeLabel(binary.bytes, locale)]
+              .filter(Boolean)
+              .join(' · ')}
           </Text>
           {onPreview && (
             <Button variant="primary" leadingIcon="eye" onPress={onPreview}>

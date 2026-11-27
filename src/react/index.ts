@@ -9,7 +9,15 @@ export { Chip, ChipRow, Segmented } from './Chip.tsx'
 export type { ChipProps, SegmentedOption } from './Chip.tsx'
 export { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from './Card.tsx'
 export type { CardHeaderProps } from './Card.tsx'
-export { Field, Input, Label, Select, Textarea, useFieldControl } from './Field.tsx'
+export {
+  Field,
+  Input,
+  Label,
+  Select,
+  Textarea,
+  useFieldControl,
+  useFieldLabelId,
+} from './Field.tsx'
 export { Kbd } from './Kbd.tsx'
 export { Spinner } from './Spinner.tsx'
 export { Skeleton, SkeletonBlock } from './Skeleton.tsx'
@@ -128,6 +136,61 @@ export type {
   TabStripTabProps,
   TabStripTriggerProps,
 } from './TabStrip.tsx'
+// The app shell and the chat set (#969).
+export { BrandMark } from './BrandMark.tsx'
+export { AppShell } from './AppShell.tsx'
+export type { AppShellProps } from './AppShell.tsx'
+export { SidebarBrand, SidebarFrame, SidebarNote, SidebarRail, SidebarSection } from './Sidebar.tsx'
+export { ChatRow, SidebarDate, SidebarGroup } from './ChatRow.tsx'
+export type { ChatRowProps, ChatRowStatus } from './ChatRow.tsx'
+export { Meter, UsageMeter, UsageWindows } from './Usage.tsx'
+export type { MeterTone, UsageMeterProps, UsageWindowView } from './Usage.tsx'
+export { ShortcutList } from './Shortcuts.tsx'
+export type { ShortcutView } from './Shortcuts.tsx'
+export { CommandDialog } from './CommandDialog.tsx'
+export { MenuList, MenuListItem, MenuListSeparator } from './MenuList.tsx'
+export {
+  FileList,
+  FileListBar,
+  FileListSkeleton,
+  FilePreview,
+  FilePreviewImage,
+  FilePreviewNote,
+  FilePreviewPage,
+  FilePreviewText,
+  FileRow,
+} from './Files.tsx'
+export type { FileRowProps } from './Files.tsx'
+export { SidePanel } from './SidePanel.tsx'
+export { TopBar } from './TopBar.tsx'
+export { ResponsiveOverlay } from './ResponsiveOverlay.tsx'
+export { SettingsGroup, SettingsLayout, SettingsRow } from './SettingsLayout.tsx'
+export type { SettingsLayoutProps, SettingsSection } from './SettingsLayout.tsx'
+export { useLayoutMode } from './use-layout-mode.ts'
+export {
+  BREAKPOINTS,
+  clampPanelWidth,
+  clampSidebarWidth,
+  layoutMode,
+  MIN_MAIN,
+  SIDEBAR_MAX,
+  SIDEBAR_MIN,
+  sidebarFits,
+} from '../shared/layout.ts'
+export type { FormFactor, LayoutMode, Pointer } from '../shared/layout.ts'
+export { Composer, ComposerSuggest, SendButton, suggestOptionId } from './Composer.tsx'
+export type { ComposerProps, SendMode, SuggestItem } from './Composer.tsx'
+export { useKeyboardInset } from './use-keyboard-inset.ts'
+export { KEYBOARD_MIN, keyboardInset } from '../shared/keyboard.ts'
+export { QueueChips } from './QueueChips.tsx'
+export type { QueuedMessage } from './QueueChips.tsx'
+export { OtpInput } from './OtpInput.tsx'
+export type { OtpInputProps } from './OtpInput.tsx'
+export { PasswordInput } from './PasswordInput.tsx'
+export { AuthCard, AuthForm, AuthLinks } from './AuthCard.tsx'
+export { OTP_LENGTH, otpClock, RESEND_WAIT, resendWait } from '../shared/otp.ts'
+export { enterSends, isSendKey } from '../shared/send-key.ts'
+export type { PressedKey } from '../shared/send-key.ts'
 export * from './pairing/index.ts'
 // Режимы ИИ (#832, эпик #783): уровень мышления и окно контекста по шагам и ролям.
 export { AiThinkingSelect } from './ai-modes/AiThinkingSelect.tsx'
@@ -168,3 +231,80 @@ export {
   isAiThinkingLevel,
 } from '../shared/ai-modes.ts'
 export type { AiContextOption, AiContextPreset, AiThinkingLevel } from '../shared/ai-modes.ts'
+export { Markdown } from './Markdown.tsx'
+export type { MarkdownProps } from './Markdown.tsx'
+export { ChatPluginsProvider, useChatPlugins } from './plugin/host.tsx'
+export type { ChatPluginRef, ChatPluginsHost } from './plugin/host.tsx'
+export { PluginFrame } from './plugin/PluginFrame.tsx'
+export type { PluginFrameProps } from './plugin/PluginFrame.tsx'
+export { markdownHtml } from './markdown-html.ts'
+export type { MarkdownOptions, MarkdownWords } from './markdown-html.ts'
+export {
+  ComposerMenu,
+  ComposerMenuInfo,
+  ComposerMenuItem,
+  ComposerMenuLabel,
+  ComposerMenuSeparator,
+  ComposerMenuSwitch,
+} from './ComposerMenu.tsx'
+export { TierPicker } from './TierPicker.tsx'
+export { ThinkingPicker } from './ThinkingPicker.tsx'
+export type { ThinkingOption, TierOption } from './TierPicker.tsx'
+export { DropOverlay, useFileDrop } from './DropOverlay.tsx'
+export { StatusRow } from './StatusRow.tsx'
+export type { StatusRowTone } from './StatusRow.tsx'
+export { AttachmentChips } from './AttachmentChips.tsx'
+export type { AttachmentChip } from './AttachmentChips.tsx'
+export { AssistantMessage, MessageActions, UserMessage } from './Message.tsx'
+export type { MessageAction } from './Message.tsx'
+export {
+  ActivityGroup,
+  ActivityList,
+  ActivityMore,
+  ActivityStep,
+  ActivitySummary,
+  StepDetail,
+  ThinkingBlock,
+} from './Activity.tsx'
+export type { ActivityState, StepStatus } from './Activity.tsx'
+export { FileCard, ImageCard, MemoryChip, PlanCard, TodoCard } from './ChatCards.tsx'
+export {
+  ColorSwatches,
+  Facts,
+  NoteRow,
+  NotesList,
+  ResultCard,
+  ResultGrid,
+  SidebarNest,
+} from './Library.tsx'
+export type { SwatchOption } from './Library.tsx'
+export type { TodoEntry } from './ChatCards.tsx'
+export {
+  ChatHeader,
+  ChatLayout,
+  FormDock,
+  NoticeRow,
+  PlanDock,
+  ScrollToEnd,
+  TranscriptSkeleton,
+  Turn,
+  TurnStatus,
+} from './ChatParts.tsx'
+
+// The chat's turn as every client draws it (#972): the web client and the desktop window.
+export { ChatHostProvider, downloadBlob, useChatHost, type ChatHost } from './chat/host.tsx'
+export { TurnView, type TurnActions } from './chat/TurnView.tsx'
+export {
+  ExpandAll,
+  FAMILY_ICON,
+  STEPS_CLOSED,
+  StepsToPanel,
+  StepsView,
+  shownRows,
+  type StepsState,
+} from './chat/StepsView.tsx'
+export { SentFiles } from './chat/SentFiles.tsx'
+export { CompactionNote } from './chat/CompactionNote.tsx'
+export { ShowWhole, WholeMessage, type Whole } from './chat/ShowWhole.tsx'
+export { useTranscriptFollow, type TranscriptFollow } from './chat/follow.ts'
+export { TranscriptRows } from './chat/Transcript.tsx'

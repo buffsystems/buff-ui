@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { useState } from 'react'
 import { ICON_NAMES, NativeProvider, SessionScreen, type IconSet } from '../src/native/index.ts'
+import { TimelinePart } from '../src/native/screens/buffcode/timeline-parts.tsx'
 
 afterEach(cleanup)
 
@@ -123,7 +124,7 @@ test('a file from the agent is a card that opens', () => {
     ),
   )
   expect(screen.getByText('Черновик программы')).toBeTruthy()
-  expect(screen.getByText(/12 KB/)).toBeTruthy()
+  expect(screen.getByText(/12 КБ/)).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: /Файл для вас: Программа\.docx/ }))
   expect(opened).toEqual(['docs/Программа.docx'])
 })
@@ -156,7 +157,7 @@ test('a document shows the host preview, else a card that opens it elsewhere', (
     ),
   )
   expect(screen.queryByText(/application\/pdf/)).toBeNull()
-  expect(screen.getByText(/3 KB/)).toBeTruthy()
+  expect(screen.getByText(/3 КБ/)).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: /Открыть в/ }))
   expect(shared).toEqual([1])
   cleanup()
@@ -227,7 +228,7 @@ test('the goal bar shows the goal and drives pause and reset', () => {
   expect(acts).toEqual(['pause', 'clear'])
 })
 
-test('the working line shows under the timeline while the machine works, not under a dock', () => {
+test("the running turn's line says what is being done and carries the screen's clock", () => {
   const props = {
     install,
     status: install.status,
@@ -240,24 +241,31 @@ test('the working line shows under the timeline while the machine works, not und
       group: 'today' as const,
     },
     project: { id: 'p', name: 'shop', path: '/w', sessions: 1 },
-    items: [],
     running: true,
   }
-  const { rerender } = render(wrap(<SessionScreen {...props} working={{ elapsed: '0:42' }} />))
-  expect(screen.getByText('Работает…')).toBeTruthy()
-  expect(screen.getByText('0:42')).toBeTruthy()
+  const turn = { kind: 'activity' as const, id: 'u:activity', line: 'Работает', rows: [] }
+  const { rerender } = render(
+    wrap(
+      <SessionScreen
+        {...props}
+        items={[{ ...turn, state: 'running', doing: 'читает a.txt' }]}
+        working={{ elapsed: '0:42' }}
+      />,
+    ),
+  )
+  expect(screen.getByText('Работает · 0:42 · читает a.txt')).toBeTruthy()
+  // Once the turn is over the line is the host's words alone: the clock is not appended.
   rerender(
     wrap(
       <SessionScreen
         {...props}
+        running={false}
+        items={[{ ...turn, state: 'done', line: 'Работал 43 с · 2 шага' }]}
         working={{ elapsed: '0:43' }}
-        dock={{ kind: 'question', index: 0, questions: [{ text: 'Какая база?', options: [] }] }}
       />,
     ),
   )
-  expect(screen.queryByText('Работает…')).toBeNull()
-  rerender(wrap(<SessionScreen {...props} running={false} />))
-  expect(screen.queryByText('Работает…')).toBeNull()
+  expect(screen.getByText('Работал 43 с · 2 шага')).toBeTruthy()
 })
 
 // #929: a failed turn reads in words; the original text is folded under «Технические детали».
@@ -285,4 +293,48 @@ test('an error card says what to do and keeps the raw words under the details', 
   expect(screen.queryByText(/ConnectionRefused/)).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Технические детали' }))
   expect(screen.getByText(/ConnectionRefused/)).toBeTruthy()
+})
+
+// #972 (CH-03): a picture the agent made is shown in the chat over its card.
+test('a sent picture that has been read is shown; pressing it opens the file', () => {
+  const opened: string[] = []
+  render(
+    wrap(
+      <TimelinePart
+        item={{
+          kind: 'file',
+          id: 'f',
+          path: 'out/logo.png',
+          name: 'logo.png',
+          mime: 'image/png',
+          bytes: 2048,
+          preview: 'data:image/png;base64,AAAA',
+        }}
+        onOpenSent={(sent) => opened.push(sent.path)}
+      />,
+    ),
+  )
+  // The picture and its card both open the file.
+  const ways = screen.getAllByLabelText('Файл для вас: logo.png')
+  expect(ways.length).toBe(2)
+  fireEvent.click(ways[0]!)
+  expect(opened).toEqual(['out/logo.png'])
+})
+
+test('a sent picture not read yet is its card alone', () => {
+  render(
+    wrap(
+      <TimelinePart
+        item={{
+          kind: 'file',
+          id: 'f',
+          path: 'out/logo.png',
+          name: 'logo.png',
+          mime: 'image/png',
+          bytes: 2048,
+        }}
+      />,
+    ),
+  )
+  expect(screen.getAllByLabelText('Файл для вас: logo.png').length).toBe(1)
 })

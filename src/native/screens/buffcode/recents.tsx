@@ -1,5 +1,5 @@
 /** @jsxRuntime automatic */
-import { View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import { Button } from '../../Button.tsx'
 import { EmptyState } from '../../Feedback.tsx'
 import { Input } from '../../Field.tsx'
@@ -7,7 +7,17 @@ import { Text } from '../../Text.tsx'
 import { useT, useTheme } from '../../theme.tsx'
 import type { BcSession } from './model.ts'
 import { SessionGroups } from './sessions.tsx'
-import { Gutter, skeletonRows } from './shell.tsx'
+import { SearchHits, searchShows, type RecentHit, type TextSearch } from './search-hits.tsx'
+import { Row, RowGroup } from '../../Row.tsx'
+import { Eyebrow, Gutter, skeletonRows } from './shell.tsx'
+
+/** What a person may ask first: the web client's four starters. */
+const STARTERS = [
+  'buffcode.starterLogo',
+  'buffcode.starterTable',
+  'buffcode.starterScript',
+  'buffcode.starterExplain',
+] as const
 
 /** The «Recent» view of the machine's main screen (#938): a search over the sessions of all the projects, then the sessions. */
 export function Recents({
@@ -16,26 +26,82 @@ export function Recents({
   query,
   onQuery,
   onOpen,
+  onSessionMore,
+  search,
+  onOpenHit,
   onMore,
   onNew,
+  onStart,
+  cloud = false,
 }: {
   sessions: BcSession[]
   loading: boolean
   query: string
   onQuery?: (text: string) => void
   onOpen?: (projectId: string, id: string) => void
+  /** The search in the chats' text (IA-11); absent — nothing is searched. */
+  search?: TextSearch
+  onOpenHit?: (hit: RecentHit) => void
+  /** The «…» of a session's row: rename, delete (IA-10). */
+  onSessionMore?: (projectId: string, id: string) => void
   /** There are more sessions than shown: «Show more» asks for the next ones. */
   onMore?: () => void
   onNew?: () => void
+  /** A new chat begun with this text — empty: just the box (FL-09). */
+  onStart?: (text: string) => void
+  /** A cloud machine (#964): no window and no console to start a session from. */
+  cloud?: boolean
 }) {
   const t = useT()
   const theme = useTheme()
+  // A cloud account with no chat yet (FL-09): not an empty list with a «+», but where a chat
+  // starts — the text box and a few things to ask, as the web client's first screen.
+  if (!loading && sessions.length === 0 && !query && cloud && onStart)
+    return (
+      <Gutter gap={theme.space(4)}>
+        <View style={{ gap: theme.space(1), paddingTop: theme.space(6) }}>
+          <Text variant="heading">{t('buffcode.startTitle')}</Text>
+          <Text tone="fg2">{t('buffcode.startLead')}</Text>
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('buffcode.newSession')}
+          onPress={() => onStart('')}
+          style={({ pressed }) => ({
+            minHeight: 88,
+            padding: theme.space(3),
+            borderRadius: theme.radius.lg,
+            borderWidth: 1,
+            borderColor: theme.colors.controlBorder,
+            backgroundColor: theme.colors.card,
+            opacity: pressed ? 0.8 : 1,
+          })}
+        >
+          <Text tone="muted">{t('buffcode.promptPlaceholder')}</Text>
+        </Pressable>
+        <View style={{ gap: theme.space(2) }}>
+          <Eyebrow>{t('buffcode.starters')}</Eyebrow>
+          <RowGroup>
+            {STARTERS.map((key) => (
+              <Row
+                key={key}
+                icon="sparkles"
+                title={t(key)}
+                lines={2}
+                chevron
+                onPress={() => onStart(t(key))}
+              />
+            ))}
+          </RowGroup>
+        </View>
+      </Gutter>
+    )
   if (!loading && sessions.length === 0 && !query)
     return (
       <EmptyState
         icon="messageSquare"
         title={t('buffcode.noSessions')}
-        text={t('buffcode.noSessionsText')}
+        text={t(cloud ? 'buffcode.noSessionsCloudText' : 'buffcode.noSessionsText')}
         action={
           onNew ? { label: t('buffcode.newSession'), icon: 'plus', onPress: onNew } : undefined
         }
@@ -53,7 +119,7 @@ export function Recents({
       </Gutter>
       {loading ? (
         skeletonRows(theme, 5)
-      ) : sessions.length === 0 ? (
+      ) : sessions.length === 0 && !searchShows(search) ? (
         <Text tone="muted" align="center" style={{ padding: theme.space(6) }}>
           {t('buffcode.noResults')}
         </Text>
@@ -66,6 +132,14 @@ export function Recents({
               const found = sessions.find((s) => s.id === id)
               if (found) onOpen?.(found.projectId, id)
             }}
+            {...(onSessionMore
+              ? {
+                  onMore: (id: string) => {
+                    const found = sessions.find((s) => s.id === id)
+                    if (found) onSessionMore(found.projectId, id)
+                  },
+                }
+              : {})}
           />
           {onMore && (
             <Gutter>
@@ -74,6 +148,7 @@ export function Recents({
               </Button>
             </Gutter>
           )}
+          {search && <SearchHits search={search} {...(onOpenHit ? { onOpen: onOpenHit } : {})} />}
         </>
       )}
     </View>

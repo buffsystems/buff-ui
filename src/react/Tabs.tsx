@@ -72,6 +72,7 @@ export function Tabs({
   variant = 'underline',
   orientation = 'horizontal',
   label,
+  stacked = false,
   className,
   children,
 }: {
@@ -82,12 +83,17 @@ export function Tabs({
   orientation?: 'horizontal' | 'vertical'
   /** Accessible name of the tab list. */
   label?: string
+  /**
+   * An underline bar for a narrow window: each tab its icon over a short label, the tabs sharing
+   * the width — every one in sight, nothing to scroll (a phone's sections).
+   */
+  stacked?: boolean
   /** On the tab list. */
   className?: string
   /** The `TabPanel`s. */
   children?: ReactNode
 }) {
-  const scrolls = variant === 'underline' && orientation === 'horizontal'
+  const scrolls = variant === 'underline' && orientation === 'horizontal' && !stacked
   const { ref, sides, measure } = useTabScroll(scrolls, value, items)
   const list = (
     <TabsPrimitive.List
@@ -96,12 +102,12 @@ export function Tabs({
       onScroll={scrolls ? measure : undefined}
       data-more-start={sides.start || undefined}
       data-more-end={sides.end || undefined}
-      className={cx('ui-tabs', `ui-tabs--${variant}`, className)}
+      className={cx('ui-tabs', `ui-tabs--${variant}`, stacked && 'ui-tabs--stacked', className)}
     >
       {items.map(({ id, label: text, icon: Icon, count, disabled }) => (
         <TabsPrimitive.Trigger key={id} value={id} disabled={disabled} className="ui-tabs__tab">
           {Icon && <Icon aria-hidden />}
-          {text}
+          {stacked ? <span>{text}</span> : text}
           {count !== undefined && <span className="ui-tabs__count">{count}</span>}
         </TabsPrimitive.Trigger>
       ))}

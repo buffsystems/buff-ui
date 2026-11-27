@@ -8,6 +8,7 @@ import {
 } from './DropdownMenu.tsx'
 import { IconButton } from './IconButton.tsx'
 import { useTheme, type Theme } from './theme.ts'
+import { Tooltip } from './Tooltip.tsx'
 import { useWords } from './words.ts'
 
 const OPTIONS: { value: Theme; icon: LucideIcon }[] = [
@@ -42,15 +43,16 @@ export function ThemeToggle({
   }
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <IconButton
-          icon={effective === 'dark' ? Moon : Sun}
-          aria-label={label}
-          title={label}
-          size="xs"
-          className={className}
-        />
-      </DropdownMenuTrigger>
+      <Tooltip content={label}>
+        <DropdownMenuTrigger asChild>
+          <IconButton
+            icon={effective === 'dark' ? Moon : Sun}
+            aria-label={label}
+            size="xs"
+            className={className}
+          />
+        </DropdownMenuTrigger>
+      </Tooltip>
       <DropdownMenuContent align="end">
         {OPTIONS.map(({ value, icon: Icon }) => (
           <DropdownMenuItem

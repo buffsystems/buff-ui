@@ -15,3 +15,61 @@
   font-size: 12px;
   color: var(--muted-foreground);
 }
+
+/* The chat stories (#969) fill the window, as the app does. */
+html.sb-fill,
+html.sb-fill body,
+html.sb-fill #storybook-root {
+  height: 100%;
+  margin: 0;
+  padding: 0 !important;
+}
+.sb-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 28%;
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+}
+.sb-mark svg {
+  width: 66%;
+  height: 66%;
+}
+/* A stand-in for the screen's content until its own components are in the story. */
+.sb-home {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 0;
+  padding: 1rem;
+  text-align: center;
+}
+.sb-home h1,
+.sb-home h2 {
+  margin: 0;
+  font-size: 1.75rem;
+  line-height: 2.25rem;
+  font-weight: 600;
+}
+.sb-home p {
+  margin: 0;
+  max-width: 30rem;
+  color: var(--muted-foreground);
+}
+.sb-narrow {
+  width: 100%;
+  max-width: 22rem;
+}
+.sb-composer {
+  margin-top: 1rem;
+  text-align: left;
+}
+.sb-starters {
+  justify-content: center;
+  max-width: var(--layout-text);
+  margin-top: 0.5rem;
+}

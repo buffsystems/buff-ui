@@ -1,9 +1,14 @@
 // @vitest-environment jsdom
-// What a call was given, and the whole of what the timeline cut (#903).
+// A turn's work on the phone (#972): one line that opens its steps in words; what a step was
+// given and gave under it; and the whole of what the timeline cut (#903, #937).
 import { afterEach, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { ICON_NAMES, NativeProvider, type IconSet } from '../src/native/index.ts'
-import type { TimelineItem } from '../src/native/screens/buffcode/model.ts'
+import type {
+  ActivityRow,
+  ActivityStep,
+  TimelineItem,
+} from '../src/native/screens/buffcode/model.ts'
 import { TimelinePart } from '../src/native/screens/buffcode/timeline-parts.tsx'
 
 afterEach(cleanup)
@@ -18,44 +23,135 @@ const wrap = (node: React.ReactNode) => (
   </NativeProvider>
 )
 
-test('a running call opened shows what it was given, though nothing came back yet', () => {
-  const item: TimelineItem = {
-    kind: 'tool',
-    id: 't',
-    tool: 'execute',
-    title: 'execute',
-    status: 'running',
-    input: 'code:\nreturn await tools.solidcraft.inspect({})',
-  }
-  const { container } = render(wrap(<TimelinePart item={item} />))
-  fireEvent.click(screen.getByRole('button', { name: 'execute: execute' }))
-  expect(screen.getByText('Параметры')).toBeTruthy()
-  // The code is highlighted token by token: read it as one text.
-  expect(container.textContent).toContain('tools.solidcraft.inspect')
+const step = (id: string, more: Partial<ActivityStep> = {}): ActivityStep => ({
+  kind: 'step',
+  id,
+  icon: 'read',
+  verb: 'Прочитал файл',
+  target: `${id}.ts`,
+  status: 'done',
+  ...more,
 })
 
-test('a done call shows its parameters and its result, each named', () => {
-  const item: TimelineItem = {
-    kind: 'tool',
-    id: 't',
-    tool: 'execute',
-    title: 'execute',
-    status: 'done',
-    input: 'code: 1 + 1',
-    output: '2',
-  }
-  render(wrap(<TimelinePart item={item} />))
-  fireEvent.click(screen.getByRole('button', { name: 'execute: execute' }))
+const turn = (more: Partial<Extract<TimelineItem, { kind: 'activity' }>> = {}): TimelineItem => ({
+  kind: 'activity',
+  id: 'u:activity',
+  state: 'done',
+  line: 'Работал 21 с · 2 шага',
+  rows: [step('m:a'), step('m:b')],
+  ...more,
+})
+
+test('a turn is one line; a press opens its steps in words, with the note over them', () => {
+  render(wrap(<TimelinePart item={turn({ note: '1 шаг не удался' })} />))
+  const line = screen.getByRole('button', { name: 'Работал 21 с · 2 шага' })
+  expect(screen.queryByText('m:a.ts')).toBeNull()
+  fireEvent.click(line)
+  expect(screen.getByText('m:a.ts')).toBeTruthy()
+  expect(screen.getByText('m:b.ts')).toBeTruthy()
+  expect(screen.getByText('1 шаг не удался')).toBeTruthy()
+})
+
+test('a turn without rows is plain text: there is nothing to open', () => {
+  render(wrap(<TimelinePart item={turn({ rows: [], line: 'Остановлено вами · 0:04' })} />))
+  expect(screen.getByText('Остановлено вами · 0:04')).toBeTruthy()
+  expect(screen.queryByRole('button')).toBeNull()
+})
+
+test('a step opened shows what it was given and what it gave, each named', () => {
+  const details = [
+    { label: 'Параметры', text: 'code: 1 + 1' },
+    { label: 'Результат', text: '2' },
+  ]
+  render(wrap(<TimelinePart item={turn({ rows: [step('m:a', { details })] })} />))
+  fireEvent.click(screen.getByRole('button', { name: 'Работал 21 с · 2 шага' }))
+  expect(screen.queryByText('Параметры')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Прочитал файл m:a.ts' }))
   expect(screen.getByText('Параметры')).toBeTruthy()
   expect(screen.getByText('Результат')).toBeTruthy()
 })
 
+test('a failed step says so aloud and paints nothing red', () => {
+  const failed = step('m:a', { status: 'error', statusLabel: 'не удалось' })
+  render(wrap(<TimelinePart item={turn({ rows: [failed] })} />))
+  fireEvent.click(screen.getByRole('button', { name: 'Работал 21 с · 2 шага' }))
+  expect(screen.getByLabelText('Прочитал файл m:a.ts не удалось')).toBeTruthy()
+})
+
+test('alike steps folded into one row open in place; the reasoning is one block', () => {
+  const rows: ActivityRow[] = [
+    {
+      kind: 'thoughts',
+      id: 'u:thoughts',
+      label: 'Размышления модели',
+      markdown: 'Сначала посмотрю.',
+    },
+    {
+      kind: 'group',
+      id: 'm:a+',
+      icon: 'read',
+      label: 'Прочитал 4 файла',
+      steps: [step('m:a'), step('m:b')],
+    },
+  ]
+  render(wrap(<TimelinePart item={turn({ rows })} />))
+  fireEvent.click(screen.getByRole('button', { name: 'Работал 21 с · 2 шага' }))
+  expect(screen.queryByText('m:a.ts')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Прочитал 4 файла' }))
+  expect(screen.getByText('m:a.ts')).toBeTruthy()
+  expect(screen.queryByText('Сначала посмотрю.')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Размышления модели' }))
+  expect(screen.getByText('Сначала посмотрю.')).toBeTruthy()
+})
+
+test('a long list shows its start and its end; the middle comes back on a press', () => {
+  const rows = ['a', 'b', 'c', 'd', 'e'].map((id) => step(`m:${id}`))
+  const fold = { from: 1, to: 4, label: 'Ещё 3 шага' }
+  render(wrap(<TimelinePart item={turn({ rows, fold })} />))
+  fireEvent.click(screen.getByRole('button', { name: 'Работал 21 с · 2 шага' }))
+  expect(screen.getByText('m:a.ts')).toBeTruthy()
+  expect(screen.queryByText('m:c.ts')).toBeNull()
+  expect(screen.getByText('m:e.ts')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Ещё 3 шага' }))
+  expect(screen.getByText('m:c.ts')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Ещё 3 шага' })).toBeNull()
+})
+
+test('cut reasoning asks for its whole while its block is open, again for each cut message', () => {
+  const onShowAll = vi.fn()
+  const thoughts = (cut?: string) =>
+    turn({
+      rows: [
+        {
+          kind: 'thoughts',
+          id: 'u:thoughts',
+          label: 'Размышления модели',
+          markdown: 'начало…',
+          ...(cut ? { cut } : {}),
+        },
+      ],
+    })
+  const { rerender } = render(wrap(<TimelinePart item={thoughts('m1:r0')} onShowAll={onShowAll} />))
+  fireEvent.click(screen.getByRole('button', { name: 'Работал 21 с · 2 шага' }))
+  expect(onShowAll).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Размышления модели' }))
+  expect(onShowAll).toHaveBeenCalledTimes(1)
+  expect(onShowAll.mock.calls[0]?.[0].id).toBe('m1:r0')
+  // The first message came whole; the next one's fragment is still cut — the block stays open.
+  rerender(wrap(<TimelinePart item={thoughts('m2:r0')} onShowAll={onShowAll} />))
+  expect(screen.getByText('начало…')).toBeTruthy()
+  expect(onShowAll).toHaveBeenCalledTimes(2)
+  expect(onShowAll.mock.calls[1]?.[0].id).toBe('m2:r0')
+  rerender(wrap(<TimelinePart item={thoughts()} onShowAll={onShowAll} />))
+  expect(onShowAll).toHaveBeenCalledTimes(2)
+})
+
 // #937: an item the timeline holds only the start of is not left cut. Text asks for its whole as
-// soon as it shows — no button; a tool's output asks when its card is opened. «Show all» comes
+// soon as it shows — no button; a step's details ask when its row is opened. «Show all» comes
 // only when the whole has not arrived after a while, to ask again by hand.
 test('a cut text asks for its whole at once and offers no button; the whole asks for nothing', () => {
   const onShowAll = vi.fn()
-  const cut: TimelineItem = { kind: 'reasoning', id: 'r', markdown: 'начало…', clipped: true }
+  const cut: TimelineItem = { kind: 'assistant', id: 'a', markdown: 'начало…', clipped: true }
   render(wrap(<TimelinePart item={cut} onShowAll={onShowAll} />))
   expect(onShowAll).toHaveBeenCalledTimes(1)
   expect(onShowAll).toHaveBeenCalledWith(cut)
@@ -66,22 +162,16 @@ test('a cut text asks for its whole at once and offers no button; the whole asks
   expect(onShowAll).not.toHaveBeenCalled()
 })
 
-test('a cut tool output asks for its whole when the card is opened, not before', () => {
+test("a cut step asks for its whole when its row is opened, by the row's id, not before", () => {
   const onShowAll = vi.fn()
-  const cut: TimelineItem = {
-    kind: 'tool',
-    id: 't',
-    tool: 'shell',
-    title: 'npm test',
-    status: 'done',
-    output: 'начало…',
-    clipped: true,
-  }
-  render(wrap(<TimelinePart item={cut} onShowAll={onShowAll} />))
+  const cut = step('m:a', { clipped: true, details: [{ label: 'Результат', text: 'начало…' }] })
+  const item = turn({ rows: [cut] })
+  render(wrap(<TimelinePart item={item} onShowAll={onShowAll} />))
+  fireEvent.click(screen.getByRole('button', { name: 'Работал 21 с · 2 шага' }))
   expect(onShowAll).not.toHaveBeenCalled()
-  fireEvent.click(screen.getByRole('button', { name: 'shell: npm test' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Прочитал файл m:a.ts' }))
   expect(onShowAll).toHaveBeenCalledTimes(1)
-  expect(onShowAll).toHaveBeenCalledWith(cut)
+  expect(onShowAll).toHaveBeenCalledWith({ ...item, id: 'm:a' })
 })
 
 test('«Show all» is offered only when the whole has not come after a while', () => {

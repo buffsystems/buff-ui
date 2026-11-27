@@ -2,7 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import {
   SessionScreen,
   type SessionScreenProps,
-  type ToolStatus,
+  type ActivityStep,
+  type StepKind,
 } from '../../src/native/screens/buffcode/index.ts'
 import {
   changes,
@@ -60,6 +61,19 @@ export const Running: Story = {
 }
 /** The permission mode in the composer (#760): an icon of its own per mode; a tap opens the settings. */
 // #812: while the agent works the message waits for the end of the turn; what waits is above the composer.
+/** A cloud chat with a message waiting for the answer's end: the strip, no stand-in bubble. */
+export const CloudQueue: Story = {
+  render: () => (
+    <SessionScreen
+      {...base}
+      install={{ ...base.install, name: 'Buff Cloud', cloud: true }}
+      queued={[{ id: 'q1', text: 'И сократи вдвое', files: 0 }]}
+      onQueuedCancel={() => undefined}
+      onQueuedSend={() => undefined}
+    />
+  ),
+}
+
 export const RunningWithQueue: Story = {
   render: () => (
     <SessionScreen
@@ -99,34 +113,89 @@ export const CompactionRunning: Story = {
     />
   ),
 }
-/** Tool calls in a row (#758): one folded line each run, as in the window; the last one at work. */
-export const ToolGroups: Story = {
+/** A turn's work as one line (#972): finished, stopped, and the newest one at work. */
+export const Activity: Story = {
   render: () => {
-    const call = (id: string, tool: string, title: string, status: ToolStatus = 'done') =>
-      ({ kind: 'tool', id, tool, title, status }) as const
+    const step = (
+      id: string,
+      icon: StepKind,
+      verb: string,
+      target: string,
+      more: Partial<ActivityStep> = {},
+    ): ActivityStep => ({ kind: 'step', id, icon, verb, target, status: 'done', ...more })
     return (
       <SessionScreen
         {...base}
+        running
+        working={{ elapsed: '0:42' }}
         items={[
           { kind: 'user', id: 'u1', text: 'Почини экспорт PDF', when: '14:02' },
-          call('t1', 'read', 'src/reports/pdf.ts'),
-          call('t2', 'grep', 'fontkit'),
           {
-            kind: 'reasoning',
-            id: 'r1',
-            markdown:
-              'Похоже, `fontkit` **не установлен**:\n\n- проверю `package.json`\n- запущу тесты отчётов',
+            kind: 'activity',
+            id: 'u1:activity',
+            state: 'done',
+            line: 'Работал 1 мин 12 с · 9 шагов',
+            note: 'Думал 14 с · 1 шаг не удался',
+            rows: [
+              {
+                kind: 'thoughts',
+                id: 'u1:thoughts',
+                label: 'Размышления модели',
+                markdown:
+                  'Похоже, `fontkit` **не установлен**:\n\n- проверю `package.json`\n- запущу тесты отчётов',
+              },
+              {
+                kind: 'group',
+                id: 'g1',
+                icon: 'read',
+                label: 'Прочитал 4 файла',
+                duration: '3 с',
+                steps: [
+                  step('t1', 'read', 'Прочитал файл', 'src/reports/', { targetTail: 'pdf.ts' }),
+                  step('t2', 'read', 'Прочитал файл', 'package.json'),
+                ],
+              },
+              step('t3', 'search', 'Искал', 'fontkit'),
+              step('t4', 'shell', 'Выполнил команду', 'bun test src/reports', {
+                duration: '8 с',
+                status: 'error',
+                statusLabel: 'не удалось',
+                details: [{ label: 'Результат', text: 'TypeError: fontkit is not a function' }],
+              }),
+              step('t5', 'shell', 'Выполнил команду', 'bun add fontkit', { duration: '4 с' }),
+              step('t6', 'edit', 'Изменил файл', 'src/reports/', { targetTail: 'pdf.ts' }),
+            ],
+            fold: { from: 2, to: 4, label: 'Ещё 2 шага' },
           },
-          call('t3', 'read', 'package.json'),
-          call('t4', 'shell', 'bun test src/reports', 'error'),
-          call('t5', 'shell', 'bun add fontkit'),
           {
             kind: 'assistant',
             id: 'a1',
-            markdown: 'Не хватало `fontkit`. Поставил, перезапускаю тесты.',
+            markdown: 'Не хватало `fontkit`. Поставил, тесты зелёные.',
           },
-          call('t6', 'edit', 'src/reports/pdf.ts'),
-          call('t7', 'shell', 'bun test src/reports', 'running'),
+          { kind: 'user', id: 'u2', text: 'Добавь кириллицу', when: '14:10' },
+          {
+            kind: 'activity',
+            id: 'u2:activity',
+            state: 'stopped',
+            line: 'Остановлено вами · 9 с · 1 шаг',
+            rows: [
+              step('t7', 'read', 'Прочитал файл', 'assets/fonts/', { targetTail: 'README.md' }),
+            ],
+          },
+          { kind: 'user', id: 'u3', text: 'Продолжай', when: '14:12' },
+          {
+            kind: 'activity',
+            id: 'u3:activity',
+            state: 'running',
+            line: 'Работает',
+            doing: 'выполняет команду bun test',
+            rows: [
+              step('t8', 'shell', 'Выполняет команду', 'bun test src/reports', {
+                status: 'running',
+                statusLabel: 'выполняется',
+              }),
+            ],
+          },
         ]}
       />
     )
@@ -347,7 +416,7 @@ export const Offline: Story = {
   render: () => <SessionScreen {...base} status={offline} running={false} />,
 }
 
-/** What a call was given, while it runs and after (#903); what the timeline cut offers «Show all». */
+/** What a step was given, while it runs and after (#903): under its row, opened by a press. */
 export const CallsWhole: Story = {
   render: () => (
     <SessionScreen
@@ -356,28 +425,48 @@ export const CallsWhole: Story = {
       items={[
         { kind: 'user', id: 'u', text: 'Проверь зазоры', when: '09:40' },
         {
-          kind: 'reasoning',
-          id: 'r',
-          markdown: 'Сначала измерю зазор между ControlCrossbar и ShiftCarriage, потом…',
-          clipped: true,
-        },
-        {
-          kind: 'tool',
-          id: 't1',
-          tool: 'execute',
-          title: 'execute',
-          status: 'done',
-          input:
-            "code:\nconst q = await tools.solidcraft.execute({ command: 'inspect.interference' })\nreturn q",
-          output: '{\n  "count": 1\n}',
-        },
-        {
-          kind: 'tool',
-          id: 't2',
-          tool: 'execute',
-          title: 'execute',
-          status: 'running',
-          input: 'code:\nreturn await tools.solidcraft.inspect_design({ measure: true })',
+          kind: 'activity',
+          id: 'u:activity',
+          state: 'running',
+          line: 'Работает',
+          doing: 'выполняет код',
+          rows: [
+            {
+              kind: 'thoughts',
+              id: 'u:thoughts',
+              label: 'Размышления модели',
+              markdown: 'Сначала измерю зазор между ControlCrossbar и ShiftCarriage, потом…',
+              cut: 'm1:r0',
+            },
+            {
+              kind: 'step',
+              id: 't1',
+              icon: 'code',
+              verb: 'Выполнил код',
+              status: 'done',
+              details: [
+                {
+                  label: 'Параметры',
+                  text: "code:\nconst q = await tools.solidcraft.execute({ command: 'inspect.interference' })\nreturn q",
+                },
+                { label: 'Результат', text: '{\n  "count": 1\n}' },
+              ],
+            },
+            {
+              kind: 'step',
+              id: 't2',
+              icon: 'code',
+              verb: 'Выполняет код',
+              status: 'running',
+              statusLabel: 'выполняется',
+              details: [
+                {
+                  label: 'Параметры',
+                  text: 'code:\nreturn await tools.solidcraft.inspect_design({ measure: true })',
+                },
+              ],
+            },
+          ],
         },
       ]}
     />

@@ -80,7 +80,7 @@ test('the recent view leads with the sessions that wait, then the running ones, 
   expect(screen.getAllByText(/shop-web · .*12:40/)).toHaveLength(2)
   // The projects are not listed in this view.
   expect(screen.queryByText('~/shop-api')).toBeNull()
-  expect(screen.queryByText(/сессий: 2/)).toBeNull()
+  expect(screen.queryByText(/чатов: 2/)).toBeNull()
 })
 
 test('a tap on a recent session opens it in its project', () => {
@@ -135,7 +135,7 @@ test('a search with no match says so and keeps the field', () => {
     ),
   )
   expect(screen.getByText('Ничего не найдено')).toBeTruthy()
-  expect(screen.getByPlaceholderText('Поиск по сессиям и проектам')).toBeTruthy()
+  expect(screen.getByPlaceholderText('Поиск по чатам и проектам')).toBeTruthy()
 })
 
 test('the projects view names its order and lets the person pick another', () => {
@@ -153,8 +153,8 @@ test('the projects view names its order and lets the person pick another', () =>
       />,
     ),
   )
-  expect(screen.getByText(/сессий: 2/)).toBeTruthy()
-  fireEvent.click(screen.getByRole('button', { name: 'Сортировка: По последней сессии' }))
+  expect(screen.getByText(/чатов: 2/)).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Сортировка: По последнему чату' }))
   fireEvent.click(screen.getByRole('radio', { name: 'По названию' }))
   expect(onSort).toHaveBeenCalledWith('name')
   expect(screen.queryByRole('radio', { name: 'По названию' })).toBeNull()
@@ -163,7 +163,7 @@ test('the projects view names its order and lets the person pick another', () =>
 test('without the views the screen lists the projects alone', () => {
   render(wrap(<ProjectsScreen install={machine} status={status} projects={projects} />))
   expect(screen.queryByRole('tab')).toBeNull()
-  expect(screen.getByText(/сессий: 2/)).toBeTruthy()
+  expect(screen.getByText(/чатов: 2/)).toBeTruthy()
 })
 
 test('more recent sessions than shown are asked for by «Show more»', () => {

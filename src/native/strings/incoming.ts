@@ -12,8 +12,8 @@ export const S = defineStrings({
     en: 'Could not read what was shared.',
   },
   'incoming.askHint': {
-    ru: 'Диалог из списка или новый вопрос',
-    en: 'A dialog from the list or a new question',
+    ru: 'Чат из списка или новый вопрос',
+    en: 'A chat from the list or a new question',
   },
   'incoming.researchHint': {
     ru: 'Исследование из списка или новое',
@@ -24,15 +24,15 @@ export const S = defineStrings({
     en: 'The files and the text go into the statement',
   },
   'incoming.machineHint': {
-    ru: 'Проект, затем сессия из списка или новая',
-    en: 'A project, then a session from the list or a new one',
+    ru: 'Проект, затем чат из списка или новый',
+    en: 'A project, then a chat from the list or a new one',
   },
   'incoming.files': { ru: 'Файлов: {n}', en: 'Files: {n}' },
   'incoming.text': { ru: 'Текст', en: 'Text' },
   'incoming.filesAndText': { ru: 'Файлов: {n} и текст', en: 'Files: {n} and text' },
   'incoming.barHint': {
-    ru: 'Откройте диалог — вложение добавится',
-    en: 'Open a dialog — it gets attached',
+    ru: 'Откройте чат — вложение добавится',
+    en: 'Open a chat — it gets attached',
   },
   'incoming.choose': { ru: 'Выбрать, куда отправить', en: 'Choose where to send' },
   'incoming.cancel': { ru: 'Не отправлять', en: 'Do not send' },

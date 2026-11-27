@@ -109,14 +109,44 @@ export function ChangesView({
   )
 }
 
-/** The Usage view: the cost, the context window's fill and the tokens, then turn by turn. */
+/**
+ * The Usage view: the cost, the context window's fill and the tokens, then turn by turn. Under a
+ * subscription (`plain`) only the window's fill: «0,00 $» and token counters say nothing to a
+ * person who pays for a plan (CH-12) — what the plan has left is on the account's page.
+ */
 
-export function UsageView({ usage }: { usage: Usage }) {
+export function UsageView({ usage, plain = false }: { usage: Usage; plain?: boolean }) {
   const t = useT()
   const theme = useTheme()
   const c = theme.colors
   const total =
     usage.tokens.input + usage.tokens.output + usage.tokens.cache + usage.tokens.reasoning
+  const fill = (
+    <View style={{ height: 8, borderRadius: 4, backgroundColor: c.muted2, overflow: 'hidden' }}>
+      <View
+        style={{
+          width: `${Math.min(100, usage.percent)}%`,
+          height: 8,
+          backgroundColor: usage.percent > 80 ? c.warning : c.primary,
+        }}
+      />
+    </View>
+  )
+  if (plain)
+    return (
+      <ScrollView contentContainerStyle={{ padding: theme.space(4), gap: theme.space(3) }}>
+        <Card>
+          <Text variant="caption" tone="muted">
+            {t('buffcode.usageContext')}
+          </Text>
+          <Text variant="heading">{`${usage.percent}%`}</Text>
+        </Card>
+        {fill}
+        <Text variant="caption" tone="muted">
+          {t('buffcode.usagePlanHint')}
+        </Text>
+      </ScrollView>
+    )
   return (
     <ScrollView contentContainerStyle={{ padding: theme.space(4), gap: theme.space(3) }}>
       <View style={{ flexDirection: 'row', gap: theme.space(3) }}>
@@ -135,15 +165,7 @@ export function UsageView({ usage }: { usage: Usage }) {
           </Card>
         ))}
       </View>
-      <View style={{ height: 8, borderRadius: 4, backgroundColor: c.muted2, overflow: 'hidden' }}>
-        <View
-          style={{
-            width: `${Math.min(100, usage.percent)}%`,
-            height: 8,
-            backgroundColor: usage.percent > 80 ? c.warning : c.primary,
-          }}
-        />
-      </View>
+      {fill}
       <Card>
         <KeyValue
           label={t('buffcode.usageInput')}

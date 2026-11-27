@@ -1,5 +1,6 @@
 /** @jsxRuntime automatic */
 import { Pressable, View, type ViewStyle } from 'react-native'
+import { notePressed } from './opener.ts'
 import { Icon } from './Icon.tsx'
 import type { IconName } from './icons.ts'
 import { Spinner } from './Spinner.tsx'
@@ -77,7 +78,12 @@ export function Button({
   style,
 }: ButtonProps) {
   const theme = useTheme()
-  const { bg, fg, border } = look(theme, variant)
+  // A filled button that cannot be pressed turns quiet, as the icon button does (C1-18): a pale
+  // tint of the accent with white words reads as «something is on». A busy one stays bright.
+  const quiet = disabled && !loading && variant === 'primary'
+  const { bg, fg, border } = quiet
+    ? { bg: theme.colors.secondary, fg: theme.colors.mutedForeground, border: theme.colors.border }
+    : look(theme, variant)
   const inactive = disabled || loading
   const iconSize = size === 'sm' ? 16 : 18
   return (
@@ -86,7 +92,8 @@ export function Button({
       accessibilityLabel={accessibilityLabel ?? children}
       accessibilityState={{ disabled: inactive, busy: loading }}
       disabled={inactive}
-      onPress={onPress}
+      // Noted as the control pressed last: an overlay it opens gives the focus back to it.
+      onPress={(e) => (notePressed(e.currentTarget), onPress?.())}
       style={({ pressed }) => [
         {
           height: HEIGHT[size],
@@ -102,7 +109,7 @@ export function Button({
           // `auto` follows the parent's alignItems: centred in a centred column, sized by its
           // text in a row, full width in a plain column (the phone's default).
           alignSelf: block ? 'stretch' : 'auto',
-          opacity: buttonOpacity({ disabled, loading, pressed }),
+          opacity: quiet ? 1 : buttonOpacity({ disabled, loading, pressed }),
         },
         style,
       ]}
@@ -147,7 +154,12 @@ export function IconButton({
   disabled?: boolean
 }) {
   const theme = useTheme()
-  const { bg, fg, border } = look(theme, variant)
+  // A filled button that cannot be pressed turns quiet (C1-18): a pale tint of the accent
+  // with a white icon reads as «something is on», not as «nothing to send».
+  const quiet = disabled && variant === 'primary'
+  const { bg, fg, border } = quiet
+    ? { bg: theme.colors.secondary, fg: theme.colors.mutedForeground, border: theme.colors.border }
+    : look(theme, variant)
   const side = HEIGHT[size]
   return (
     <Pressable
@@ -155,7 +167,8 @@ export function IconButton({
       accessibilityLabel={label}
       accessibilityState={{ disabled }}
       disabled={disabled}
-      onPress={onPress}
+      // Noted as the control pressed last: an overlay it opens gives the focus back to it.
+      onPress={(e) => (notePressed(e.currentTarget), onPress?.())}
       hitSlop={4}
       style={({ pressed }) => ({
         width: side,
@@ -166,7 +179,7 @@ export function IconButton({
         backgroundColor: bg,
         alignItems: 'center',
         justifyContent: 'center',
-        opacity: disabled ? 0.55 : pressed ? 0.8 : 1,
+        opacity: quiet ? 1 : disabled ? 0.55 : pressed ? 0.8 : 1,
       })}
     >
       <View>

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { useState } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -104,4 +105,36 @@ test('renders extra content the action needs (a reason field), between message a
     </ConfirmDialog>,
   )
   expect(screen.getByLabelText('Причина')).toBeTruthy()
+})
+
+// R8: a dialog opened from a control that is not its Radix trigger hands the focus back to it once
+// it closes; when that control is gone, it does not move the focus at all.
+test('closing gives the focus back to what had it when the dialog opened', async () => {
+  const user = userEvent.setup()
+  function Ask() {
+    const [open, setOpen] = useState(false)
+    return (
+      <>
+        <button type="button" onClick={() => setOpen(true)}>
+          Удалить
+        </button>
+        <ConfirmDialog
+          open={open}
+          title="Удалить чат?"
+          cancelLabel="Отмена"
+          onCancel={() => setOpen(false)}
+          onConfirm={() => setOpen(false)}
+        />
+      </>
+    )
+  }
+  render(<Ask />)
+  const opener = screen.getByRole('button', { name: 'Удалить' })
+  await user.click(opener)
+  expect(document.activeElement).not.toBe(opener)
+  await user.click(screen.getByRole('button', { name: 'Отмена' }))
+  await new Promise((done) => setTimeout(done, 20))
+  expect(screen.queryByRole('alertdialog')).toBeNull()
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(document.activeElement).toBe(opener)
 })

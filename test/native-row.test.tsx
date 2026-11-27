@@ -112,3 +112,27 @@ test('a statement does not repeat the screen title as its first heading (#692)',
   // The heading after the text stands an empty line below it, in the same selectable text (#947).
   expect(container.textContent?.replace(/\s+/g, ' ')).toBe('Текст. Детали')
 })
+
+test('a pressable row tells a screen reader its second line too, not the title alone (#965)', () => {
+  render(
+    wrap(
+      <>
+        <Row
+          title="Buff Cloud"
+          subtitle="Облачная машина · На связи"
+          footnote="Трафик за сутки: 1 КБ"
+          onPress={() => undefined}
+        />
+        <Row title="README.md" onPress={() => undefined} />
+      </>,
+    ),
+  )
+  // The press is one element to a screen reader: what is drawn inside it is not read by itself.
+  const row = screen.getByRole('button', { name: 'Buff Cloud' })
+  expect(row.getAttribute('aria-valuetext')).toBe(
+    'Облачная машина · На связи, Трафик за сутки: 1 КБ',
+  )
+  expect(screen.getByRole('button', { name: 'README.md' }).hasAttribute('aria-valuetext')).toBe(
+    false,
+  )
+})

@@ -1,0 +1,153 @@
+/*
+  Settings (#969): one surface in three shapes (the React SettingsLayout picks by the layout mode).
+    Dialog: .ui-dialog.ui-settings.ui-settings--dialog > header + __nav (.ui-nav) + __content
+            (> h3.__heading + groups); with .ui-settings--tabs the sections are a tab bar whose
+            panel is the __content: .ui-tabs-root (> .ui-tabs-frame + .ui-tabs__panel.__content)
+    Page:   .ui-settings.ui-settings--page > .ui-top-bar + __content (> nav.__list | groups)
+    A section is built from: section.__group > h4.__group-title + p.__group-hint + rows;
+      .__row > .__row-text (> __row-label + __row-hint) + .__row-control
+*/
+@layer components {
+  .ui-dialog.ui-settings--dialog {
+    display: grid;
+    grid-template-columns: 13.75rem minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    max-width: 60rem;
+    height: min(40rem, 100dvh - 2rem);
+  }
+  /* A tall window (a tablet in portrait) gives the open section its height, not a scrolling
+     strip between two halves of scrim. */
+  @media (orientation: portrait) and (min-height: 56rem) {
+    .ui-dialog.ui-settings--dialog {
+      height: min(64rem, 100dvh - 8rem);
+    }
+  }
+  .ui-settings--dialog > .ui-dialog__header {
+    grid-column: 1 / -1;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .ui-dialog.ui-settings--tabs {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+  .ui-settings--tabs > .ui-dialog__header {
+    border-bottom: 0;
+    padding-bottom: 0.25rem;
+  }
+  .ui-settings__nav {
+    overflow-y: auto;
+    border-right: 1px solid var(--border);
+    padding: 0.75rem 0.5rem;
+  }
+  .ui-settings__tabs {
+    min-width: 0;
+    padding: 0 1.25rem;
+  }
+  /* The tab bar and the open section's panel stand as the dialog's own rows. */
+  .ui-settings--tabs > .ui-tabs-root {
+    display: contents;
+  }
+  .ui-settings--tabs .ui-tabs__panel.ui-settings__content {
+    padding: 1.25rem 1.5rem 1.5rem;
+  }
+  .ui-settings--tabs > .ui-tabs-root > .ui-tabs-frame,
+  .ui-settings--tabs > .ui-tabs-root > .ui-tabs {
+    min-width: 0;
+    margin: 0 1.25rem;
+  }
+  .ui-settings__content {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 1.25rem 1.5rem 1.5rem;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+  .ui-settings__heading {
+    margin: 0;
+    font-size: 1.125rem;
+    line-height: 1.75rem;
+    font-weight: 600;
+  }
+
+  .ui-settings--page {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    background-color: var(--background);
+  }
+  .ui-settings--page > .ui-settings__content {
+    flex: 1;
+    padding: 1rem;
+    padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  }
+  .ui-settings__list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+  .ui-settings__icon {
+    flex: none;
+    width: 1.25rem;
+    height: 1.25rem;
+    color: var(--muted-foreground);
+  }
+
+  .ui-settings__group {
+    display: flex;
+    flex-direction: column;
+  }
+  .ui-settings__group-title {
+    margin: 0 0 0.25rem;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    font-weight: 600;
+  }
+  .ui-settings__group-hint {
+    margin: 0 0 0.25rem;
+    max-width: 40rem;
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+    color: var(--muted-foreground);
+  }
+  .ui-settings__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    min-height: 3rem;
+    border-bottom: 1px solid var(--border);
+    padding: 0.5rem 0;
+  }
+  .ui-settings__row:last-child {
+    border-bottom: 0;
+  }
+  .ui-settings__row-text {
+    display: flex;
+    flex: 1 1 12rem;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .ui-settings__row-label {
+    font-weight: 500;
+  }
+  .ui-settings__row-hint {
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+    color: var(--muted-foreground);
+  }
+  .ui-settings__row-control {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.5rem;
+    max-width: 100%;
+  }
+}

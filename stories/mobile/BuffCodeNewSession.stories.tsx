@@ -228,3 +228,27 @@ export const PickContextWindow: Story = {
     </>
   ),
 }
+/** Files for the first message (#943, #971): the paperclip stays in sight beside «Start», as in a chat. */
+export const WithFiles: Story = {
+  render: () => (
+    <NewSessionScreen
+      install={machine}
+      status={status}
+      project={projects[0]}
+      model={models[0]}
+      agent={agents[0]}
+      mode="edit"
+      work="work"
+      onWork={() => {}}
+      variant="high"
+      onPickVariant={() => undefined}
+      context={200_000}
+      modelWindow={400_000}
+      onPickContext={() => undefined}
+      prompt="Приложил тебе файл pptx, изучи его"
+      staged={[{ id: 'a1', name: 'Подготовка к встрече.pptx', size: 2_400_000, kind: 'file' }]}
+      onAttach={() => undefined}
+      onRemoveStaged={() => undefined}
+    />
+  ),
+}

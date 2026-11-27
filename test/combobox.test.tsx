@@ -133,3 +133,25 @@ test('picks an option by click inside a modal dialog', async () => {
   await user.click(option)
   expect(screen.getByRole('dialog').querySelector('output')?.textContent).toBe('develop')
 })
+
+// #969 R4-03: Escape with the list open closes the list, not the dialog around it.
+test('Escape with the list open closes the list only; a second Escape closes the dialog', async () => {
+  const { Dialog, DialogBody } = await import('../src/react/index.ts')
+  const userEvent = (await import('@testing-library/user-event')).default
+  const user = userEvent.setup()
+  const onOpenChange = vi.fn()
+  render(
+    <Dialog open onOpenChange={onOpenChange} title="Новый проект">
+      <DialogBody>
+        <Combobox aria-label="Ветка" value="" onChange={() => {}} options={[{ value: 'main' }]} />
+      </DialogBody>
+    </Dialog>,
+  )
+  await user.click(screen.getByRole('combobox', { name: 'Ветка' }))
+  expect(screen.getByRole('combobox').getAttribute('aria-expanded')).toBe('true')
+  await user.keyboard('{Escape}')
+  expect(screen.getByRole('combobox').getAttribute('aria-expanded')).toBe('false')
+  expect(onOpenChange).not.toHaveBeenCalled()
+  await user.keyboard('{Escape}')
+  expect(onOpenChange).toHaveBeenCalledWith(false)
+})

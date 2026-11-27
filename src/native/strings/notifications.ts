@@ -58,7 +58,7 @@ export const S = defineStrings({
   'notif.typeAtomCooldown': { ru: 'Подзадача на переработке', en: 'Subtask being reworked' },
   'notif.typeAskQuestion': { ru: 'Задан вопрос', en: 'Question asked' },
   'notif.typeAskAnswer': { ru: 'Готов ответ', en: 'Answer ready' },
-  'notif.typeAskError': { ru: 'Ошибка в диалоге', en: 'Error in a dialogue' },
+  'notif.typeAskError': { ru: 'Ошибка в чате вопросов', en: 'Error in an Ask chat' },
   'notif.typeResearchQuestion': {
     ru: 'Нужен ответ (исследование)',
     en: 'Answer needed (research)',
@@ -79,7 +79,7 @@ export const S = defineStrings({
   'notif.typeBcTurnComplete': { ru: 'Агент закончил ход', en: 'Agent finished a turn' },
   'notif.typeBcPermission': { ru: 'Запрос разрешения', en: 'Permission request' },
   'notif.typeBcQuestion': { ru: 'Вопрос агента', en: 'Agent question' },
-  'notif.typeBcError': { ru: 'Ошибка сессии', en: 'Session error' },
+  'notif.typeBcError': { ru: 'Ошибка в чате Buff Code', en: 'Error in a Buff Code chat' },
   'notif.pushNow': { ru: 'сейчас', en: 'now' },
   'notif.pushOpens': { ru: 'Откроет: {target}', en: 'Opens: {target}' },
 })

@@ -11,6 +11,7 @@ import type { IconName } from '../../icons.ts'
 import type { Translate } from '../../i18n.ts'
 import type { Attachment, PicturePolicy } from '../../model.ts'
 import { Row, RowGroup } from '../../Row.tsx'
+import { sendOnEnter } from '../../send-key.ts'
 import { Sheet } from '../../Sheet.tsx'
 import { useT, useTheme } from '../../theme.tsx'
 
@@ -117,12 +118,15 @@ export function AttachSourceSheet({
   onCamera,
   onGallery,
   onFile,
+  onPaste,
   onClose,
   pictures = { images: true, model: null },
 }: {
   onCamera?: () => void
   onGallery?: () => void
   onFile?: () => void
+  /** A picture copied elsewhere (#972, CO-05): the way a tablet's «paste» reaches the chat. */
+  onPaste?: () => void
   onClose?: () => void
   pictures?: PicturePolicy
 }) {
@@ -132,6 +136,9 @@ export function AttachSourceSheet({
     { icon: 'camera', label: t('cabinet.attachCamera'), onPress: onCamera, off },
     { icon: 'image', label: t('cabinet.attachGallery'), onPress: onGallery, off },
     { icon: 'paperclip', label: t('cabinet.attachFile'), onPress: onFile },
+    ...(onPaste
+      ? [{ icon: 'copy' as const, label: t('cabinet.attachPaste'), onPress: onPaste, off }]
+      : []),
   ]
   return (
     <Sheet title={t('cabinet.attach')} onClose={onClose}>
@@ -211,6 +218,7 @@ export function ThreadComposer({
             rows={1}
             editable={!disabled && !busy}
             onChangeText={onValue}
+            {...sendOnEnter(onSend, !(disabled || busy || empty))}
           />
         </View>
         <Button

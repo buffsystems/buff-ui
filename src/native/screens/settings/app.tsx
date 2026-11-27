@@ -7,6 +7,7 @@ import { Row, RowGroup, SectionTitle } from '../../Row.tsx'
 import { Screen, TopBar } from '../../Screen.tsx'
 import { Text } from '../../Text.tsx'
 import { useT, useTheme } from '../../theme.tsx'
+import '../../strings/account.ts'
 import { Gutter } from '../buffcode/shell.tsx'
 
 export type ThemeChoice = 'light' | 'dark' | 'system'
@@ -36,6 +37,8 @@ export function AppSettingsScreen({
   onContact,
   onSite,
   onBack,
+  account,
+  onAccount,
 }: {
   theme?: ThemeChoice
   locale?: Locale
@@ -68,6 +71,9 @@ export function AppSettingsScreen({
   onContact?: () => void
   onSite?: () => void
   onBack?: () => void
+  /** The account's login (#964); null — not signed in. No handler — the build has no accounts. */
+  account?: string | null
+  onAccount?: () => void
 }) {
   const t = useT()
   const theme = useTheme()
@@ -128,6 +134,15 @@ export function AppSettingsScreen({
         <View style={{ paddingTop: theme.space(3) }}>
           <Gutter gap={theme.space(5)}>
             <RowGroup>
+              {onAccount ? (
+                <Row
+                  icon="user"
+                  title={t('account.title')}
+                  subtitle={account || t('account.signedOut')}
+                  chevron
+                  onPress={onAccount}
+                />
+              ) : null}
               <Row
                 icon="smartphone"
                 title={t('settings.installs')}

@@ -4,6 +4,8 @@ import { View } from 'react-native'
 import type { IconName } from '../../icons.ts'
 import type { Install, InstallStatus } from '../../model.ts'
 import { IconButton } from '../../Button.tsx'
+import { Callout } from '../../Feedback.tsx'
+import '../../strings/account.ts'
 import { Screen, TopBar } from '../../Screen.tsx'
 import { Text } from '../../Text.tsx'
 import { useT, useTheme, type NativeTheme } from '../../theme.tsx'
@@ -21,16 +23,21 @@ export const ORIGIN_ICON: Record<SessionOrigin, IconName> = {
   window: 'appWindow',
   console: 'terminal',
   phone: 'smartphone',
+  browser: 'globe',
+  device: 'monitorSmartphone',
 }
 
-export function originLabel(t: Translate, origin: SessionOrigin): string {
-  return t(
-    origin === 'window'
-      ? 'buffcode.originWindow'
-      : origin === 'console'
-        ? 'buffcode.originConsole'
-        : 'buffcode.originPhone',
-  )
+const ORIGIN_KEY: Record<SessionOrigin, string> = {
+  window: 'buffcode.originWindow',
+  console: 'buffcode.originConsole',
+  phone: 'buffcode.originPhone',
+  browser: 'buffcode.originBrowser',
+  device: 'buffcode.originDevice',
+}
+
+/** The origin in a list's line; `noun` — as the value of «Started from» in the session's details. */
+export function originLabel(t: Translate, origin: SessionOrigin, noun = false): string {
+  return t(noun && origin === 'device' ? 'buffcode.originDeviceNoun' : ORIGIN_KEY[origin])
 }
 
 /**
@@ -80,9 +87,23 @@ export function MachineShell({
       />
       <Screen scroll={scroll} footer={footer} padded={padded}>
         <InstallBanner status={status} onRepair={onRepair} />
+        {install.reading && isLive(status) && <ReadingBanner />}
         {children}
       </Screen>
     </>
+  )
+}
+
+/** A cloud machine in its reading period (#964): live, yet nothing new can be asked of a model. */
+function ReadingBanner() {
+  const t = useT()
+  const theme = useTheme()
+  return (
+    <View style={{ padding: theme.space(3), paddingBottom: 0 }}>
+      <Callout tone="info" icon="eye" title={t('cloud.readingTitle')}>
+        {t('cloud.readingText')}
+      </Callout>
+    </View>
   )
 }
 

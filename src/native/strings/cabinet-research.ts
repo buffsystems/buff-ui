@@ -75,7 +75,7 @@ export const S = defineStrings({
   },
   'research.document': { ru: 'Документ', en: 'Document' },
   'research.preparing': { ru: 'Подготовка документа', en: 'Preparing the document' },
-  'research.dialog': { ru: 'Диалог', en: 'Dialog' },
+  'research.dialog': { ru: 'Чат', en: 'Chat' },
   'research.roleUser': { ru: 'Вы', en: 'You' },
   'research.roleClarify': { ru: 'Аналитик спрашивает', en: 'The analyst asks' },
   'research.roleAnalyst': { ru: 'Аналитик', en: 'Analyst' },

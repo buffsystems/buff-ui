@@ -1,0 +1,13 @@
+// The chat's logic shared by every client (#972): a chat folded into turns, the words its
+// steps are said with, the table of those words. Pure and dependency-free: the web client, the
+// phone and the desktop window draw the same turn from the same code.
+export * from './records.ts'
+export * from './turns.ts'
+export * from './words.ts'
+export * from './dictionary.ts'
+export * from './plural.ts'
+export * from './sent-files.ts'
+export * from './density.ts'
+export * from './links.ts'
+export { wordsRu } from './words-ru.ts'
+export { wordsEn } from './words-en.ts'

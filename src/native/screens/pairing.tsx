@@ -6,6 +6,7 @@ import { Callout, EmptyState, Spinner } from '../Feedback.tsx'
 import { Field, Input } from '../Field.tsx'
 import { Row, RowGroup } from '../Row.tsx'
 import type { IconName } from '../icons.ts'
+import type { PairError } from '../model.ts'
 import { CodeInput, SasCode, ScannerFrame } from '../Pairing.tsx'
 import { Screen, TopBar } from '../Screen.tsx'
 import { Text } from '../Text.tsx'
@@ -20,7 +21,9 @@ export function WelcomeScreen({
   onOpen,
   onDemo,
   onTour,
+  onSignIn,
 }: {
+  /** Without it — a browser, which scans nothing (#964) — the link and its code lead. */
   onScan?: () => void
   onEnterCode?: () => void
   /** Adding one more install (#696): the same two ways as the first time, with a way back. */
@@ -30,23 +33,38 @@ export function WelcomeScreen({
   onDemo?: () => void
   /** The first-launch tour again (#931). */
   onTour?: () => void
+  /** Sign in to the account (#964): the person's cloud machine needs no QR. */
+  onSignIn?: () => void
 }) {
   const t = useT()
   const theme = useTheme()
   const starter = !!onOpen || !!onDemo
+  // Where nothing scans — a browser (#964) — the link and its code are the way, not the second one.
+  const scans = !!onScan || !onEnterCode
   return (
     <Screen scroll={starter}>
       {onBack && <TopBar title={t('home.addInstall')} onBack={onBack} />}
       <EmptyState
-        icon="smartphone"
+        icon={scans ? 'smartphone' : 'link'}
         title={t('pair.welcomeTitle')}
-        text={t('pair.welcomeText')}
-        action={{ label: t('pair.scan'), icon: 'qrCode', onPress: onScan }}
+        text={t(scans ? 'pair.welcomeText' : 'pair.welcomeTextLink')}
+        action={
+          scans
+            ? { label: t('pair.scan'), icon: 'qrCode', onPress: onScan }
+            : { label: t('pair.enterCode'), icon: 'link', onPress: onEnterCode }
+        }
       />
       <View style={{ alignItems: 'center', paddingBottom: theme.space(starter ? 4 : 8) }}>
-        <Button variant="ghost" leadingIcon="link" onPress={onEnterCode}>
-          {t('pair.enterCode')}
-        </Button>
+        {scans && (
+          <Button variant="ghost" leadingIcon="link" onPress={onEnterCode}>
+            {t('pair.enterCode')}
+          </Button>
+        )}
+        {onSignIn && (
+          <Button variant="ghost" leadingIcon="user" onPress={onSignIn}>
+            {t('account.signInTitle')}
+          </Button>
+        )}
         {onTour && (
           <Button variant="ghost" leadingIcon="sparkles" onPress={onTour}>
             {t('tour.replay')}
@@ -232,8 +250,7 @@ export function PairedScreen({
   )
 }
 
-export type PairError =
-  'expired' | 'locked' | 'blockedOrg' | 'blockedEe' | 'incompatible' | 'gateway' | 'installOffline'
+export type { PairError }
 
 const ERROR_ICON: Record<PairError, IconName> = {
   expired: 'clock',

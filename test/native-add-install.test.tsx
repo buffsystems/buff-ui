@@ -44,3 +44,15 @@ test('the link field shows the address pairing links really have', () => {
   render(wrap(<EnterCodeScreen />))
   expect(screen.getByPlaceholderText('https://buff.systems/pair/…')).toBeTruthy()
 })
+
+// #964: a browser scans nothing.
+test('where nothing scans, «connect an install» leads with the link and offers no QR', () => {
+  const did: string[] = []
+  render(wrap(<WelcomeScreen onEnterCode={() => did.push('code')} />))
+  expect(screen.queryByRole('button', { name: 'Сканировать QR' })).toBeNull()
+  const links = screen.getAllByRole('button', { name: 'Ввести ссылку и код' })
+  expect(links).toHaveLength(1)
+  fireEvent.click(links[0]!)
+  expect(did).toEqual(['code'])
+  expect(screen.getByText(/введите ссылку и код оттуда/)).toBeTruthy()
+})

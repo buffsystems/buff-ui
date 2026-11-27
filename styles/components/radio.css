@@ -34,7 +34,7 @@
     height: 1rem;
     margin-top: 0.125rem;
     box-sizing: border-box;
-    border: 1px solid var(--border-strong);
+    border: 1px solid var(--control-border);
     border-radius: 999px;
     background-color: var(--background);
     padding: 0;
@@ -67,5 +67,12 @@
   .ui-radio--disabled {
     cursor: not-allowed;
     opacity: 0.5;
+  }
+  /* Under a finger a row is a full 44px target (#969). */
+  @media (pointer: coarse) {
+    .ui-radio {
+      min-height: 2.75rem;
+      align-items: center;
+    }
   }
 }

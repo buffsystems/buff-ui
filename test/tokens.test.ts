@@ -65,6 +65,17 @@ describe('tokensCss', () => {
     expect(css).toMatch(/--font-mono: 'Geist Mono', /)
   })
 
+  it('declares the shell widths and a control height that follows the pointer', () => {
+    expect(css).toContain('--layout-sidebar: 17.5rem;')
+    expect(css).toContain('--layout-rail: 3.5rem;')
+    expect(css).toContain('--layout-text: 47.5rem;')
+    expect(css).toContain('--layout-wide: 60rem;')
+    expect(css).toContain('--layout-panel-min: 22.5rem;')
+    expect(css).toMatch(/:root \{[^}]*--control-h: 2.25rem;/)
+    expect(css).toMatch(/@media \(pointer: coarse\) \{\s*:root \{\s*--control-h: 2.75rem;/)
+    expect(css).toContain('--chat-user-bg: var(--muted);')
+  })
+
   it('is plain CSS a page without Tailwind can load', () => {
     expect(css).not.toContain('@theme')
   })

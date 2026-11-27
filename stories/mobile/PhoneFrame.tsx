@@ -12,6 +12,7 @@ export const DEVICES = {
   android: { width: 360, height: 800, label: 'Android 360×800' },
   small: { width: 360, height: 640, label: 'Small 360×640' },
   tablet: { width: 834, height: 1194, label: 'Tablet 834×1194' },
+  tabletWide: { width: 1194, height: 834, label: 'Tablet 1194×834' },
 } as const
 
 export type Device = keyof typeof DEVICES
@@ -85,7 +86,7 @@ export function PhoneFrame({
   const scheme = useHtmlScheme()
   const { width, height } = DEVICES[device]
   return (
-    <NativeProvider scheme={scheme} locale={locale} icons={storyIcons}>
+    <NativeProvider scheme={scheme} locale={locale} icons={storyIcons} width={width}>
       <View
         style={{
           width,

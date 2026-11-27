@@ -1,8 +1,11 @@
 /** @jsxRuntime automatic */
-import { ScrollView, View } from 'react-native'
+import { useEffect, useState } from 'react'
+import { Pressable, ScrollView, View } from 'react-native'
 import { highlight, type TokenKind } from './highlight.ts'
+import { Icon } from './Icon.tsx'
+import './strings/common.ts'
 import { Text } from './Text.tsx'
-import { useTheme, type NativeTheme } from './theme.tsx'
+import { useHost, useT, useTheme, type NativeTheme } from './theme.tsx'
 
 /** A diff, line by line, with the cabinet's add/delete tints. */
 export function DiffView({ lines, maxLines }: { lines: string[]; maxLines?: number }) {
@@ -173,10 +176,18 @@ export function HighlightedCode({
   )
 }
 
-/** A block of code inside prose. */
+/** A block of code inside prose: its language and a «copy» over it when the host can copy (CH-10). */
 export function CodeBlock({ code, language }: { code: string; language?: string }) {
+  const t = useT()
   const theme = useTheme()
   const c = theme.colors
+  const { copy } = useHost()
+  const [copied, setCopied] = useState(false)
+  useEffect(() => {
+    if (!copied) return
+    const timer = setTimeout(() => setCopied(false), 1500)
+    return () => clearTimeout(timer)
+  }, [copied])
   return (
     <View
       style={{
@@ -188,10 +199,23 @@ export function CodeBlock({ code, language }: { code: string; language?: string 
         gap: 4,
       }}
     >
-      {language && (
-        <Text variant="caption" style={{ color: c.mutedForeground }}>
-          {language}
-        </Text>
+      {(language || copy) && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 20 }}>
+          <Text variant="caption" style={{ flex: 1, color: c.mutedForeground }}>
+            {language ?? ''}
+          </Text>
+          {copy && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t(copied ? 'common.copied' : 'common.copyCode')}
+              hitSlop={12}
+              onPress={() => (copy(code), setCopied(true))}
+              style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+            >
+              <Icon name={copied ? 'check' : 'copy'} size={16} color={c.mutedForeground} />
+            </Pressable>
+          )}
+        </View>
       )}
       <ScrollView horizontal showsHorizontalScrollIndicator={false}>
         <HighlightedCode code={code} language={language} />
@@ -200,14 +224,23 @@ export function CodeBlock({ code, language }: { code: string; language?: string 
   )
 }
 
-/** Inline code: `name`. */
-export function InlineCode({ children }: { children: string }) {
+/**
+ * Inline code: `name`. In the text's own colour on a quiet ground — a file's name in an answer
+ * must not read as an error (R2-35). With `onPress` it is a link: a file that opens.
+ */
+export function InlineCode({ children, onPress }: { children: string; onPress?: () => void }) {
   const theme = useTheme()
   const c = theme.colors
   return (
     <Text
       variant="mono"
-      style={{ color: c.codeFg, backgroundColor: c.codeBg, paddingHorizontal: 4, borderRadius: 4 }}
+      {...(onPress ? { onPress, accessibilityRole: 'link' as const } : {})}
+      style={{
+        color: onPress ? c.primary : c.foreground,
+        backgroundColor: c.codeBg,
+        paddingHorizontal: 4,
+        borderRadius: 4,
+      }}
     >
       {children}
     </Text>

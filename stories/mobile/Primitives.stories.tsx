@@ -193,6 +193,34 @@ export const Content: Story = {
   ),
 }
 
+/** A numbered list with a paragraph under each item, numbered from 1 and from 4 (#954). */
+export const ListParagraphs: Story = {
+  render: () => (
+    <>
+      <TopBar title="Списки" onBack={() => {}} />
+      <Screen padded>
+        <Prose
+          markdown={`Риски:\n\n1. **OpenRouter — тоже получатель ПД.**\n\n   Цепочка: вы → OpenRouter (США) → провайдер модели → его субпроцессоры.\n\n2. **Динамический список ломает согласие.**\n\n   Если завтра OpenRouter добавил нового провайдера, старое согласие может не покрывать новую передачу.\n\n3. **Model ≠ provider.**\n\n   Пользователь выбирает модель, а OpenRouter может роутить запрос к разным провайдерам.\n\nЕщё:\n\n4. **DPA и zero-retention.**\n5. **Журнал передач.**`}
+        />
+      </Screen>
+    </>
+  ),
+}
+
+/** A table with links, emphasis, an escaped pipe and line breaks in its cells (#977). */
+export const TableMarkup: Story = {
+  render: () => (
+    <>
+      <TopBar title="Таблица" onBack={() => {}} />
+      <Screen padded>
+        <Prose
+          markdown={`| **Дата** | Событие | [Источник](https://www.rbc.ru) |\n|:-|--|:-:|\n| 10.10.2022 | Начало *системной* кампании | [РБК, 12.10.2022](https://www.rbc.ru/politics/12/10/2022/6343d1439a794723c4b432bf) |\n| 11.10.2022 | ~~Отменено~~ ограничение \\| график | первая строка<br>вторая строка |\n\nТекст с _курсивом_, ~~зачёркнутым~~ и snake_case_name.`}
+        />
+      </Screen>
+    </>
+  ),
+}
+
 /** Empty and loading states. */
 export const Empty: Story = {
   render: () => (

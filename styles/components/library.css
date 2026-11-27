@@ -1,0 +1,413 @@
+/*
+  What the agent made and what it remembers (#969).
+    .ui-result-grid > article.ui-result(--missing) > .__open (a link or button:
+        __thumb (> img | __excerpt | svg + __thumb-note) + __text > __name + __meta(--missing))
+        + p.__source
+    ul.ui-notes > li.ui-note-row(--editing) > __text (> p.__body + p.__meta) + __menu
+    .ui-swatches > button.ui-swatch[data-state] > __dot > __check
+    .ui-side-nest   rows set in under a row (a project's chats)
+*/
+@layer components {
+  .ui-result-grid {
+    display: grid;
+    /* Two columns at the least, as a phone's gallery: a card is never a screen tall. */
+    grid-template-columns: repeat(auto-fill, minmax(min(11rem, calc(50% - 0.375rem)), 1fr));
+    gap: 0.75rem;
+  }
+  .ui-result {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background-color: var(--card);
+    color: var(--card-foreground);
+  }
+  .ui-result__open {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    border: 0;
+    background: none;
+    padding: 0;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    text-decoration: none;
+  }
+  a.ui-result__open,
+  button.ui-result__open {
+    cursor: pointer;
+  }
+  .ui-result__open:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  }
+  .ui-result__thumb {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+    align-items: center;
+    justify-content: center;
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    background-color: var(--muted);
+    color: var(--muted-foreground);
+  }
+  .ui-result__thumb > svg {
+    width: 2rem;
+    height: 2rem;
+  }
+  .ui-result__thumb > img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .ui-result__thumb-note {
+    padding: 0 0.5rem;
+    text-align: center;
+    font-size: 0.75rem;
+    line-height: 1rem;
+  }
+  /* A text file's first lines, as on a sheet of paper; the last fades out. */
+  .ui-result__excerpt {
+    align-self: stretch;
+    flex: 1;
+    overflow: hidden;
+    padding: 0.625rem 0.75rem;
+    background-color: var(--card);
+    color: var(--fg-2);
+    font-size: 0.6875rem;
+    line-height: 1rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    mask-image: linear-gradient(to bottom, #000 70%, transparent);
+  }
+  .ui-result__text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    min-width: 0;
+    padding: 0.625rem 0.75rem 0.25rem;
+  }
+  .ui-result__name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    font-weight: 500;
+  }
+  @media (hover: hover) {
+    a.ui-result__open:hover .ui-result__name,
+    button.ui-result__open:hover .ui-result__name {
+      text-decoration: underline;
+    }
+  }
+  .ui-result__meta {
+    font-size: 0.75rem;
+    line-height: 1rem;
+    color: var(--muted-foreground);
+  }
+  .ui-result__meta--missing {
+    color: var(--destructive-soft-foreground);
+  }
+  .ui-result--missing .ui-result__thumb {
+    background-color: var(--muted-2);
+  }
+  .ui-result__source {
+    margin: 0;
+    padding: 0 0.75rem 0.625rem;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    color: var(--muted-foreground);
+  }
+  /* The source link is the card's second press: a full row under a finger. */
+  /* A long chat title is cut with an ellipsis on the link itself. */
+  .ui-result__source > a {
+    display: inline-block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: top;
+    padding-block: 0.25rem;
+    color: var(--fg-2);
+  }
+  .ui-result__source > a:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  .ui-notes {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .ui-note-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    min-width: 0;
+    padding: 0.625rem 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .ui-note-row:last-child {
+    border-bottom: 0;
+  }
+  .ui-note-row--editing {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .ui-note-row__text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.125rem;
+    min-width: 0;
+  }
+  .ui-note-row__body {
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .ui-note-row__meta {
+    margin: 0;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    color: var(--muted-foreground);
+  }
+  .ui-note-row__meta > a {
+    color: var(--fg-2);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .ui-note-row__meta > a:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+  .ui-note-row__menu {
+    flex: none;
+  }
+
+  .ui-swatches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+  }
+  .ui-swatch {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--control-h);
+    height: var(--control-h);
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    padding: 0;
+    cursor: pointer;
+  }
+  .ui-swatch:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 0;
+  }
+  .ui-swatch__dot {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 999px;
+    background-color: var(--ui-swatch);
+    color: #fff;
+  }
+  .ui-swatch[data-state='checked'] > .ui-swatch__dot {
+    box-shadow:
+      0 0 0 2px var(--background),
+      0 0 0 4px var(--ui-swatch);
+  }
+  .ui-swatch__check {
+    width: 0.875rem;
+    height: 0.875rem;
+  }
+
+  .ui-side-nest {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    min-width: 0;
+    margin-left: 1.0625rem;
+    border-left: 1px solid var(--border);
+    padding-left: 0.3125rem;
+  }
+}
+
+/*
+  A heading whose text is pressed to rename it (a project's name): it reads as the heading, shows
+  a quiet ground under the pointer and the focus ring from the keyboard.
+    h1 > button.ui-title-button
+  A quiet link at the end of a sidebar's rows: «Все чаты проекта (12)».
+    a.ui-side-more
+*/
+@layer components {
+  .ui-title-button {
+    max-width: 100%;
+    overflow: hidden;
+    margin: 0 -0.375rem;
+    border: 0;
+    border-radius: var(--radius-md);
+    background: none;
+    padding: 0.125rem 0.375rem;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: text;
+  }
+  @media (hover: hover) {
+    .ui-title-button:hover {
+      background-color: var(--muted);
+    }
+  }
+  .ui-title-button:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 0;
+  }
+  .ui-side-more {
+    display: flex;
+    align-items: center;
+    min-height: var(--control-h);
+    border-radius: 9px;
+    padding: 0 0.625rem;
+    color: var(--muted-foreground);
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+    text-decoration: none;
+  }
+  @media (hover: hover) {
+    .ui-side-more:hover {
+      background-color: var(--muted-2);
+      color: var(--foreground);
+    }
+  }
+  .ui-side-more:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+  }
+}
+
+/*
+  Facts as name–value pairs: a consent page's account and device, a chat's details.
+    dl.ui-facts > .ui-facts__row > dt.__label + dd.__value (> .__hint)
+*/
+@layer components {
+  .ui-facts {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background-color: var(--card);
+  }
+  .ui-facts__row {
+    display: grid;
+    grid-template-columns: minmax(6rem, 30%) 1fr;
+    gap: 0.75rem;
+    padding: 0.625rem 0.875rem;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+  .ui-facts__row + .ui-facts__row {
+    border-top: 1px solid var(--border);
+  }
+  .ui-facts__label {
+    color: var(--muted-foreground);
+  }
+  .ui-facts__value {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+    color: var(--foreground);
+  }
+  .ui-facts__hint {
+    font-size: 0.75rem;
+    line-height: 1rem;
+    color: var(--muted-foreground);
+  }
+}
+
+/*
+  Under a finger every press is at least 44px (#969, a6 live check): a switch, a small button of
+  a toolbar, a select's trigger, the chevrons of a tab bar that scrolls, a heading pressed to
+  rename it, a card's source link. The look stays; the pressable box grows.
+*/
+@media (pointer: coarse) {
+  @layer components {
+    .ui-switch.ui-switch {
+      box-sizing: content-box;
+      width: 2.5rem;
+      height: 1.5rem;
+      border-width: 0;
+      padding: 0.625rem 0.125rem;
+      background-clip: content-box;
+      box-shadow: none;
+    }
+    .ui-switch.ui-switch:focus-visible {
+      outline: 2px solid var(--ring);
+      outline-offset: -0.5rem;
+    }
+    .ui-switch__thumb.ui-switch__thumb {
+      width: 1.25rem;
+      height: 1.25rem;
+      margin-left: 0.125rem;
+    }
+    .ui-switch[data-state='checked'] .ui-switch__thumb.ui-switch__thumb {
+      transform: translateX(1rem);
+    }
+    .ui-btn.ui-btn--sm:not(.ui-btn--icon) {
+      min-height: 2.75rem;
+    }
+    .ui-select-menu.ui-select-menu {
+      height: 2.75rem;
+    }
+    .ui-tabs-frame__more.ui-tabs-frame__more {
+      min-width: 2.75rem;
+      min-height: 2.75rem;
+      align-items: center;
+      justify-content: center;
+    }
+    /* A link inside the sign-in's footer sentence: its box grows, the line does not. */
+    .ui-auth__footer a {
+      padding-block: 0.875rem;
+    }
+    .ui-title-button {
+      min-height: 2.75rem;
+    }
+    .ui-result__source > a {
+      padding-block: 0.875rem;
+    }
+  }
+}
+
+/* A heading pressed to rename it is a row's height on any pointer. */
+@layer components {
+  .ui-title-button {
+    min-height: var(--control-h);
+  }
+}

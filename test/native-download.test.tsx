@@ -30,23 +30,23 @@ describe('downloadLabel', () => {
   const ru = makeTranslate('ru')
   const en = makeTranslate('en')
   test('how much of how much, and the time left', () => {
-    expect(downloadLabel({ done: 1.2 * MB, total: 3.4 * MB, eta: 5 }, ru)).toBe(
-      '1.2 MB из 3.4 MB · ещё ~5 с',
+    expect(downloadLabel({ done: 1.2 * MB, total: 3.4 * MB, eta: 5 }, ru, 'ru')).toBe(
+      '1,2 МБ из 3,4 МБ · ещё ~5 с',
     )
     expect(downloadLabel({ done: 1.2 * MB, total: 3.4 * MB, eta: 5 }, en)).toBe(
       '1.2 MB of 3.4 MB · ~5 s left',
     )
   })
   test('minutes past a minute, rounded up', () => {
-    expect(downloadLabel({ done: MB, total: 90 * MB, eta: 130 }, ru)).toBe(
-      '1.0 MB из 90.0 MB · ещё ~3 мин',
+    expect(downloadLabel({ done: MB, total: 90 * MB, eta: 130 }, ru, 'ru')).toBe(
+      '1 МБ из 90 МБ · ещё ~3 мин',
     )
   })
   test('under a second — almost done; no estimate yet — no time', () => {
-    expect(downloadLabel({ done: 3 * MB, total: 3.1 * MB, eta: 0.4 }, ru)).toBe(
-      '3.0 MB из 3.1 MB · почти готово',
+    expect(downloadLabel({ done: 3 * MB, total: 3.1 * MB, eta: 0.4 }, ru, 'ru')).toBe(
+      '3 МБ из 3,1 МБ · почти готово',
     )
-    expect(downloadLabel({ done: 0, total: 2 * MB }, ru)).toBe('0 KB из 2.0 MB')
+    expect(downloadLabel({ done: 0, total: 2 * MB }, ru, 'ru')).toBe('0 Б из 2 МБ')
   })
 })
 
@@ -55,7 +55,7 @@ test('the bar shows the share that came', () => {
   const bar = screen.getByRole('progressbar')
   expect(bar.getAttribute('aria-valuenow')).toBe('25')
   expect(screen.getByText('report.pdf')).toBeTruthy()
-  expect(screen.getByText('1.0 MB из 4.0 MB · ещё ~9 с')).toBeTruthy()
+  expect(screen.getByText('1 МБ из 4 МБ · ещё ~9 с')).toBeTruthy()
 })
 
 test('a loading file with its progress shows the bar, not a bare spinner', () => {

@@ -10,6 +10,65 @@ import { DockFrame } from './docks.tsx'
 import type { Question } from './model.ts'
 
 /**
+ * A plan waits for the person's word (R2-13): «Утвердить и начать» is one press — the answer the
+ * engine's form calls `approve`; a remark typed under it sends the plan back to be changed.
+ */
+export function PlanDock({
+  disabled = false,
+  onReply,
+}: {
+  disabled?: boolean
+  /** `['approve']`, or the remark as the one answer. */
+  onReply?: (answers: string[]) => void
+}) {
+  const t = useT()
+  const theme = useTheme()
+  const [remark, setRemark] = useState('')
+  return (
+    <DockFrame
+      icon="listChecks"
+      title={t('buffcode.planTitle')}
+      footer={
+        <>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={disabled || !remark.trim()}
+            onPress={() => onReply?.([remark.trim()])}
+          >
+            {t('buffcode.planRevise')}
+          </Button>
+          <Button
+            size="sm"
+            variant="primary"
+            disabled={disabled}
+            onPress={() => onReply?.([PLAN_APPROVE])}
+          >
+            {t('buffcode.planApprove')}
+          </Button>
+        </>
+      }
+    >
+      <Text tone="fg2">{t('buffcode.planText')}</Text>
+      <View style={{ gap: theme.space(2) }}>
+        <Input
+          icon="pencil"
+          rows={2}
+          placeholder={t('buffcode.planRemark')}
+          value={remark}
+          onChangeText={setRemark}
+          editable={!disabled}
+          accessibilityLabel={t('buffcode.planRemark')}
+        />
+      </View>
+    </DockFrame>
+  )
+}
+
+/** The option of the engine's plan form that means «go ahead». */
+export const PLAN_APPROVE = 'approve'
+
+/**
  * The agent's questions, one at a time: options (one or several) and an own answer typed in
  * place; «Next» walks the questions, the last one replies. The picks are local visual state
  * until the reply.

@@ -19,6 +19,17 @@ function paletteLines(palette: Palette): string[] {
   return Object.entries(palette).map(([token, value]) => `--${cssVarName(token)}: ${value};`)
 }
 
+const rem = (px: number): string => `${px / 16}rem`
+
+function layoutLines(t: Tokens): string[] {
+  return [
+    ...Object.entries(t.layout).map(([name, px]) => `--layout-${cssVarName(name)}: ${rem(px)};`),
+    `--control-h: ${rem(t.control.fine)};`,
+    // The person's own message sits on a neutral surface, never on the link colour.
+    '--chat-user-bg: var(--muted);',
+  ]
+}
+
 function fontStack(font: Font): string {
   return `'${font.family}', ${font.fallback}`
 }
@@ -38,9 +49,14 @@ export function tokensCss(t: Tokens): string {
       '--radius-md: calc(var(--radius) - 2px);',
       '--radius-lg: var(--radius);',
       '--radius-xl: calc(var(--radius) + 4px);',
+      ...layoutLines(t),
       ...paletteLines(t.light),
     ]),
     block('.dark', paletteLines(t.dark)),
+    // A control's height follows the pointer, not the window's width: a tablet is wide and touched.
+    `@media (pointer: coarse) {\n${block(':root', [`--control-h: ${rem(t.control.coarse)};`])
+      .replace(/^/gm, '  ')
+      .trimEnd()}\n}\n`,
   ].join('\n')
 }
 
