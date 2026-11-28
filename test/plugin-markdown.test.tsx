@@ -175,6 +175,25 @@ test('a plugin that fails, or whose view does not load, gives way to the code wi
   expect(second.container.querySelector('.ui-plugin .ui-codeblock')).not.toBeNull()
 })
 
+// A plugin may fail on a text that was not all there yet — the answer seemed done for a moment and
+// a script ran half-written. The failure is that text's: the block, once its text goes on, is
+// drawn again; a view that did not load stays failed whatever the text.
+test('a plugin that failed on a text gets the next text in a frame again (prod 0.28 check)', async () => {
+  const { show } = rig()
+  const { container, rerender } = render(show('```chart\n{"a":', false))
+  say(await frameOf(container), PLUGIN_METHOD.error, { message: 'Invalid or unexpected token' })
+  expect(container.querySelector('.ui-plugin__note')).not.toBeNull()
+  rerender(show('```chart\n{"a":1}\n```'))
+  await frameOf(container)
+  expect(container.querySelector('.ui-plugin__note')).toBeNull()
+
+  const broken = rig({ view: () => Promise.reject(new Error('no such plugin')) })
+  const second = render(broken.show('```chart\n{"a":', false))
+  await waitFor(() => expect(second.container.querySelector('.ui-plugin__note')).not.toBeNull())
+  second.rerender(broken.show('```chart\n{"a":1}\n```'))
+  expect(second.container.querySelector('.ui-plugin__note')).not.toBeNull()
+})
+
 test('a theme switch reaches the plugin without rebuilding its frame', async () => {
   const { show } = rig()
   const { container } = render(show('```chart\n{"a":1}\n```'))

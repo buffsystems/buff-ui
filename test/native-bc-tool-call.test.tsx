@@ -162,6 +162,27 @@ test('a cut text asks for its whole at once and offers no button; the whole asks
   expect(onShowAll).not.toHaveBeenCalled()
 })
 
+test('a card made of a cut call asks for its whole at once: the subagent, the plan, the to-dos (#995)', () => {
+  const cards: TimelineItem[] = [
+    {
+      kind: 'subagent',
+      id: 'm:s',
+      title: 'Стратегия',
+      status: 'done',
+      output: 'итог…',
+      clipped: true,
+    },
+    { kind: 'plan', id: 'm:p', markdown: 'план…', clipped: true },
+    { kind: 'todo', id: 'm:t', items: [{ content: 'шаг…', status: 'pending' }], clipped: true },
+  ]
+  for (const card of cards) {
+    const onShowAll = vi.fn()
+    render(wrap(<TimelinePart item={card} onShowAll={onShowAll} />))
+    expect(onShowAll).toHaveBeenCalledWith(card)
+    cleanup()
+  }
+})
+
 test("a cut step asks for its whole when its row is opened, by the row's id, not before", () => {
   const onShowAll = vi.fn()
   const cut = step('m:a', { clipped: true, details: [{ label: 'Результат', text: 'начало…' }] })

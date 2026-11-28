@@ -111,7 +111,10 @@ export function PluginFrame({
   const [view, setView] = useState<{ html: string; fonts: PageFonts }>()
   const waitingHeight = plugin.height ?? FIRST_HEIGHT
   const [height, setHeight] = useState(waitingHeight)
-  const [failure, setFailure] = useState<string>()
+  // A failure belongs to the text it happened on (a script run half-written while the answer
+  // seemed done): once the block's text goes on, the frame tries again. A view that did not load
+  // has no text — it stays failed.
+  const [failure, setFailure] = useState<{ detail: string; text?: string }>()
   // The frame's page is built once per view: a new theme or block reaches it by the protocol.
   const first = useRef({ palette, locale: host.locale })
   const live = useRef({
@@ -139,10 +142,15 @@ export function PluginFrame({
     fonts: view?.fonts,
   }
   const drawn = useRef(false)
-  const fail = (detail: string) => {
-    setFailure(detail)
+  const fail = (detail: string, text?: string) => {
+    drawn.current = false
+    setFailure({ detail, ...(text === undefined ? {} : { text }) })
     live.current.onFailure?.(detail)
   }
+  const failed =
+    failure && (failure.text === undefined || failure.text === block.text)
+      ? failure.detail
+      : undefined
 
   useEffect(() => {
     let current = true
@@ -197,7 +205,7 @@ export function PluginFrame({
           if (px) setHeight(Math.min(Math.max(px, 1), MAX_HEIGHT))
           live.current.onRendered?.(px)
         },
-        onError: fail,
+        onError: (detail) => fail(detail, live.current.block.text),
         onProblem: (message) => live.current.onProblem?.(message),
         onMessage: (text) => live.current.host.sendMessage(text, live.current.plugin),
         onContext: (text) => {
@@ -227,13 +235,13 @@ export function PluginFrame({
   useEffect(() => controller.blockChanged(), [controller, block.text, block.complete])
   useEffect(() => controller.contextChanged(), [controller, palette, host.locale])
 
-  if (failure !== undefined && failureView) return <>{failureView(failure)}</>
-  if (failure !== undefined)
+  if (failed !== undefined && failureView) return <>{failureView(failed)}</>
+  if (failed !== undefined)
     return (
       <PluginFallback
         block={block}
         note={w.pluginFailed.replace('{name}', plugin.name)}
-        detail={failure}
+        detail={failed}
       />
     )
   if (page === undefined)

@@ -57,7 +57,8 @@ export function NativePluginFrame({
   const [view, setView] = useState<{ html: string; fonts: PageFonts }>()
   const waiting = plugin.height ?? FIRST_HEIGHT
   const [height, setHeight] = useState(waiting)
-  const [failure, setFailure] = useState<string>()
+  // A failure belongs to the text it happened on; a view that did not load has none (see the web's).
+  const [failure, setFailure] = useState<{ detail: string; text?: string }>()
   const post = useRef<((json: string) => void) | null>(null)
   const drawn = useRef(false)
   const own = useOwnChange()
@@ -89,10 +90,15 @@ export function NativePluginFrame({
     onFailure,
     own,
   }
-  const fail = (detail: string) => {
-    setFailure(detail)
+  const fail = (detail: string, text?: string) => {
+    drawn.current = false
+    setFailure({ detail, ...(text === undefined ? {} : { text }) })
     live.current.onFailure?.(detail)
   }
+  const failed =
+    failure && (failure.text === undefined || failure.text === block.text)
+      ? failure.detail
+      : undefined
 
   useEffect(() => {
     let current = true
@@ -146,7 +152,7 @@ export function NativePluginFrame({
           if (dp) setHeight(Math.min(Math.max(dp, 1), MAX_HEIGHT))
           live.current.onRendered?.(dp)
         },
-        onError: fail,
+        onError: (detail) => fail(detail, live.current.block.text),
         onProblem: (message) => live.current.onProblem?.(message),
         onMessage: (text) => live.current.host.sendMessage(text, live.current.plugin),
         onContext: (text) => {
@@ -167,7 +173,7 @@ export function NativePluginFrame({
   useEffect(() => controller.blockChanged(), [controller, block.text, block.complete])
   useEffect(() => controller.contextChanged(), [controller, palette, locale])
 
-  if (failure !== undefined)
+  if (failed !== undefined)
     return (
       <View style={{ gap: theme.space(1.5) }}>
         <Text variant="caption" tone="muted">

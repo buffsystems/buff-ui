@@ -152,3 +152,13 @@ test('a plugin that fails, or whose view does not load, gives way to the code wi
   render(broken.show('```chart\n{"a":1}\n```'))
   await waitFor(() => expect(shown()).toContain('{"a":1}'))
 })
+
+test('a plugin that failed on a text gets the next text in a frame again (prod 0.28 check)', async () => {
+  const r = rig()
+  const view = render(r.show('```chart\n{"a":', false))
+  await screen.findByTestId('plugin-frame')
+  r.say(PLUGIN_METHOD.error, { message: 'Invalid or unexpected token' })
+  expect(screen.queryByTestId('plugin-frame')).toBeNull()
+  view.rerender(r.show('```chart\n{"a":1}\n```'))
+  expect(await screen.findByTestId('plugin-frame')).toBeTruthy()
+})

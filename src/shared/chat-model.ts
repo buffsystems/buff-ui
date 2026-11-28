@@ -167,9 +167,9 @@ export type TimelineItem =
       status: 'saved' | 'edited' | 'removed' | null
     }
   /** The plan «План» mode wrote (#972): Markdown, a card of its own — what the person approves. */
-  | { kind: 'plan'; id: string; markdown: string }
+  | { kind: 'plan'; id: string; markdown: string; clipped?: boolean }
   /** The model's to-do list (#752, `todo_update`): the whole list as of this call. */
-  | { kind: 'todo'; id: string; items: TodoItem[] }
+  | { kind: 'todo'; id: string; items: TodoItem[]; clipped?: boolean }
   /** A subagent's call (#753): its session opens read-only; the result is Markdown. */
   | {
       kind: 'subagent'
@@ -180,6 +180,8 @@ export type TimelineItem =
       sessionID?: string
       output?: string
       background?: boolean
+      /** Made of a call the machine sent only the start of (#995): the card asks for its whole. */
+      clipped?: boolean
     }
   /** A file the agent handed over (#708): the path inside the session's folder. */
   | {
