@@ -46,8 +46,8 @@ export const S = defineStrings({
   },
   'tour.signIn': { ru: 'Войти в аккаунт', en: 'Sign in' },
   'tour.pairAccount': {
-    ru: 'Или войдите в аккаунт — агент работает в облаке.',
-    en: 'Or sign in — the agent runs in the cloud.',
+    ru: 'Или войдите в аккаунт — агент доступен с любого устройства.',
+    en: 'Or sign in — the agent is there from any device.',
   },
   'tour.pairDemo': {
     ru: 'Или посмотрите демо — без регистрации.',

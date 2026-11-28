@@ -65,6 +65,32 @@ test('a plugin opened: what it draws, the switch, and its example from the app',
   expect(onToggle).toHaveBeenCalledWith('charts', false)
 })
 
+test('drafts stand first; the person changes their own plugin or draft with AI, never a built-in', () => {
+  const onChange = vi.fn()
+  show({
+    plugins: [
+      row('charts', { name: 'Графики' }),
+      row('map', { name: 'Карта', origin: 'user' }),
+      row('making', { name: 'Новый', origin: 'draft' }),
+    ],
+    onChange,
+  })
+  const text = document.body.textContent ?? ''
+  expect(text.indexOf('Черновики — ещё не сохранены')).toBeLessThan(
+    text.indexOf('Ваши — во всех проектах'),
+  )
+  for (const [name, id] of [
+    ['Карта', 'map'],
+    ['Новый', 'making'],
+  ] as const) {
+    fireEvent.click(screen.getByText(name))
+    fireEvent.click(screen.getByText('Изменить с ИИ'))
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ id }))
+  }
+  fireEvent.click(screen.getByText('Графики'))
+  expect(screen.queryByText('Изменить с ИИ')).toBeNull()
+})
+
 test('a broken plugin says why and offers neither a switch nor an example', () => {
   show({
     plugins: [row('broken', { name: 'Сломанный', problem: 'Нет отрисовщика' })],

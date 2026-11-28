@@ -157,7 +157,7 @@ function bannerIcon(status: InstallStatus): IconName {
     case 'serviceDown':
       return 'cpu'
     case 'cloud':
-      return 'cloud'
+      return 'brain'
     case 'incompatible':
       return 'alertTriangle'
     default:

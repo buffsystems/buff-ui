@@ -284,7 +284,13 @@ export interface McpRequest {
 }
 
 export interface WebSearchRequest {
+  /** Providers to pick from — when the machine asks which one. */
   providers: { id: string; name: string }[]
+  /**
+   * Who will search, in words (#1000) — when the machine only asks whether to search at all:
+   * «Exa, Parallel». Then there is nothing to pick, and «allow» is the whole answer.
+   */
+  via?: string
 }
 
 export type Dock =

@@ -33,8 +33,8 @@ export const S = defineStrings({
   },
   'buffcode.startTitle': { ru: 'Чем помочь?', en: 'What can I help with?' },
   'buffcode.startLead': {
-    ru: 'Агент пишет код, рисует картинки и работает с файлами в вашем облаке.',
-    en: 'The agent writes code, draws pictures and works with files in your cloud.',
+    ru: 'Агент пишет код, рисует картинки и работает с вашими файлами.',
+    en: 'The agent writes code, draws pictures and works with your files.',
   },
   'buffcode.starters': { ru: 'С чего начать', en: 'Where to start' },
   'buffcode.starterLogo': {
@@ -55,14 +55,14 @@ export const S = defineStrings({
   'buffcode.projects': { ru: 'Проекты', en: 'Projects' },
   'buffcode.noProjects': { ru: 'Нет открытых проектов', en: 'No projects open' },
   'buffcode.noProjectsText': {
-    ru: 'Проекты появляются здесь, когда вы открываете их в Buff Code на компьютере.',
-    en: 'Projects appear here once you open them in Buff Code on the computer.',
+    ru: 'Создайте проект здесь или откройте папку — либо откройте проект в Buff Code на компьютере.',
+    en: 'Make a project here or open a folder — or open one in Buff Code on the computer.',
   },
   // #964: a cloud machine has no computer to open a project on; its home folder is its project.
   'buffcode.noProjectsCloud': { ru: 'Проектов пока нет', en: 'No projects yet' },
   'buffcode.noProjectsCloudText': {
-    ru: 'У облачной машины есть домашняя папка — она появится здесь как проект, когда машина поднимется.',
-    en: 'A cloud machine has a home folder — it shows up here as a project once the machine is up.',
+    ru: 'Ваша домашняя папка появится здесь как проект, как только Buff будет готов к работе.',
+    en: 'Your home folder shows up here as a project once Buff is ready.',
   },
   'buffcode.sessionsCount': { ru: 'чатов: {n}', en: 'chats: {n}' },
   'buffcode.sessions': { ru: 'Чаты', en: 'Chats' },
@@ -73,8 +73,8 @@ export const S = defineStrings({
     en: 'Start the first one — from the phone, the window or the console.',
   },
   'buffcode.noSessionsCloudText': {
-    ru: 'Начните первую — агент работает на вашей облачной машине.',
-    en: 'Start the first one — the agent works on your cloud machine.',
+    ru: 'Начните первый — Buff доступен с телефона, из браузера и с компьютера.',
+    en: 'Start the first one — Buff is there from the phone, the browser and the computer.',
   },
   'buffcode.searchSessions': { ru: 'Поиск по чатам', en: 'Search chats' },
   'buffcode.noResults': { ru: 'Ничего не найдено', en: 'Nothing found' },
@@ -361,6 +361,13 @@ export const S = defineStrings({
   'buffcode.sayFailed': { ru: 'Ответ не завершён', en: 'The answer did not finish' },
   // Projects of a cloud machine (#972: PR-01…PR-03), in the web client's words.
   'buffcode.projectNew': { ru: 'Новый проект', en: 'New project' },
+  'buffcode.openFolder': { ru: 'Открыть папку', en: 'Open a folder' },
+  'buffcode.moveToProject': { ru: 'Перенести в проект', en: 'Move to a project' },
+  'buffcode.folderHome': { ru: 'Домашняя папка', en: 'Home folder' },
+  'buffcode.folderUp': { ru: 'На уровень выше', en: 'Up one level' },
+  'buffcode.foldersNone': { ru: 'Папок нет', en: 'No folders' },
+  'buffcode.folderPick': { ru: 'Выберите папку', en: 'Choose a folder' },
+  'buffcode.folderChoose': { ru: 'Открыть «{name}» как проект', en: 'Open “{name}” as a project' },
   'buffcode.projectNewLead': {
     ru: 'Проект — папка для чатов об одном деле: у них общие файлы, инструкции и память.',
     en: 'A project is a folder for the chats on one matter: they share files, instructions and memory.',
@@ -435,6 +442,7 @@ export const S = defineStrings({
   'buffcode.webSearchEnable': { ru: 'Разрешить поиск', en: 'Enable search' },
   'buffcode.webSearchDisable': { ru: 'Без поиска', en: 'No search' },
   'buffcode.webSearchEmpty': { ru: 'Провайдеров поиска нет', en: 'No search providers' },
+  'buffcode.webSearchVia': { ru: 'Поиск через {names}', en: 'Search via {names}' },
   'buffcode.noChanges': { ru: 'Незакоммиченных изменений нет', en: 'No uncommitted changes' },
   'buffcode.filesChanged': { ru: 'файлов: {n}', en: '{n} files' },
   'buffcode.openFile': { ru: 'Открыть файл', en: 'Open file' },

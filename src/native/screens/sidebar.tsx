@@ -11,7 +11,7 @@ import '../strings/plugins.ts'
 import '../strings/memory.ts'
 import '../strings/sidebar.ts'
 import { useState } from 'react'
-import { Pressable, ScrollView, View, type ViewStyle } from 'react-native'
+import { Pressable, ScrollView, View } from 'react-native'
 import { Avatar } from '../Avatar.tsx'
 import { Badge, StatusDot } from '../Badge.tsx'
 import { Button, IconButton } from '../Button.tsx'
@@ -19,6 +19,8 @@ import { Icon } from '../Icon.tsx'
 import type { IconName } from '../icons.ts'
 import type { Install } from '../model.ts'
 import { Text } from '../Text.tsx'
+import { DrawerRow, Heading, Note, SessionMark } from './sidebar-parts.tsx'
+import { DrawerAccount, StartDrawerPart, type StartRecent } from './sidebar-start.tsx'
 import { useT, useTheme } from '../theme.tsx'
 import { KIND_ICON as PROJECT_ICON, KIND_LABEL as PROJECT_LABEL } from './cabinet/project-pick.tsx'
 import type { ProjectRef } from './cabinet/model.ts'
@@ -78,141 +80,16 @@ export type SidebarContent =
       place?:
         'projects' | 'automations' | 'workflows' | 'setup' | 'memory' | 'connections' | 'plugins'
     }
+  | {
+      /** The start screen's drawer (#994): the chats of Buff and of the computers, newest first. */
+      kind: 'start'
+      recents: StartRecent[]
+      signedIn: boolean
+      loading?: boolean
+    }
 
 /** How many recent chats the drawer lists before «Все чаты». */
 const RECENTS_SHOWN = 5
-
-/** One row of the drawer: an icon or avatar, a label, a badge or mark; `active` is the current place. */
-function DrawerRow({
-  leading,
-  icon,
-  label,
-  caption,
-  trailing,
-  aside,
-  expanded,
-  active = false,
-  strong = false,
-  indent = false,
-  onPress,
-}: {
-  leading?: React.ReactNode
-  icon?: IconName
-  label: string
-  /** A second line under the label, muted. */
-  caption?: string
-  trailing?: React.ReactNode
-  /** A button of its own beside the row (#952): outside the row's press area, never nested in it. */
-  aside?: React.ReactNode
-  /** The row opens and closes what is under it: told to a screen reader. */
-  expanded?: boolean
-  active?: boolean
-  /** The install the drawer is open on: named stronger, not highlighted. */
-  strong?: boolean
-  indent?: boolean
-  /** Without it the row is a plain label: a heading row whose `trailing` may hold a button. */
-  onPress?: () => void
-}) {
-  const theme = useTheme()
-  const c = theme.colors
-  const frame = (pressed: boolean): ViewStyle => ({
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.space(3),
-    minHeight: theme.touch,
-    paddingLeft: indent ? theme.space(10) : theme.space(4),
-    paddingRight: theme.space(3),
-    borderRadius: theme.radius.md,
-    backgroundColor: active ? c.accent : pressed ? c.muted : 'transparent',
-  })
-  const body = (
-    <>
-      {leading ??
-        (icon && (
-          <Icon name={icon} size={20} color={active ? c.accentForeground : c.mutedForeground} />
-        ))}
-      <View style={{ flex: 1 }}>
-        <Text
-          variant="label"
-          numberOfLines={1}
-          style={{
-            color: active ? c.accentForeground : c.foreground,
-            ...(strong ? { fontWeight: '600' as const } : {}),
-          }}
-        >
-          {label}
-        </Text>
-        {caption && (
-          <Text variant="caption" tone="muted" numberOfLines={1}>
-            {caption}
-          </Text>
-        )}
-      </View>
-      {trailing}
-    </>
-  )
-  // A row that goes nowhere is no button — so a button in its `trailing` is not nested in one.
-  if (!onPress) return <View style={frame(false)}>{body}</View>
-  const row = (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ selected: active }}
-      aria-expanded={expanded}
-      onPress={onPress}
-      style={({ pressed }) => [frame(pressed), aside ? { flex: 1 } : null]}
-    >
-      {body}
-    </Pressable>
-  )
-  if (!aside) return row
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', paddingRight: theme.space(3) }}>
-      {row}
-      {aside}
-    </View>
-  )
-}
-
-/** A line under an open project that is no row: its sessions are coming, or it has none. */
-function Note({ children }: { children: string }) {
-  const theme = useTheme()
-  return (
-    <Text
-      variant="caption"
-      tone="muted"
-      style={{ paddingLeft: theme.space(10), paddingVertical: theme.space(2) }}
-    >
-      {children}
-    </Text>
-  )
-}
-
-/** A running session pulses; one waiting for the person is marked. */
-function SessionMark({ session }: { session: SidebarSession }) {
-  if (session.running) return <StatusDot tone="info" pulse />
-  if (session.attention) return <StatusDot tone="crit" />
-  return null
-}
-
-function Heading({ children }: { children: string }) {
-  const theme = useTheme()
-  return (
-    <Text
-      variant="caption"
-      tone="muted"
-      style={{
-        paddingHorizontal: theme.space(4),
-        paddingTop: theme.space(4),
-        paddingBottom: 4,
-        textTransform: 'uppercase',
-        letterSpacing: 0.5,
-      }}
-    >
-      {children}
-    </Text>
-  )
-}
 
 export function SidebarDrawer({
   installs,
@@ -233,6 +110,10 @@ export function SidebarDrawer({
   onSettings,
   onAddInstall,
   onPickProject,
+  onSelectRecent,
+  onRegister,
+  account,
+  onAccount,
   onClose,
 }: {
   installs: Install[]
@@ -258,6 +139,13 @@ export function SidebarDrawer({
   onAddInstall: () => void
   /** Another project for the open section. */
   onPickProject?: () => void
+  /** A chat of the start drawer (#994): on which install, in which project. */
+  onSelectRecent?: (installId: string, projectId: string, sessionId: string) => void
+  /** A guest's «Создать аккаунт» in the start drawer. */
+  onRegister?: () => void
+  /** The account in the footer: who is signed in and their plan. */
+  account?: { login: string; caption?: string; anonymous?: boolean }
+  onAccount?: () => void
   onClose?: () => void
 }) {
   const t = useT()
@@ -312,7 +200,23 @@ export function SidebarDrawer({
               paddingBottom: theme.space(2),
             }}
           >
-            <Heading>{t('sidebar.installs')}</Heading>
+            {content?.kind === 'start' && (
+              <StartDrawerPart
+                recents={content.recents}
+                signedIn={content.signedIn}
+                {...(content.loading ? { loading: true } : {})}
+                onNewChat={onNewChat}
+                onSearch={onSearch}
+                onSelectRecent={onSelectRecent}
+                onRegister={onRegister}
+              />
+            )}
+            {/* The start drawer names them as the start screen does (review m1). */}
+            {installs.length > 0 && (
+              <Heading>
+                {t(content?.kind === 'start' ? 'start.computersHeading' : 'sidebar.installs')}
+              </Heading>
+            )}
             {installs.map((install) => {
               const live = install.status.kind === 'online'
               return (
@@ -484,6 +388,14 @@ export function SidebarDrawer({
             )}
           </ScrollView>
           <View style={{ borderTopWidth: 1, borderTopColor: c.border, padding: theme.space(2) }}>
+            {account && (
+              <DrawerAccount
+                login={account.login}
+                {...(account.caption ? { caption: account.caption } : {})}
+                {...(account.anonymous ? { anonymous: true } : {})}
+                onPress={onAccount}
+              />
+            )}
             <DrawerRow icon="inbox" label={t('sidebar.home')} onPress={onHome} />
             <DrawerRow
               icon="bell"
@@ -492,7 +404,11 @@ export function SidebarDrawer({
               onPress={onNotifications}
             />
             <DrawerRow icon="settings" label={t('sidebar.settings')} onPress={onSettings} />
-            <DrawerRow icon="plus" label={t('sidebar.addInstall')} onPress={onAddInstall} />
+            <DrawerRow
+              icon="plus"
+              label={t(content?.kind === 'start' ? 'start.connectComputer' : 'sidebar.addInstall')}
+              onPress={onAddInstall}
+            />
           </View>
         </View>
         <Pressable

@@ -31,6 +31,8 @@ export type PluginHostInput = {
   onRendered?: (height?: number) => void
   /** The plugin failed; the client shows the block as code instead. */
   onError?: (message: string) => void
+  /** Something went wrong that did not stop the plugin (a console error, a file not loaded). */
+  onProblem?: (message: string) => void
   /** Send `text` into the chat as the person's message. A rejection is told to the plugin. */
   onMessage: (text: string) => void | Promise<void>
   /** What the model should know with the next message; `undefined` clears it. */
@@ -124,6 +126,13 @@ export function createPluginHost(input: PluginHostInput): PluginHost {
     if (method === METHOD.error)
       return input.onError?.(
         (typeof params.message === 'string' ? params.message : 'error').slice(0, LIMITS.errorChars),
+      )
+    if (method === METHOD.problem)
+      return input.onProblem?.(
+        (typeof params.message === 'string' ? params.message : 'problem').slice(
+          0,
+          LIMITS.errorChars,
+        ),
       )
     if (method === METHOD.state) {
       const size = JSON.stringify(params.state ?? null).length

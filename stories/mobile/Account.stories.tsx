@@ -5,6 +5,7 @@ import {
   CloudStateScreen,
   CloudUsageScreen,
   CodeScreen,
+  DeleteAccountScreen,
   HomeScreen,
   NewSessionScreen,
   ProjectsScreen,
@@ -49,7 +50,17 @@ const { mode: _mode, ...session } = base
 const reading = cloud({ kind: 'online' }, { reading: true })
 const states: CloudState[] = ['waking', 'noSubscription', 'blocked', 'failed', 'silent']
 
-export const SignIn: Story = { render: () => <SignInScreen login="" password="" /> }
+export const SignIn: Story = {
+  render: () => (
+    <SignInScreen
+      login=""
+      password=""
+      onRegister={() => {}}
+      onForgot={() => {}}
+      onBack={() => {}}
+    />
+  ),
+}
 export const SignInFilled: Story = {
   render: () => <SignInScreen login="ivan.petrov" password="correct horse" onRegister={() => {}} />,
 }
@@ -92,11 +103,11 @@ export const CodeEnglish: Story = {
   globals: { locale: 'en' },
   render: () => <CodeScreen email="i***@example.com" sender="noreply@buff.systems" code="1234" />,
 }
+/** #994: the phone and the web register by e-mail and password — the login is the service's. */
 export const Register: Story = {
   render: () => (
     <RegisterScreen
       email=""
-      login=""
       password=""
       accepted={false}
       abroad={false}
@@ -305,3 +316,23 @@ export const UsageBlocked: Story = {
 }
 export const UsageLoading: Story = { render: () => <CloudUsageScreen loading /> }
 export const UsageFailed: Story = { render: () => <CloudUsageScreen failed /> }
+
+/** Удаление аккаунта (#764, Apple 5.1.1(v)): что удалится, оплаченные дни, код из письма. */
+export const DeleteAccount: Story = {
+  render: () => (
+    <DeleteAccountScreen until="28 декабря 2026 г." onSendCode={() => {}} onBack={() => {}} />
+  ),
+}
+export const DeleteAccountOwner: Story = {
+  render: () => (
+    <DeleteAccountScreen
+      error="Вы владелец организации «acme» — передайте её другому участнику или удалите в кабинете, затем удалите аккаунт."
+      onBack={() => {}}
+    />
+  ),
+}
+export const DeleteAccountCode: Story = {
+  render: () => (
+    <CodeScreen email="i***n@example.com" code="" deleting onResend={() => {}} onBack={() => {}} />
+  ),
+}

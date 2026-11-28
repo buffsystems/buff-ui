@@ -26,10 +26,21 @@ describe('the page of a frame', () => {
     locale: 'ru',
   })
 
-  it('lets nothing in or out: no source but the page itself and data', () => {
-    expect(FRAME_POLICY).toContain("default-src 'none'")
-    expect(FRAME_POLICY).not.toMatch(/https?:|\*|'self'/)
-    expect(FRAME_POLICY).not.toContain('connect-src')
+  it('lets a plugin load from any address but never leave its page', () => {
+    const allowed = (directive: string) =>
+      new RegExp(`(?:^|; )${directive} ([^;]*)`).exec(FRAME_POLICY)?.[1]?.split(' ') ?? []
+    for (const directive of [
+      'script-src',
+      'style-src',
+      'img-src',
+      'font-src',
+      'media-src',
+      'connect-src',
+      'worker-src',
+    ])
+      expect(allowed(directive)).toContain('*')
+    expect(FRAME_POLICY).toContain("form-action 'none'")
+    expect(FRAME_POLICY).toContain("base-uri 'none'")
     expect(page).toContain(`http-equiv="Content-Security-Policy" content="${FRAME_POLICY}"`)
   })
   it('puts the policy, the theme and the bridge before the view', () => {
@@ -154,6 +165,7 @@ function hostRig(over: Partial<Parameters<typeof createPluginHost>[0]> = {}) {
     height: vi.fn(),
     rendered: vi.fn(),
     error: vi.fn(),
+    problem: vi.fn(),
     message: vi.fn(),
     context: vi.fn(),
     link: vi.fn(() => true),
@@ -167,6 +179,7 @@ function hostRig(over: Partial<Parameters<typeof createPluginHost>[0]> = {}) {
     onHeight: calls.height,
     onRendered: calls.rendered,
     onError: calls.error,
+    onProblem: calls.problem,
     onMessage: calls.message,
     onContext: calls.context,
     onLink: calls.link,
@@ -208,8 +221,10 @@ describe("the client's side", () => {
     ])
     expect(rig.posted[1]!.params).toEqual(rig.state.block)
   })
-  it('reports height, a drawn block, an error and kept state', () => {
+  it('reports height, a drawn block, an error, a problem and kept state', () => {
     const rig = hostRig()
+    rig.say(PLUGIN_METHOD.problem, { message: 'console.error: no data' })
+    expect(rig.calls.problem).toHaveBeenCalledWith('console.error: no data')
     rig.say(PLUGIN_METHOD.size, { height: 211.2 })
     rig.say(PLUGIN_METHOD.size, { height: 'tall' })
     rig.say(PLUGIN_METHOD.rendered)
@@ -291,7 +306,9 @@ function bridgeRig(options: { native?: boolean } = {}) {
     },
   }
   const fromPlugin: unknown[] = []
+  const logged: unknown[][] = []
   const window: Record<string, unknown> = {
+    console: { error: (...values: unknown[]) => void logged.push(values) },
     addEventListener: (name: string, listener: (event: Record<string, unknown>) => void) =>
       void (listeners[name] ??= []).push(listener),
     parent: { postMessage: (message: unknown) => void fromPlugin.push(message) },
@@ -320,7 +337,16 @@ function bridgeRig(options: { native?: boolean } = {}) {
     updateContext: (text: string | null) => Promise<unknown>
     setState: (state: unknown) => void
   }
-  return { rig, buff: window.buff as Buff, root, pump, emit, fromPlugin }
+  return {
+    rig,
+    buff: window.buff as Buff,
+    root,
+    pump,
+    emit,
+    fromPlugin,
+    logged,
+    console: window.console as { error: (...values: unknown[]) => void },
+  }
 }
 
 describe.each([{ native: false }, { native: true }])(
@@ -392,6 +418,25 @@ describe.each([{ native: false }, { native: true }])(
       emit('error', { message: 'draw is not defined' })
       await pump()
       expect(rig.calls.error).toHaveBeenCalledWith('draw is not defined')
+    })
+    it('tells of what went wrong without stopping it: console errors, files not loaded, blocked requests', async () => {
+      const { rig, pump, emit, console, logged } = bridgeRig(options)
+      await pump()
+      console.error('WebGL', { lost: true })
+      emit('error', { target: { tagName: 'SCRIPT', src: 'https://cdn.example/three.js' } })
+      emit('securitypolicyviolation', { violatedDirective: 'img-src', blockedURI: 'ftp://x' })
+      await pump()
+      expect(rig.calls.problem.mock.calls).toEqual([
+        ['console.error: WebGL {"lost":true}'],
+        ['Could not load https://cdn.example/three.js'],
+        ['Blocked by the page policy: img-src ftp://x'],
+      ])
+      expect(rig.calls.error).not.toHaveBeenCalled()
+      // The page's own console still gets it.
+      expect(logged).toEqual([['WebGL', { lost: true }]])
+      for (let i = 0; i < PLUGIN_LIMITS.problems + 5; i++) console.error('again')
+      await pump()
+      expect(rig.calls.problem).toHaveBeenCalledTimes(PLUGIN_LIMITS.problems)
     })
   },
 )

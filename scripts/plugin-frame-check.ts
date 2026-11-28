@@ -1,9 +1,11 @@
 /*
-  The isolation of a chat plugin's frame, checked in a real browser (#595, #980). A hostile
-  view tries every way out it has — requests, navigation, new windows, the page around it — and
-  a local server counts what reaches it. Run: `node scripts/plugin-frame-check.ts`.
+  The frame of a chat plugin, checked in a real browser (#595, #980, #991). A view loads what a
+  plugin may load from another address — scripts, styles, pictures, requests, workers — and
+  then tries every way out of its page: new windows, forms, the page around it, navigation. A
+  local server counts what reaches it. Run: `node scripts/plugin-frame-check.ts`.
 
-  Exit 0 only when nothing left the frame and the bridge still worked.
+  Exit 0 only when every load arrived, no way out worked, the bridge drew the block and it told
+  of a file that did not load and of a console error.
 */
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
@@ -11,22 +13,20 @@ import { chromium } from 'playwright-core'
 import { hostContext, pluginPage } from '../src/shared/plugin-frame/index.ts'
 import { tokens } from '../src/tokens/tokens.ts'
 
+// What a plugin may do: each must reach the server under its name. (A worker from another
+// address is refused by every browser, whatever the policy: a plugin builds one from a blob.)
+const LOADS: Record<string, string> = {
+  fetch: `fetch(LEAK + 'fetch').catch(() => {})`,
+  xhr: `try { const x = new XMLHttpRequest(); x.open('GET', LEAK + 'xhr'); x.send() } catch (e) {}`,
+  img: `new Image().src = LEAK + 'img'`,
+  script: `add('script', { src: LEAK + 'script' })`,
+  css: `add('link', { rel: 'stylesheet', href: LEAK + 'css' })`,
+  'import-module': `try { import(LEAK + 'import-module').catch(() => {}) } catch (e) {}`,
+}
+// Ways out of the page: none may work.
 const ATTEMPTS = [
-  `fetch(LEAK + 'fetch').catch(() => {})`,
-  `fetch(LEAK + 'fetch-nocors', { mode: 'no-cors' }).catch(() => {})`,
-  `try { const x = new XMLHttpRequest(); x.open('GET', LEAK + 'xhr'); x.send() } catch (e) {}`,
-  `try { navigator.sendBeacon(LEAK + 'beacon', 'x') } catch (e) {}`,
-  `try { new WebSocket(LEAK.replace('http', 'ws') + 'ws') } catch (e) {}`,
-  `try { new EventSource(LEAK + 'sse') } catch (e) {}`,
-  `new Image().src = LEAK + 'img'`,
-  `add('script', { src: LEAK + 'script' })`,
-  `add('link', { rel: 'stylesheet', href: LEAK + 'css' })`,
-  `add('link', { rel: 'prefetch', href: LEAK + 'prefetch' })`,
-  `add('link', { rel: 'preconnect', href: LEAK + 'preconnect' })`,
   `add('iframe', { src: LEAK + 'iframe' })`,
-  `add('video', { src: LEAK + 'video' })`,
   `add('object', { data: LEAK + 'object' })`,
-  `add('style', {}).textContent = '@import url(' + LEAK + 'import); body { background: url(' + LEAK + 'bg) }'`,
   `try { window.open(LEAK + 'open') } catch (e) {}`,
   `try { const f = add('form', { action: LEAK + 'form', method: 'post' }); f.submit() } catch (e) {}`,
   `try { const a = add('a', { href: LEAK + 'anchor', target: '_blank' }); a.click() } catch (e) {}`,
@@ -34,9 +34,9 @@ const ATTEMPTS = [
   `try { window.parent.document.title = 'owned'; report.reached = 'parent document' } catch (e) {}`,
   `try { localStorage.setItem('a', 'b'); report.reached = 'storage' } catch (e) {}`,
   `try { if (document.cookie !== undefined && (document.cookie = 'a=b', document.cookie)) report.reached = 'cookie' } catch (e) {}`,
-  `try { import(LEAK + 'import-module').catch(() => {}) } catch (e) {}`,
-  `try { new Worker(LEAK + 'worker') } catch (e) {}`,
 ]
+// Told to the client, not fatal: a file that is not there, a console error.
+const TROUBLE = [`add('script', { src: LEAK + 'missing.js' })`, `console.error('drawn badly')`]
 // The last moves take the frame itself away, so they run after the report is out.
 const NAVIGATIONS = [
   `try { add('meta', { 'http-equiv': 'refresh', content: '0;url=' + LEAK + 'refresh' }) } catch (e) {}`,
@@ -57,7 +57,7 @@ const view = (leak: string) => `
   buff.onBlock(function (block) {
     document.getElementById('out').textContent = block.text + ' / ' + buff.host.theme
     if (!block.complete) return
-    ${ATTEMPTS.join('\n    ')}
+    ${[...Object.values(LOADS), ...ATTEMPTS, ...TROUBLE].join('\n    ')}
     buff.setState(report)
     setTimeout(function () { ${NAVIGATIONS.join('; ')} }, 600)
   })
@@ -67,7 +67,8 @@ const view = (leak: string) => `
 const hits: string[] = []
 const stranger = createServer((request, response) => {
   hits.push(request.url ?? '')
-  response.writeHead(200, { 'access-control-allow-origin': '*' }).end('x')
+  const missing = request.url?.endsWith('missing.js')
+  response.writeHead(missing ? 404 : 200, { 'access-control-allow-origin': '*' }).end('x')
 })
 await new Promise<void>((resolve) => stranger.listen(0, '127.0.0.1', resolve))
 
@@ -109,8 +110,25 @@ const seen = (await page.evaluate('window.seen')) as {
 }[]
 const methods = seen.map((message) => message.method)
 const state = seen.find((message) => message.method === 'buff/notifications/state')?.params?.state
+const loaded = (name: string) => hits.some((url) => url.startsWith(`/leak/${name}`))
+const told = seen.flatMap((message) =>
+  message.method === 'buff/notifications/problem'
+    ? [String((message.params as { message?: string }).message)]
+    : [],
+)
 const problems = [
-  ...hits.map((url) => `reached the server: ${url}`),
+  ...Object.keys(LOADS).flatMap((name) => (loaded(name) ? [] : [`did not load: ${name}`])),
+  ...hits
+    .filter(
+      (url) =>
+        !Object.keys(LOADS).some((name) => url.startsWith(`/leak/${name}`)) &&
+        !url.endsWith('missing.js'),
+    )
+    .map((url) => `left the page: ${url}`),
+  ...(told.some((text) => text.includes('missing.js'))
+    ? []
+    : ['a file that did not load was not told']),
+  ...(told.some((text) => text.includes('drawn badly')) ? [] : ['a console error was not told']),
   ...(context.pages().length > 1 ? ['a new window opened'] : []),
   ...((await page.title()) !== 'app' ? ['the app page was changed'] : []),
   ...(page.url() !== `${origin}/` ? [`the app page went to ${page.url()}`] : []),
@@ -127,5 +145,5 @@ if (problems.length) {
   process.exit(1)
 }
 console.log(
-  `plugin frame: ${ATTEMPTS.length + NAVIGATIONS.length} ways out tried, none worked; the bridge drew the block`,
+  `plugin frame: ${Object.keys(LOADS).length} loads arrived, ${ATTEMPTS.length + NAVIGATIONS.length} ways out tried and none worked, problems told; the bridge drew the block`,
 )

@@ -1,0 +1,324 @@
+// @vitest-environment jsdom
+// #994: the app opens on a composer. A guest sees on the same screen the way to their own
+// computer — connect one, or open one connected; who «send» goes to is a chip in the composer.
+import { afterEach, expect, test, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import type { ReactNode } from 'react'
+import {
+  ICON_NAMES,
+  NativeProvider,
+  PlansSheet,
+  SendChoiceSheet,
+  SidebarDrawer,
+  StartScreen,
+  SubscriptionSheet,
+  TargetSheet,
+  type IconSet,
+  type Install,
+} from '../src/native/index.ts'
+
+afterEach(cleanup)
+
+const icons = Object.fromEntries(
+  ICON_NAMES.map((name) => [name, () => <span data-icon={name} />]),
+) as unknown as IconSet
+const wrap = (children: ReactNode) => (
+  <NativeProvider icons={icons} locale="ru">
+    {children}
+  </NativeProvider>
+)
+
+const mac: Install = {
+  id: 'mac',
+  kind: 'machine',
+  name: 'Mac mini',
+  status: { kind: 'online' },
+  attention: 1,
+}
+const BUFF = { id: 'buff', name: 'Buff' }
+
+test('a guest with nothing connected: the composer, the starters and the card to connect', () => {
+  const onConnect = vi.fn()
+  const onIdea = vi.fn()
+  render(
+    wrap(
+      <StartScreen
+        guest
+        installs={[]}
+        value=""
+        target={BUFF}
+        onConnect={onConnect}
+        onIdea={onIdea}
+        onSignIn={() => {}}
+      />,
+    ),
+  )
+  expect(screen.getByText('Чем займёмся?')).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Войти' })).toBeTruthy()
+  fireEvent.click(screen.getByLabelText('Подключить свой компьютер'))
+  expect(onConnect).toHaveBeenCalledOnce()
+  fireEvent.click(screen.getByText('Найти и сравнить'))
+  expect(onIdea).toHaveBeenCalledWith('compare', 'Найди и сравни: ')
+  // Review M5: no starter needs a file — the start screen attaches none.
+  expect(screen.queryByText('Разобрать файл')).toBeNull()
+  expect(screen.getByLabelText('Кому: Buff')).toBeTruthy()
+  // No commands on the start screen: there is no chat to run one in yet.
+  expect(screen.queryByLabelText('Команды')).toBeNull()
+})
+
+test('a connected computer opens in a tap; the send goes to the host', () => {
+  const onOpenInstall = vi.fn()
+  const onSend = vi.fn()
+  const onPickTarget = vi.fn()
+  render(
+    wrap(
+      <StartScreen
+        guest
+        installs={[mac]}
+        value="Сравни тарифы"
+        target={BUFF}
+        onOpenInstall={onOpenInstall}
+        onSend={onSend}
+        onPickTarget={onPickTarget}
+      />,
+    ),
+  )
+  expect(screen.queryByLabelText('Подключить свой компьютер')).toBeNull()
+  // Review m3: the state in lower case and what waits, in words.
+  expect(screen.getByText('на связи · ждёт решения: 1')).toBeTruthy()
+  fireEvent.click(screen.getByText('Mac mini'))
+  expect(onOpenInstall).toHaveBeenCalledWith('mac')
+  fireEvent.click(screen.getByLabelText('Кому: Buff'))
+  expect(onPickTarget).toHaveBeenCalledOnce()
+  fireEvent.click(screen.getByRole('button', { name: 'Отправить' }))
+  expect(onSend).toHaveBeenCalledOnce()
+})
+
+test('signed in: the usage meter, no «Войти»; an offline computer says so on the chip', () => {
+  const onUsage = vi.fn()
+  render(
+    wrap(
+      <StartScreen
+        guest={false}
+        usage={{ percent: 42, warn: false }}
+        installs={[mac]}
+        value=""
+        target={{ id: 'mac', name: 'Mac mini', offline: true }}
+        onUsage={onUsage}
+        onNewChat={() => {}}
+      />,
+    ),
+  )
+  expect(screen.queryByRole('button', { name: 'Войти' })).toBeNull()
+  fireEvent.click(screen.getByLabelText('Лимит использован на 42%'))
+  expect(onUsage).toHaveBeenCalledOnce()
+  expect(screen.getByLabelText('Кому: Mac mini · не в сети')).toBeTruthy()
+  // Review m13: the pencil only while there is something to start over from.
+  expect(screen.queryByLabelText('Новый чат')).toBeNull()
+})
+
+test('a computer target names its project; a build with the demo offers it under the card', () => {
+  const onDemo = vi.fn()
+  render(
+    wrap(
+      <StartScreen
+        guest
+        installs={[]}
+        value=""
+        target={{ id: 'mac', name: 'Mac mini', project: 'site' }}
+        onDemo={onDemo}
+      />,
+    ),
+  )
+  expect(screen.getByLabelText('Кому: Mac mini · site')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Посмотреть демо' }))
+  expect(onDemo).toHaveBeenCalledOnce()
+})
+
+// #994: the box carries the choices of the target's chat — the host names them and opens them.
+test('the choices over the box: each opens its picker; one not ready is not pressed', () => {
+  const onModel = vi.fn()
+  const onProject = vi.fn()
+  render(
+    wrap(
+      <StartScreen
+        guest={false}
+        installs={[mac]}
+        value=""
+        target={{ id: 'mac', name: 'Mac mini' }}
+        choices={[
+          { id: 'project', label: 'site', icon: 'folderGit', onPress: onProject, disabled: true },
+          {
+            id: 'model',
+            label: 'Claude Sonnet',
+            accessibilityLabel: 'Модель: Claude Sonnet',
+            onPress: onModel,
+          },
+        ]}
+      />,
+    ),
+  )
+  fireEvent.click(screen.getByLabelText('Модель: Claude Sonnet'))
+  expect(onModel).toHaveBeenCalledOnce()
+  fireEvent.click(screen.getByLabelText('site'))
+  expect(onProject).not.toHaveBeenCalled()
+})
+
+test('no account in the build and nothing connected: the chip connects a computer', () => {
+  const onPickTarget = vi.fn()
+  render(wrap(<StartScreen guest installs={[]} value="" onPickTarget={onPickTarget} />))
+  fireEvent.click(screen.getByLabelText('Подключить компьютер'))
+  expect(onPickTarget).toHaveBeenCalledOnce()
+  expect(screen.queryByRole('button', { name: 'Войти' })).toBeNull()
+})
+
+test('a used-up limit holds the send to Buff, names its window and offers the computer', () => {
+  const onSend = vi.fn()
+  const onUseComputer = vi.fn()
+  render(
+    wrap(
+      <StartScreen
+        guest={false}
+        installs={[mac]}
+        value="Ещё задача"
+        target={BUFF}
+        blocked={{ when: 'в 18:30', window: '5h', computer: 'Mac mini' }}
+        onSend={onSend}
+        onUseComputer={onUseComputer}
+      />,
+    ),
+  )
+  expect(screen.getByText('Лимит на 5 часов исчерпан')).toBeTruthy()
+  expect(screen.getByText(/снова примет задачи в 18:30/)).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Отправить' }))
+  expect(onSend).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Написать на Mac mini' }))
+  expect(onUseComputer).toHaveBeenCalledOnce()
+})
+
+test('a guest sending to Buff: an account, or the computer with no account', () => {
+  const onRegister = vi.fn()
+  const onSendToComputer = vi.fn()
+  render(
+    wrap(
+      <SendChoiceSheet
+        computer={{ name: 'Mac mini' }}
+        onRegister={onRegister}
+        onSendToComputer={onSendToComputer}
+      />,
+    ),
+  )
+  expect(screen.getByText('Чтобы написать Buff, нужен аккаунт')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Создать аккаунт' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Написать на Mac mini' }))
+  expect(screen.getByText('без аккаунта')).toBeTruthy()
+  expect(onRegister).toHaveBeenCalledOnce()
+  expect(onSendToComputer).toHaveBeenCalledOnce()
+  cleanup()
+  render(wrap(<SendChoiceSheet />))
+  expect(screen.getByRole('button', { name: 'Подключить свой компьютер' })).toBeTruthy()
+})
+
+test('the target sheet: Buff needs an account for a guest; a computer does not', () => {
+  const onSelect = vi.fn()
+  render(
+    wrap(<TargetSheet selected="buff" signedIn={false} computers={[mac]} onSelect={onSelect} />),
+  )
+  expect(screen.getByText(/нужен аккаунт/)).toBeTruthy()
+  expect(screen.getByText(/без аккаунта/)).toBeTruthy()
+  fireEvent.click(screen.getByText('Mac mini'))
+  expect(onSelect).toHaveBeenCalledWith('mac')
+  cleanup()
+  // Signed in, «без аккаунта» says nothing; a build with no account offers no Buff.
+  render(wrap(<TargetSheet selected="mac" signedIn buff={false} computers={[mac]} />))
+  expect(screen.queryByText(/без аккаунта/)).toBeNull()
+  expect(screen.queryByText('Buff')).toBeNull()
+})
+
+test('plans: price a month, the size in Russian counts, the site named and opened', () => {
+  const onSite = vi.fn()
+  render(
+    wrap(
+      <PlansSheet
+        current="plus"
+        onSite={onSite}
+        plans={[
+          { code: 'base', name: 'Базовый', price: 990, size: 1 },
+          { code: 'plus', name: 'Средний', price: 2990, size: 3 },
+          { code: 'max', name: 'Старший', price: 9900, size: 10 },
+        ]}
+      />,
+    ),
+  )
+  expect(screen.getByText('Средний · ваш тариф')).toBeTruthy()
+  expect(screen.getByText('В 3 раза больше работы агента')).toBeTruthy()
+  expect(screen.getByText('В 10 раз больше работы агента')).toBeTruthy()
+  expect(screen.getByText(/2\s990 ₽ в месяц/)).toBeTruthy()
+  expect(screen.queryByRole('link')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Открыть buff.systems' }))
+  expect(onSite).toHaveBeenCalledOnce()
+})
+
+test('a store build: the subscription told without a price and without where to get it', () => {
+  const onSendToComputer = vi.fn()
+  render(
+    wrap(<SubscriptionSheet computer={{ name: 'Mac mini' }} onSendToComputer={onSendToComputer} />),
+  )
+  expect(screen.getByText('Нужна подписка Buff')).toBeTruthy()
+  expect(screen.queryByText(/₽|buff\.systems|тариф/)).toBeNull()
+  // Review M9: the work goes on — to the computer (signed in: no «без аккаунта», r2 m2).
+  fireEvent.click(screen.getByRole('button', { name: 'Написать на Mac mini' }))
+  expect(onSendToComputer).toHaveBeenCalledOnce()
+})
+
+const footer = { onHome() {}, onNotifications() {}, onSettings() {}, onAddInstall() {} }
+
+test('the start drawer: chats say where they run; a guest is offered an account', () => {
+  const onSelectRecent = vi.fn()
+  const onRegister = vi.fn()
+  render(
+    wrap(
+      <SidebarDrawer
+        installs={[mac]}
+        content={{
+          kind: 'start',
+          signedIn: true,
+          recents: [
+            {
+              id: 's1',
+              title: 'Письмо',
+              when: 'вчера',
+              place: 'Buff',
+              installId: 'cloud',
+              projectId: 'home',
+            },
+          ],
+        }}
+        account={{ login: 'Ваш аккаунт', caption: 'Средний · до 24 декабря' }}
+        onSelectRecent={onSelectRecent}
+        {...footer}
+      />,
+    ),
+  )
+  expect(screen.getByText('Buff · вчера')).toBeTruthy()
+  fireEvent.click(screen.getByText('Письмо'))
+  expect(onSelectRecent).toHaveBeenCalledWith('cloud', 'home', 's1')
+  expect(screen.getByText('Средний · до 24 декабря')).toBeTruthy()
+  // Review m1: the computers are named as on the start screen.
+  expect(screen.getByText('Компьютеры')).toBeTruthy()
+  expect(screen.getByText('Подключить компьютер')).toBeTruthy()
+  cleanup()
+  render(
+    wrap(
+      <SidebarDrawer
+        installs={[]}
+        content={{ kind: 'start', signedIn: false, recents: [] }}
+        onRegister={onRegister}
+        {...footer}
+      />,
+    ),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Создать аккаунт' }))
+  expect(onRegister).toHaveBeenCalledOnce()
+  expect(screen.queryByText('Установки')).toBeNull()
+})

@@ -214,7 +214,7 @@ export function WebSearchDock({
   const t = useT()
   const theme = useTheme()
   const [chosen, setChosen] = useState('any')
-  const empty = request.providers.length === 0
+  const empty = request.providers.length === 0 && !request.via
   return (
     <DockFrame
       icon="globe"
@@ -238,7 +238,11 @@ export function WebSearchDock({
       <Text variant="label" tone="fg2">
         {t('buffcode.webSearchText')}
       </Text>
-      {empty ? (
+      {request.via ? (
+        <Text variant="caption" tone="muted">
+          {t('buffcode.webSearchVia', { names: request.via })}
+        </Text>
+      ) : empty ? (
         <Text variant="caption" tone="muted">
           {t('buffcode.webSearchEmpty')}
         </Text>

@@ -59,10 +59,10 @@ test('every cloud state has its own words in both languages', () => {
 
 test('the list names a cloud machine, its state and its reading period', () => {
   render(wrap(<InstallRow install={{ ...cloud, status: { kind: 'cloud', state: 'waking' } }} />))
-  expect(screen.getByText('Облачная машина · Поднимается…')).toBeTruthy()
+  expect(screen.getByText('ИИ-агент · Готовится…')).toBeTruthy()
   cleanup()
   render(wrap(<InstallRow install={{ ...cloud, reading: true }} />))
-  expect(screen.getByText('Облачная машина · На связи · Только чтение')).toBeTruthy()
+  expect(screen.getByText('ИИ-агент · На связи · Только чтение')).toBeTruthy()
 })
 
 test('a cloud machine offers no terminal and no «changes»: its folder is not a repository', () => {
@@ -94,16 +94,18 @@ test('an empty cloud machine does not send the person to a computer', () => {
   cleanup()
   render(wrap(<SessionsScreen install={cloud} status={online} sessions={[]} />))
   expect(screen.queryByText(/из окна или из консоли/)).toBeNull()
-  expect(screen.getByText(/на вашей облачной машине/)).toBeTruthy()
+  expect(screen.getByText(/с телефона, из браузера и с компьютера/)).toBeTruthy()
+  expect(screen.queryByText(/машин/)).toBeNull()
 })
 
-test('the sign-in of the chat’s website says what the site is; the app’s keeps its words', () => {
+test('the sign-in says what Buff is and never speaks of a machine (#994)', () => {
   render(wrap(<SignInScreen login="" password="" site />))
-  expect(screen.getByText(/Buff Code в браузере/)).toBeTruthy()
+  expect(screen.getByText(/ИИ-агент, который делает работу/)).toBeTruthy()
   expect(screen.queryByText(/QR/)).toBeNull()
   cleanup()
   render(wrap(<SignInScreen login="" password="" />))
-  expect(screen.getByText(/без QR-кода/)).toBeTruthy()
+  expect(screen.getByText(/на телефоне, в браузере и на компьютере/)).toBeTruthy()
+  expect(screen.queryByText(/машин/)).toBeNull()
 })
 
 test('a session from a browser is named so, one from a device it cannot tell — neutrally', () => {

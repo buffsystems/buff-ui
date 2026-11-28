@@ -8,6 +8,8 @@ export const S = defineStrings({
     en: 'A chat plugin draws a block of an answer as a visual — a chart, a diagram, a board. To get a new one, open Self-setup and say what you want to see: the agent makes the plugin, tests it and shows you.',
   },
   'plugins.builtin': { ru: 'Встроенные', en: 'Built in' },
+  'plugins.draft': { ru: 'Черновики — ещё не сохранены', en: 'Drafts — not saved yet' },
+  'plugins.change': { ru: 'Изменить с ИИ', en: 'Change with AI' },
   'plugins.user': { ru: 'Ваши — во всех проектах', en: 'Yours — in all projects' },
   'plugins.local': { ru: 'Ваши — только в этом проекте', en: 'Yours — in this project only' },
   'plugins.on': { ru: 'Включён', en: 'On' },

@@ -55,7 +55,7 @@ test('every footer row of the drawer answers a tap (#696)', () => {
       />,
     ),
   )
-  for (const label of ['Домой', 'Уведомления', 'Настройки', 'Добавить установку'])
+  for (const label of ['Главная', 'Уведомления', 'Настройки', 'Добавить установку'])
     fireEvent.click(screen.getByText(label))
   expect(pressed).toEqual(['home', 'notifications', 'settings', 'add'])
 })

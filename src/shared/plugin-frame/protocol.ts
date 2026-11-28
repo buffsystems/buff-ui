@@ -28,6 +28,11 @@ export const METHOD = {
   rendered: 'buff/notifications/rendered',
   /** Plugin → client: the plugin failed. */
   error: 'buff/notifications/error',
+  /**
+   * Plugin → client: something went wrong that did not stop the plugin — a console error, a
+   * file that did not load, a blocked request (#991). A test counts these as failures.
+   */
+  problem: 'buff/notifications/problem',
   /** Plugin → client: what to give back if the frame is built again (a scrolled-away answer). */
   state: 'buff/notifications/state',
 } as const
@@ -38,6 +43,8 @@ export const LIMITS = {
   contextChars: 8000,
   stateChars: 64 * 1024,
   errorChars: 2000,
+  /** Problems one page tells about; past these it falls silent. */
+  problems: 20,
 }
 
 export type Theme = 'light' | 'dark'

@@ -281,12 +281,15 @@ export function SessionsScreen({
 export function SessionActionsSheet({
   session,
   onRename,
+  onMove,
   onExport,
   onDelete,
   onClose,
 }: {
   session: BcSession
   onRename?: () => void
+  /** Into a project — a new one too (#999: «Сделать проектом» for a chat outside projects). */
+  onMove?: () => void
   onExport?: () => void
   onDelete?: () => void
   onClose?: () => void
@@ -296,6 +299,7 @@ export function SessionActionsSheet({
     <Sheet title={session.title} onClose={onClose}>
       <RowGroup>
         {onRename && <Row icon="pencil" title={t('common.rename')} onPress={onRename} />}
+        {onMove && <Row icon="folderGit" title={t('buffcode.moveToProject')} onPress={onMove} />}
         {onExport && <Row icon="download" title={t('buffcode.actExport')} onPress={onExport} />}
         {onDelete && <Row icon="trash" title={t('common.delete')} onPress={onDelete} destructive />}
       </RowGroup>

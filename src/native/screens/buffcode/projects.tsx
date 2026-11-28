@@ -205,7 +205,19 @@ export function ProjectsScreen({
                   title={t('buffcode.projects')}
                   count={projects.length}
                   action={
-                    onSort && <ProjectSortButton sort={sort} onPress={() => setSorting(true)} />
+                    // «Новый проект» stands by the heading, as with the market's leaders (#999).
+                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                      {onSort && <ProjectSortButton sort={sort} onPress={() => setSorting(true)} />}
+                      {onNewProject && (
+                        <IconButton
+                          icon="plus"
+                          size="sm"
+                          label={t('buffcode.projectNew')}
+                          disabled={!live}
+                          onPress={onNewProject}
+                        />
+                      )}
+                    </View>
                   }
                 />
                 <Gutter>
@@ -227,7 +239,8 @@ export function ProjectsScreen({
                       {t('buffcode.noCloudProjects')}
                     </Text>
                   )}
-                  {onNewProject && (
+                  {/* An empty list is where a first project is made (#999). */}
+                  {onNewProject && projects.length === 0 && (
                     <Button
                       variant="outline"
                       block
@@ -239,7 +252,7 @@ export function ProjectsScreen({
                     </Button>
                   )}
                   {/* How projects get here — on a computer; a cloud machine (#964) has none. */}
-                  {!install.cloud && (
+                  {!install.cloud && projects.length === 0 && (
                     <Text variant="caption" tone="muted">
                       {t('buffcode.noProjectsText')}
                     </Text>

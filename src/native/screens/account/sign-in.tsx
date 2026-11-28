@@ -145,6 +145,7 @@ export function CodeScreen({
   onNewPassword,
   onResend,
   resendIn = 0,
+  deleting = false,
 }: {
   /** Where the code went, as the server shows it (masked). */
   email?: string
@@ -163,12 +164,14 @@ export function CodeScreen({
   onResend?: () => void
   /** Seconds before the code can be sent again; 0 — now. */
   resendIn?: number
+  /** The code deletes the account (#764): its own title, the red «Удалить аккаунт». */
+  deleting?: boolean
 }) {
   const t = useT()
   const ready = code.trim().length >= 4 && (newPassword === undefined || newPassword.length > 0)
   return (
     <Form
-      title={t('account.codeTitle')}
+      title={t(deleting ? 'account.deleteTitle' : 'account.codeTitle')}
       text={email ? t('account.codeText', { email }) : t('account.codeTextNoEmail')}
       error={error}
       onBack={onBack}
@@ -207,8 +210,20 @@ export function CodeScreen({
           />
         </Field>
       )}
-      <Button variant="primary" block loading={busy} disabled={!ready} onPress={onSubmit}>
-        {t(newPassword === undefined ? 'account.confirm' : 'account.setPassword')}
+      <Button
+        variant={deleting ? 'destructive' : 'primary'}
+        block
+        loading={busy}
+        disabled={!ready}
+        onPress={onSubmit}
+      >
+        {t(
+          deleting
+            ? 'account.delete'
+            : newPassword === undefined
+              ? 'account.confirm'
+              : 'account.setPassword',
+        )}
       </Button>
       {onResend && (
         <Button variant="ghost" block disabled={busy || resendIn > 0} onPress={onResend}>
@@ -267,8 +282,9 @@ export function ForgotScreen({
   )
 }
 
-/** A new account: the e-mail, a login, a password, the agreement and the consent to the
- *  transfer abroad; the code follows. */
+/** A new account: the e-mail, a password, the agreement and the consent to the transfer
+ *  abroad; the code follows. A login only where the client asks for one (#994: the service
+ *  makes one up when none is given). */
 export function RegisterScreen({
   email,
   login,
@@ -289,7 +305,8 @@ export function RegisterScreen({
   onBack,
 }: {
   email: string
-  login: string
+  /** The login field; absent — no field, the service makes the login up (#994). */
+  login?: string
   password: string
   /** The agreement checkbox: the server refuses a registration without it. */
   accepted: boolean
@@ -318,7 +335,7 @@ export function RegisterScreen({
   const [shown, setShown] = useState(false)
   const wrong = {
     email: !/^\S+@\S+\.\S+$/.test(email.trim()) ? t('account.needEmail') : undefined,
-    login: !login.trim() ? t('account.needLogin') : undefined,
+    login: login !== undefined && !login.trim() ? t('account.needLogin') : undefined,
     password: password.length < PASSWORD_MIN ? t('account.passwordRule') : undefined,
     consent: !(accepted && abroad) ? t('account.needConsent') : undefined,
   }
@@ -326,7 +343,12 @@ export function RegisterScreen({
   const said = <K extends keyof typeof wrong>(key: K) =>
     tried && wrong[key] ? { error: wrong[key] } : {}
   return (
-    <Form title={t('account.registerTitle')} error={error} onBack={onBack}>
+    <Form
+      title={t('account.registerTitle')}
+      text={t('account.registerText')}
+      error={error}
+      onBack={onBack}
+    >
       <Field label={t('account.email')} {...said('email')}>
         <Input
           icon="mail"
@@ -342,20 +364,22 @@ export function RegisterScreen({
           accessibilityLabel={t('account.email')}
         />
       </Field>
-      <Field label={t('account.newLogin')} hint={t('account.newLoginHint')} {...said('login')}>
-        <Input
-          icon="user"
-          value={login}
-          onChangeText={onLogin}
-          autoCapitalize="none"
-          autoCorrect={false}
-          autoComplete="username-new"
-          textContentType="username"
-          editable={!busy}
-          invalid={tried && !!wrong.login}
-          accessibilityLabel={t('account.newLogin')}
-        />
-      </Field>
+      {login !== undefined && (
+        <Field label={t('account.newLogin')} hint={t('account.newLoginHint')} {...said('login')}>
+          <Input
+            icon="user"
+            value={login}
+            onChangeText={onLogin}
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="username-new"
+            textContentType="username"
+            editable={!busy}
+            invalid={tried && !!wrong.login}
+            accessibilityLabel={t('account.newLogin')}
+          />
+        </Field>
+      )}
       <Field label={t('account.password')} hint={t('account.passwordRule')} {...said('password')}>
         <Input
           icon="lock"

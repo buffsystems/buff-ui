@@ -27,7 +27,9 @@ export function PickerSheet({
   emptyTitle,
   emptyText,
   loading = false,
+  actions = [],
   onSelect,
+  onAction,
   onClose,
 }: {
   title: string
@@ -38,7 +40,13 @@ export function PickerSheet({
   emptyText: string
   /** The list is on its way (#696): a skeleton, not the empty state. */
   loading?: boolean
+  /**
+   * What can be done besides picking (#999): «+ Новый проект», «Открыть папку» — over the list,
+   * there even while it is empty or loading.
+   */
+  actions?: { id: string; title: string; icon: IconName }[]
   onSelect?: (id: string) => void
+  onAction?: (id: string) => void
   onClose?: () => void
 }) {
   const t = useT()
@@ -49,6 +57,18 @@ export function PickerSheet({
     : items
   return (
     <Sheet title={title} onClose={onClose}>
+      {actions.length > 0 && (
+        <RowGroup>
+          {actions.map((action) => (
+            <Row
+              key={action.id}
+              icon={action.icon}
+              title={action.title}
+              onPress={() => onAction?.(action.id)}
+            />
+          ))}
+        </RowGroup>
+      )}
       {/* A short list is read at a glance: a search field over three rows is noise (CO-09). */}
       {items.length > SEARCH_FROM && (
         <Input

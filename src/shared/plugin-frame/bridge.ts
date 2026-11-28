@@ -15,6 +15,7 @@ export const BRIDGE_FUNCTION = `function (window, document) {
   var lastBlock = null
   var lastHeight = -1
   var touched = 0
+  var problems = 0
   var host = { theme: 'light', locale: 'en', styles: { variables: {} }, state: undefined }
 
   function post(message) {
@@ -35,6 +36,24 @@ export const BRIDGE_FUNCTION = `function (window, document) {
   function fail(error) {
     var text = String((error && error.message) || error)
     notify('buff/notifications/error', { message: text.slice(0, 2000) })
+  }
+  // What did not stop the plugin but is still wrong; a test fails on it.
+  function problem(text) {
+    if (++problems > 20) return
+    notify('buff/notifications/problem', { message: String(text).slice(0, 2000) })
+  }
+  function said(values) {
+    return Array.prototype.map
+      .call(values, function (value) {
+        if (value && value.message) return value.message
+        if (typeof value === 'string') return value
+        try {
+          return JSON.stringify(value)
+        } catch (error) {
+          return String(value)
+        }
+      })
+      .join(' ')
   }
 
   function applyHost(context) {
@@ -154,9 +173,28 @@ export const BRIDGE_FUNCTION = `function (window, document) {
   window.addEventListener('message', function (event) {
     if (!native && event.source === window.parent) receive(event.data)
   })
-  window.addEventListener('error', function (event) {
-    fail(event.error || event.message)
+  // Capture: a picture, a script or a style that did not load says so only on its own element.
+  window.addEventListener(
+    'error',
+    function (event) {
+      var target = event.target
+      if (target && target !== window && target.tagName) {
+        problem('Could not load ' + (target.src || target.href || target.tagName.toLowerCase()))
+        return
+      }
+      fail(event.error || event.message)
+    },
+    true,
+  )
+  window.addEventListener('securitypolicyviolation', function (event) {
+    problem('Blocked by the page policy: ' + event.violatedDirective + ' ' + (event.blockedURI || ''))
   })
+  var consoleError = window.console && window.console.error
+  if (consoleError)
+    window.console.error = function () {
+      problem('console.error: ' + said(arguments))
+      return consoleError.apply(window.console, arguments)
+    }
   window.addEventListener('unhandledrejection', function (event) {
     fail(event.reason)
   })

@@ -141,7 +141,9 @@ test('a build with accounts offers the sign-in on every card and names it on the
     if (i < 4) press('Дальше')
   }
   expect(done).toEqual(Array(5).fill('sign-in'))
-  expect(screen.getByText(/Или войдите в аккаунт — агент работает в облаке/)).toBeTruthy()
+  expect(
+    screen.getByText(/Или войдите в аккаунт — агент доступен с любого устройства/),
+  ).toBeTruthy()
 })
 
 test('the sign-in in English; a build without accounts does not offer it', () => {

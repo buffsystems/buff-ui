@@ -78,6 +78,8 @@ export interface PluginFrameProps {
   frameKey?: string
   /** The plugin drew a whole block without an error; `height` — its content's, CSS px. */
   onRendered?: (height?: number) => void
+  /** Something went wrong in the page that did not stop it: a console error, a file not loaded. */
+  onProblem?: (message: string) => void
   /** The plugin failed or its view did not load; `detail` is the reason as the plugin gave it. */
   onFailure?: (detail: string) => void
   /** What stands in place of a failed plugin; by default the block as code under a note. */
@@ -99,6 +101,7 @@ export function PluginFrame({
   host,
   frameKey,
   onRendered,
+  onProblem,
   onFailure,
   failure: failureView,
 }: PluginFrameProps) {
@@ -119,6 +122,7 @@ export function PluginFrame({
     plugin,
     frameKey,
     onRendered,
+    onProblem,
     onFailure,
     fonts: view?.fonts,
   })
@@ -130,6 +134,7 @@ export function PluginFrame({
     plugin,
     frameKey,
     onRendered,
+    onProblem,
     onFailure,
     fonts: view?.fonts,
   }
@@ -193,6 +198,7 @@ export function PluginFrame({
           live.current.onRendered?.(px)
         },
         onError: fail,
+        onProblem: (message) => live.current.onProblem?.(message),
         onMessage: (text) => live.current.host.sendMessage(text, live.current.plugin),
         onContext: (text) => {
           const key = live.current.frameKey

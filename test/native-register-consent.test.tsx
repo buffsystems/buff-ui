@@ -89,3 +89,22 @@ test('the agreement is one line with its documents as links inside', () => {
   expect(onPrivacy).toHaveBeenCalledOnce()
   expect(screen.getByRole('button', { name: 'Показать пароль' })).toBeTruthy()
 })
+
+// #994: the phone and the web register by e-mail and password — the service makes the login up.
+test('without a login the form has no login field and creates the account', () => {
+  const onSubmit = vi.fn()
+  render(
+    <NativeProvider icons={icons} locale="ru">
+      <RegisterScreen
+        email="ivan@example.com"
+        password="correct horse"
+        accepted
+        abroad
+        onSubmit={onSubmit}
+      />
+    </NativeProvider>,
+  )
+  expect(screen.queryByLabelText('Логин')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Зарегистрироваться' }))
+  expect(onSubmit).toHaveBeenCalledOnce()
+})

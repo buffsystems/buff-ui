@@ -39,9 +39,9 @@ const ATTENTION_ICON: Record<AttentionKind, IconName> = {
   audit: 'shieldCheck',
 }
 
-/** The icon of an install: its kind's, or the cloud for the person's cloud machine (#964). */
+/** The icon of an install: its kind's, or Buff's own for the account's agent (#964, #994). */
 export const installIcon = (install: Install): IconName =>
-  install.cloud ? 'cloud' : KIND_ICON[install.kind]
+  install.cloud ? 'brain' : KIND_ICON[install.kind]
 
 /** What an install is, in one line: its kind, and for a machine where it is signed in. */
 export function installDetail(

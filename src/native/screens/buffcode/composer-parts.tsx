@@ -108,9 +108,15 @@ export function ComposerChip({
   accent = false,
   disabled = false,
   onPress,
+  accessibilityLabel,
+  chevron = false,
 }: {
   icon?: Parameters<typeof Icon>[0]['name']
   label: string
+  /** A picker behind the chip (#994): the down arrow says it opens a choice. */
+  chevron?: boolean
+  /** What a screen reader says when the label alone does not tell what the chip is for. */
+  accessibilityLabel?: string
   accent?: boolean
   disabled?: boolean
   onPress?: () => void
@@ -121,12 +127,15 @@ export function ComposerChip({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      hitSlop={6}
+      // 28 + 2×8 = 44: the touch target (review m8).
+      hitSlop={8}
       style={({ pressed }) => ({
+        flexShrink: 1,
+        minWidth: 0,
         flexDirection: 'row',
         alignItems: 'center',
         gap: 4,
@@ -138,9 +147,14 @@ export function ComposerChip({
       })}
     >
       {icon && <Icon name={icon} size={12} color={fg} />}
-      <Text variant="caption" style={{ color: fg, fontWeight: '500' }} numberOfLines={1}>
+      <Text
+        variant="caption"
+        style={{ color: fg, fontWeight: '500', flexShrink: 1 }}
+        numberOfLines={1}
+      >
         {label}
       </Text>
+      {chevron && <Icon name="chevronDown" size={12} color={fg} />}
     </Pressable>
   )
 }

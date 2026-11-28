@@ -35,6 +35,7 @@ export function NativePluginFrame({
   host,
   frameKey,
   onRendered,
+  onProblem,
   onFailure,
 }: {
   plugin: NativePluginRef
@@ -44,6 +45,8 @@ export function NativePluginFrame({
   frameKey?: string
   /** The plugin drew a whole block without an error; `height` — its content's, dp. */
   onRendered?: (height?: number) => void
+  /** Something went wrong in the page that did not stop it: a console error, a file not loaded. */
+  onProblem?: (message: string) => void
   /** The plugin failed or its view did not load. */
   onFailure?: (detail: string) => void
 }) {
@@ -69,6 +72,7 @@ export function NativePluginFrame({
     frameKey,
     fonts: view?.fonts,
     onRendered,
+    onProblem,
     onFailure,
     own,
   })
@@ -81,6 +85,7 @@ export function NativePluginFrame({
     frameKey,
     fonts: view?.fonts,
     onRendered,
+    onProblem,
     onFailure,
     own,
   }
@@ -142,6 +147,7 @@ export function NativePluginFrame({
           live.current.onRendered?.(dp)
         },
         onError: fail,
+        onProblem: (message) => live.current.onProblem?.(message),
         onMessage: (text) => live.current.host.sendMessage(text, live.current.plugin),
         onContext: (text) => {
           const key = live.current.frameKey

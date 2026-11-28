@@ -9,3 +9,4 @@ export { CodeScreen, ForgotScreen, RegisterScreen, SignInScreen } from './sign-i
 export { AccountScreen, CloudStateScreen, CloudUsageScreen } from './cloud.tsx'
 export { DevicesScreen, type DeviceRow } from './devices.tsx'
 export type { CloudSubscription, CloudUsage, CloudWindow } from './cloud.tsx'
+export { DeleteAccountScreen } from './delete.tsx'

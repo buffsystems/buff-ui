@@ -2,6 +2,7 @@
 import { useState, type ReactNode } from 'react'
 import { View } from 'react-native'
 import { Badge } from '../../Badge.tsx'
+import { Button } from '../../Button.tsx'
 import { Choice } from '../../Choice.tsx'
 import { Callout, EmptyState } from '../../Feedback.tsx'
 import type { Install, InstallStatus } from '../../model.ts'
@@ -19,8 +20,11 @@ export interface PluginRow {
   name: string
   description: string
   blocks: string[]
-  /** Built into Buff Code, the person's own for every project, or for this project only. */
-  origin: 'builtin' | 'user' | 'local'
+  /**
+   * Built into Buff Code, the person's own for every project, for this project only, or a draft
+   * the agent is still making (#991).
+   */
+  origin: 'builtin' | 'user' | 'local' | 'draft'
   enabled: boolean
   /** Why it cannot work, in words. */
   problem?: string
@@ -28,12 +32,12 @@ export interface PluginRow {
   example: boolean
 }
 
-const GROUPS: readonly PluginRow['origin'][] = ['local', 'user', 'builtin']
+const GROUPS: readonly PluginRow['origin'][] = ['draft', 'local', 'user', 'builtin']
 
 /**
- * Chat plugins of a machine (#595, #986): built in and the person's own, each with what it is
- * for, a switch and an example drawn as in a chat. New ones are made by the agent in
- * Self-setup; here they are looked over and switched.
+ * Chat plugins of a machine (#595, #986, #991): drafts, the person's own and built in, each with
+ * what it is for, a switch and an example drawn as in a chat. New ones are made — and one's own
+ * changed («Change with AI») — by the agent in Self-setup; here they are looked over and switched.
  */
 export function PluginsScreen({
   install,
@@ -42,6 +46,7 @@ export function PluginsScreen({
   loading = false,
   failed = false,
   onToggle,
+  onChange,
   onRetry,
   onMenu,
   example,
@@ -53,6 +58,8 @@ export function PluginsScreen({
   /** The list could not be read — an older machine has no chat plugins. */
   failed?: boolean
   onToggle?: (id: string, enabled: boolean) => void
+  /** Open a self-setup chat that asks to change the person's own plugin. */
+  onChange?: (plugin: PluginRow) => void
   onRetry?: () => void
   onMenu?: () => void
   /** The plugin's example drawn in its frame — the app's, since the web view is the app's. */
@@ -140,6 +147,18 @@ export function PluginsScreen({
                 disabled={!live}
                 onPress={() => onToggle?.(open.id, !open.enabled)}
               />
+            )}
+            {onChange && open.origin !== 'builtin' && (
+              <Button
+                leadingIcon="sparkles"
+                disabled={!live}
+                onPress={() => {
+                  setOpenId(null)
+                  onChange(open)
+                }}
+              >
+                {t('plugins.change')}
+              </Button>
             )}
             {open.example && !open.problem && example && (
               <View style={{ gap: theme.space(2) }}>

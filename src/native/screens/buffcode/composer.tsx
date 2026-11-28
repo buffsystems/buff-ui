@@ -1,4 +1,5 @@
 /** @jsxRuntime automatic */
+import { useEffect, useRef } from 'react'
 import { TextInput, View } from 'react-native'
 import { NO_WEB_OUTLINE } from '../../Field.tsx'
 import { Button, IconButton } from '../../Button.tsx'
@@ -36,6 +37,9 @@ export function Composer({
   onCommands,
   onSend,
   onStop,
+  commands = true,
+  placeholder,
+  focusKey,
 }: {
   value?: string
   running?: boolean
@@ -61,6 +65,12 @@ export function Composer({
   onCommands?: () => void
   onSend?: () => void
   onStop?: () => void
+  /** The commands button; the start screen (#994) has no chat to run a command in yet. */
+  commands?: boolean
+  /** The box's words when empty; the chat's own by default. */
+  placeholder?: string
+  /** A new value takes the focus into the box (a starter picked on the start screen, #994). */
+  focusKey?: number
 }) {
   const t = useT()
   const theme = useTheme()
@@ -70,6 +80,10 @@ export function Composer({
   // and never turns it into «Стоп» under the person's text: that press would end the answer.
   const typed = value.trim().length > 0 || attachments.length > 0
   const canSend = !disabled && !blocked && !sending && typed
+  const input = useRef<React.ElementRef<typeof TextInput>>(null)
+  useEffect(() => {
+    if (focusKey) input.current?.focus()
+  }, [focusKey])
   return (
     <View style={{ padding: theme.space(3), gap: theme.space(2) }}>
       {attachments.length > 0 && (
@@ -99,15 +113,16 @@ export function Composer({
         }}
       >
         <TextInput
+          ref={input}
           multiline
           editable={!disabled}
           value={value}
           onChangeText={onChange}
           // A browser with a keyboard (#964): Enter sends, Shift+Enter breaks the line.
           {...sendOnEnter(onSend, canSend)}
-          placeholder={t('buffcode.promptPlaceholder')}
+          placeholder={placeholder ?? t('buffcode.promptPlaceholder')}
           placeholderTextColor={c.mutedForeground}
-          accessibilityLabel={t('buffcode.promptPlaceholder')}
+          accessibilityLabel={placeholder ?? t('buffcode.promptPlaceholder')}
           style={{
             minHeight: 44,
             maxHeight: 120,
@@ -122,20 +137,25 @@ export function Composer({
           }}
         />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-          <IconButton
-            icon="paperclip"
-            label={t('buffcode.attach')}
-            onPress={onAttach}
-            size="sm"
-            disabled={disabled}
-          />
-          <IconButton
-            icon="sparkles"
-            label={t('buffcode.commands')}
-            onPress={onCommands}
-            size="sm"
-            disabled={disabled}
-          />
+          {/* No handler — nothing to attach to here (#994: the start screen): no dead button. */}
+          {onAttach && (
+            <IconButton
+              icon="paperclip"
+              label={t('buffcode.attach')}
+              onPress={onAttach}
+              size="sm"
+              disabled={disabled}
+            />
+          )}
+          {commands && (
+            <IconButton
+              icon="sparkles"
+              label={t('buffcode.commands')}
+              onPress={onCommands}
+              size="sm"
+              disabled={disabled}
+            />
+          )}
           {mode && <ModeButton mode={mode} plan={plan} disabled={disabled} onPress={onMode} />}
           {subagents > 0 && (
             <SubagentsButton count={subagents} disabled={disabled} onPress={onSubagents} />

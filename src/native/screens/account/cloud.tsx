@@ -24,6 +24,7 @@ export function AccountScreen({
   onUsage,
   onDevices,
   onSignOut,
+  onDelete,
   onBack,
 }: {
   login: string
@@ -34,6 +35,8 @@ export function AccountScreen({
   /** The account's devices (#972); absent — an old build of the host without that page. */
   onDevices?: () => void
   onSignOut?: () => void
+  /** «Удалить аккаунт» (#764, Apple 5.1.1(v)): the deletion's screen. */
+  onDelete?: () => void
   onBack?: () => void
 }) {
   const t = useT()
@@ -72,6 +75,11 @@ export function AccountScreen({
             <Text variant="caption" tone="muted" align="center">
               {t('account.signOutHint')}
             </Text>
+            {onDelete && (
+              <Button variant="ghost" block onPress={onDelete}>
+                {t('account.delete')}
+              </Button>
+            )}
           </View>
         </View>
       </Screen>
@@ -80,8 +88,8 @@ export function AccountScreen({
 }
 
 const STATE_ICON: Record<CloudState, IconName> = {
-  waking: 'cloud',
-  noSubscription: 'cloud',
+  waking: 'brain',
+  noSubscription: 'brain',
   blocked: 'lock',
   failed: 'alertTriangle',
   silent: 'wifiOff',
@@ -193,10 +201,13 @@ export function CloudUsageScreen({
   failed = false,
   refreshing,
   onRefresh,
+  onPlans,
   onBack,
 }: {
   /** Absent while the first answer is on its way (or did not come). */
   usage?: CloudUsage
+  /** No subscription in force (#994, review M9): what one gives — the host opens its sheet. */
+  onPlans?: () => void
   loading?: boolean
   failed?: boolean
   refreshing?: boolean
@@ -242,6 +253,11 @@ export function CloudUsageScreen({
               </View>
             </Card>
             {s?.status === 'none' && <Callout tone="info">{t('cloud.noSubscriptionText')}</Callout>}
+            {(s?.status === 'none' || s?.status === 'grace') && onPlans && (
+              <Button variant="primary" block onPress={onPlans}>
+                {t('cloudusage.plans')}
+              </Button>
+            )}
             {s?.status === 'grace' && (
               <Callout tone="info" icon="eye" title={t('cloud.readingTitle')}>
                 {t('cloud.readingText')}

@@ -54,6 +54,7 @@ export {
 } from './sessions.tsx'
 export { MODE_KEY, NewSessionScreen, PermissionModeControl } from './new-session.tsx'
 export { PickerSheet } from './picker.tsx'
+export { FolderSheet } from './folder-sheet.tsx'
 export { variantHint, variantLabel } from './variant.ts'
 export { contextLabel, contextOptions } from './context.ts'
 export type { ContextOption } from './context.ts'

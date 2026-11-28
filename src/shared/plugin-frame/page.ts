@@ -1,5 +1,5 @@
 /*
-  The page a client puts into a plugin's frame (#595, #980): a no-network policy, the design
+  The page a client puts into a plugin's frame (#595, #980): its content policy, the design
   system as CSS custom properties, the bridge, then the plugin's own view. The same text goes
   into an iframe's `srcdoc` and into a phone's web view.
 */
@@ -12,17 +12,19 @@ import { KIT_CSS } from './kit.gen.ts'
 import type { HostContext, Theme } from './protocol.ts'
 
 /**
- * Nothing leaves the frame and nothing is fetched into it: scripts and styles are the page's
- * own, pictures, fonts and media come only as data. Forms post nowhere, a `<base>` changes nothing.
+ * A plugin may load what it needs from any address (#991): a library from a CDN, a picture,
+ * a font, data by `fetch`. It may not leave its page — forms post nowhere, a `<base>` changes
+ * nothing, and the app's page lets a frame hold only what the app wrote into it.
  */
 export const FRAME_POLICY = [
   "default-src 'none'",
-  "script-src 'unsafe-inline' 'unsafe-eval' blob:",
-  "style-src 'unsafe-inline'",
-  'img-src data: blob:',
-  'font-src data:',
-  'media-src data: blob:',
-  'worker-src blob:',
+  "script-src * 'unsafe-inline' 'unsafe-eval' data: blob:",
+  "style-src * 'unsafe-inline' data: blob:",
+  'img-src * data: blob:',
+  'font-src * data: blob:',
+  'media-src * data: blob:',
+  'connect-src * data: blob:',
+  'worker-src * data: blob:',
   "form-action 'none'",
   "base-uri 'none'",
 ].join('; ')
@@ -31,8 +33,8 @@ const CHART_SLOTS = 8
 
 /**
  * The fonts the app paints with, when they are not the design system's own: the font stacks as
- * CSS values, and the faces themselves as `@font-face` rules whose sources are data — a frame
- * can fetch nothing, so a face it is to use must come inside its page.
+ * CSS values, and the faces themselves as `@font-face` rules whose sources are data — the app's
+ * own font files are not at an address the frame can reach, so they come inside its page.
  */
 export type PageFonts = { sans?: string; mono?: string; faces?: string }
 
