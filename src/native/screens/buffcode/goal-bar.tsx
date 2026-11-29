@@ -1,14 +1,18 @@
 /** @jsxRuntime automatic */
+import { useState } from 'react'
 import { View } from 'react-native'
 import { Button } from '../../Button.tsx'
 import { Icon } from '../../Icon.tsx'
+import { Prose } from '../../Prose.tsx'
+import { Sheet } from '../../Sheet.tsx'
 import { Text } from '../../Text.tsx'
 import { useT, useTheme } from '../../theme.tsx'
 import type { GoalBarState } from './model.ts'
 
 /**
  * The session's goal above the composer (#711), as in the window: the goal line, the last check's
- * reason, and Pause / Resume / Reset. The app builds `line` with BuffGoal.line.
+ * reason, and Task / Pause / Resume / Reset. The app builds `line` with BuffGoal.line; «Task»
+ * (#1004) opens the goal's whole text in a sheet.
  */
 export function GoalBar({
   goal,
@@ -27,6 +31,7 @@ export function GoalBar({
   const theme = useTheme()
   const c = theme.colors
   const running = goal.status === 'active' || goal.status === 'checking'
+  const [reading, setReading] = useState(false)
   return (
     <View
       style={{
@@ -44,6 +49,11 @@ export function GoalBar({
         <Text variant="caption" numberOfLines={2} style={{ flex: 1, fontWeight: '500' }}>
           {goal.line}
         </Text>
+        {goal.text ? (
+          <Button size="sm" variant="ghost" onPress={() => setReading(true)}>
+            {t('buffcode.goalTask')}
+          </Button>
+        ) : null}
         {running && (
           <Button size="sm" variant="ghost" onPress={onPause} disabled={disabled}>
             {t('buffcode.goalPause')}
@@ -62,6 +72,11 @@ export function GoalBar({
         <Text variant="caption" tone="muted">
           {goal.reason}
         </Text>
+      ) : null}
+      {reading && goal.text ? (
+        <Sheet title={t('buffcode.goalTaskTitle')} onClose={() => setReading(false)}>
+          <Prose markdown={goal.text} />
+        </Sheet>
       ) : null}
     </View>
   )

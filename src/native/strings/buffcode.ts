@@ -329,6 +329,8 @@ export const S = defineStrings({
   'buffcode.goalPause': { ru: 'Пауза', en: 'Pause' },
   'buffcode.goalResume': { ru: 'Продолжить', en: 'Resume' },
   'buffcode.goalReset': { ru: 'Сбросить', en: 'Reset' },
+  'buffcode.goalTask': { ru: 'Задача', en: 'Task' },
+  'buffcode.goalTaskTitle': { ru: 'Задача цели', en: 'The goal’s task' },
   'buffcode.uploading': { ru: 'Загрузка {percent}%', en: 'Uploading {percent}%' },
   'buffcode.removeAttachment': { ru: 'Убрать вложение', en: 'Remove attachment' },
   'buffcode.stop': { ru: 'Остановить', en: 'Stop' },

@@ -10,7 +10,6 @@ import { Icon } from '../../Icon.tsx'
 import { MessageActions } from '../../MessageActions.tsx'
 import type { Attachment } from '../../model.ts'
 import { Prose } from '../../Prose.tsx'
-import { SelectableText } from '../../SelectableFlow.tsx'
 import { Text } from '../../Text.tsx'
 import { useT, useTheme } from '../../theme.tsx'
 import type { FileChoice, TimelineItem } from './model.ts'
@@ -48,8 +47,8 @@ export function UserTurn({
           gap: theme.space(2),
         }}
       >
-        {/* The person's words in the text's own colour: brand blue reads as a link (CH-11). */}
-        <SelectableText text={text} color={theme.colors.foreground} />
+        {/* The person's words read as Markdown, like an answer (#1002). */}
+        <Prose markdown={text} />
         {attachments.map((a) =>
           a.preview ? (
             // A sent picture is shown, not named (R2-12).

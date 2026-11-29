@@ -205,11 +205,24 @@ export function inputText(input: unknown): string | undefined {
   return lines.length ? lines.join('\n') : undefined
 }
 
-const outputOf = (part: ToolPartRec): string | undefined =>
-  (part.state.content ?? [])
+/**
+ * A subagent's result without the wrapper the parent model reads it in (#1003):
+ * `<subagent sessionID="…" state="completed">…</subagent>` — the person sees the text only. A
+ * result the timeline holds only the start of has no closing tag; any other text stays as it is.
+ */
+export function subagentResult(text: string): string {
+  const open = /^\s*<subagent\b[^>]*>\n?/.exec(text)
+  if (!open) return text
+  return text.slice(open[0].length).replace(/\n?<\/subagent>\s*$/, '')
+}
+
+const outputOf = (part: ToolPartRec): string | undefined => {
+  const text = (part.state.content ?? [])
     .filter((c) => c.type === 'text' && c.text)
     .map((c) => c.text)
-    .join('\n') || undefined
+    .join('\n')
+  return (part.name === 'subagent' ? subagentResult(text) : text) || undefined
+}
 
 const statusOf = (status: string): StepStatus =>
   status === 'completed' ? 'done' : status === 'error' ? 'error' : 'running'

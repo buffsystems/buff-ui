@@ -74,3 +74,33 @@ test('a code block is copied by its button when the host can copy; without it th
   rerender(wrap(<Prose markdown={markdown} />))
   expect(screen.queryByRole('button', { name: 'Скопировать код' })).toBeNull()
 })
+
+// #1001: a document's table of contents links to its own headings — the press scrolls there.
+test('a link to a heading of the same document goes to it, by the heading’s anchor', async () => {
+  const { ProseAnchorsContext, headingSlug } = await import('../src/native/index.ts')
+  const go = vi.fn()
+  const at = vi.fn()
+  render(
+    wrap(
+      <ProseAnchorsContext.Provider value={{ at, go }}>
+        <Prose
+          markdown={[
+            '- [0. Резюме для основателя](#0-резюме-для-основателя)',
+            '- [2. Рынок](#2-рынок-и-конкуренты-где-действительно-есть-белое-пятно)',
+            '',
+            '## 0. Резюме для основателя',
+            'Текст.',
+            '## 2. Рынок и конкуренты: где действительно есть белое пятно',
+            'Ещё.',
+          ].join('\n')}
+        />
+      </ProseAnchorsContext.Provider>,
+    ),
+  )
+  fireEvent.click(screen.getByRole('link', { name: '2. Рынок' }))
+  expect(go).toHaveBeenCalledWith('2-рынок-и-конкуренты-где-действительно-есть-белое-пятно')
+  expect(document.body.textContent).not.toContain('](#')
+  expect(headingSlug('3. Совет директоров: десять характеров, два раунда')).toBe(
+    '3-совет-директоров-десять-характеров-два-раунда',
+  )
+})

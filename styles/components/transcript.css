@@ -201,6 +201,16 @@
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
+  /* Markdown in the bubble (#1002): its own blocks space the text, not the source's spaces. */
+  .ui-msg__text--md {
+    white-space: normal;
+  }
+  .ui-msg__text--md > .ui-prose > :first-child {
+    margin-top: 0;
+  }
+  .ui-msg__text--md > .ui-prose > :last-child {
+    margin-bottom: 0;
+  }
   .ui-msg__text--folded {
     max-height: 12rem;
     overflow: hidden;

@@ -2,6 +2,7 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { LucideIcon } from 'lucide-react'
 import { cx } from './cx.ts'
+import { Markdown } from './Markdown.tsx'
 import { Tooltip } from './Tooltip.tsx'
 import { useWords } from './words.ts'
 
@@ -9,8 +10,8 @@ import { useWords } from './words.ts'
 const FOLD_CHARS = 1200
 
 /**
- * The person's message (#969): a neutral bubble at the end of the row, their own line breaks
- * kept. A very long one is folded with «Показать полностью»; attachments sit under the text,
+ * The person's message (#969): a neutral bubble at the end of the row, read as Markdown like an
+ * answer (#1002) with their own line breaks kept. A very long one is folded with «Показать полностью»; attachments sit under the text,
  * actions under the bubble.
  */
 export function UserMessage({
@@ -39,7 +40,14 @@ export function UserMessage({
     <div className={cx('ui-msg ui-msg--user', marked && 'ui-msg--marked', className)}>
       <div className="ui-msg__bubble">
         {text && (
-          <p className={cx('ui-msg__text', long && !whole && 'ui-msg__text--folded')}>{text}</p>
+          <div
+            className={cx(
+              'ui-msg__text ui-msg__text--md',
+              long && !whole && 'ui-msg__text--folded',
+            )}
+          >
+            <Markdown source={text} />
+          </div>
         )}
         {long && (
           <button

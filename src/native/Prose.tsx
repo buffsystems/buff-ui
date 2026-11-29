@@ -1,9 +1,11 @@
 /** @jsxRuntime automatic */
+import { useContext } from 'react'
 import { ScrollView, View } from 'react-native'
 import { CodeBlock } from './Code.tsx'
-import { columnWidths, parseMarkdown, type Block } from './markdown.ts'
+import { columnWidths, headingAnchors, parseMarkdown, type Block } from './markdown.ts'
 import { useNativePlugins } from './plugin/host.tsx'
 import { NativePluginFrame } from './plugin/PluginFrame.tsx'
+import { ProseAnchorsContext } from './prose-anchors.tsx'
 import { InlineSpans, isFlow, SelectableFlow, type FlowBlock } from './SelectableFlow.tsx'
 import { Text } from './Text.tsx'
 import { useTheme } from './theme.tsx'
@@ -23,12 +25,14 @@ function Inline({ text, tone, strong }: { text: string; tone?: 'fg' | 'fg2'; str
 /** Blocks in order, the runs of running text gathered into one flow each (#947). */
 type Piece = { kind: 'flow'; blocks: FlowBlock[] } | Exclude<Block, FlowBlock>
 
-function pieces(blocks: Block[]): Piece[] {
+/** `sections`: a heading starts a flow of its own, so its place is known (#1001). */
+function pieces(blocks: Block[], sections = false): Piece[] {
   const out: Piece[] = []
   for (const block of blocks) {
     const last = out[out.length - 1]
     if (!isFlow(block)) out.push(block)
-    else if (last?.kind === 'flow') last.blocks.push(block)
+    else if (last?.kind === 'flow' && !(sections && block.kind === 'heading'))
+      last.blocks.push(block)
     else out.push({ kind: 'flow', blocks: [block] })
   }
   return out
@@ -64,12 +68,28 @@ export function Prose({
   const lead = parsed[0]
   const blocks =
     title && lead?.kind === 'heading' && same(lead.text, title) ? parsed.slice(1) : parsed
+  // On a page that scrolls to its headings each section is a flow of its own, its place noted.
+  const anchors = useContext(ProseAnchorsContext)
+  const headings = blocks.filter((b) => b.kind === 'heading')
+  const names = new Map<Block, string>(
+    headingAnchors(headings.map((b) => (b.kind === 'heading' ? b.text : ''))).map(
+      (anchor, n) => [headings[n]!, anchor] as const,
+    ),
+  )
   return (
     <View style={{ gap: theme.space(3) }}>
-      {pieces(blocks).map((block, i) => {
+      {pieces(blocks, !!anchors).map((block, i) => {
         switch (block.kind) {
-          case 'flow':
-            return <SelectableFlow key={i} blocks={block.blocks} />
+          case 'flow': {
+            const anchor = anchors ? names.get(block.blocks[0]!) : undefined
+            return anchor ? (
+              <View key={i} onLayout={(e) => anchors!.at(anchor, e.nativeEvent.layout.y)}>
+                <SelectableFlow blocks={block.blocks} />
+              </View>
+            ) : (
+              <SelectableFlow key={i} blocks={block.blocks} />
+            )
+          }
           case 'rule':
             // A thematic break (#948): a hairline in the border's colour, the text's whole width.
             return (

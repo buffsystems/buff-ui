@@ -89,3 +89,49 @@ describe('a chat folded into turns', () => {
     )
   })
 })
+
+// #1003: the card of a subagent showed the wrapper its parent model reads the result in.
+describe("a subagent's result", () => {
+  it('is its text, without the wrapper; a cut one loses only the opening tag', async () => {
+    const { subagentResult } = await import('../src/shared/chat/index.ts')
+    assert.equal(
+      subagentResult(
+        '<subagent sessionID="ses_1" state="completed">\nВердикт: FAIL.\n\nДетали\n</subagent>',
+      ),
+      'Вердикт: FAIL.\n\nДетали',
+    )
+    assert.equal(
+      subagentResult('<subagent sessionID="ses_1" state="completed">\nНачало…'),
+      'Начало…',
+    )
+    assert.equal(subagentResult('Просто текст'), 'Просто текст')
+  })
+
+  it("is the subagent step's output in the turn", () => {
+    const [turn] = turns([
+      user('u1', 'проверь', 0),
+      {
+        type: 'assistant',
+        id: 'a1',
+        content: [
+          {
+            ...tool('t1', 'subagent', 'completed'),
+            state: {
+              status: 'completed',
+              input: { description: 'Ревью' },
+              content: [
+                {
+                  type: 'text',
+                  text: '<subagent sessionID="s" state="completed">\nИтог\n</subagent>',
+                },
+              ],
+            },
+          },
+        ],
+        time: { created: 1, completed: 5000 },
+      },
+    ])
+    const step = turn!.entries.find((e) => e.kind === 'step')
+    assert.equal(step?.kind === 'step' && step.output, 'Итог')
+  })
+})

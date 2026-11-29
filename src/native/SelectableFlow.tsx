@@ -4,6 +4,7 @@ import { Linking, Platform, Pressable, TextInput, View, type TextStyle } from 'r
 import { InlineCode } from './Code.tsx'
 import { Icon } from './Icon.tsx'
 import { parseAddresses, parseInline, type Block } from './markdown.ts'
+import { ProseAnchorsContext } from './prose-anchors.tsx'
 import { Text } from './Text.tsx'
 import { useHost, useTheme } from './theme.tsx'
 
@@ -35,8 +36,14 @@ interface FlowLink {
 function useLinks(): (text: string) => FlowLink[] {
   const { openUrl } = useHost()
   const files = useContext(ProseFilesContext)
+  const anchors = useContext(ProseAnchorsContext)
+  // A `#anchor` is a heading of the same text (#1001): it scrolls there, never leaves the app.
   const web = (url: string) => () =>
-    openUrl ? openUrl(url) : void Linking.openURL(url).catch(() => undefined)
+    url.startsWith('#')
+      ? anchors?.go(decodeURIComponent(url.slice(1)))
+      : openUrl
+        ? openUrl(url)
+        : void Linking.openURL(url).catch(() => undefined)
   return (text) =>
     parseInline(text).flatMap((part): FlowLink[] => {
       if (part.kind === 'link')

@@ -205,8 +205,9 @@ export type Inline =
   | { kind: 'text' | 'bold' | 'italic' | 'strike' | 'code'; text: string }
   | { kind: 'link'; text: string; url: string }
 
-// A link is a web or mail address only: what a model wrote must never open another app's scheme.
-const URL = String.raw`(?:https?:\/\/|mailto:)[^\s<>()\]]+`
+// A link is a web or mail address, or a heading of the same text (`#anchor`, #1001): what a model
+// wrote must never open another app's scheme.
+const URL = String.raw`(?:https?:\/\/|mailto:|#)[^\s<>()\]]+`
 /** Emphasis by `mark`: no space just inside the marks, no mark in the text. */
 const emphasis = (mark: string, one: string): string =>
   String.raw`${mark}[^\s${one}](?:[^${one}\n]*[^\s${one}])?${mark}`
@@ -284,4 +285,28 @@ export function parseInline(text: string): Inline[] {
   }
   if (at < text.length) out.push({ kind: 'text', text: text.slice(at) })
   return out
+}
+
+/**
+ * A heading's anchor as GitHub makes it (#1001): lower case, marks and punctuation gone, each
+ * space a hyphen — letters of any alphabet kept, so «2. Рынок: итог» is `2-рынок-итог`.
+ */
+export function headingSlug(text: string): string {
+  return text
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\p{M}\s_-]/gu, '')
+    .trim()
+    .replace(/\s/g, '-')
+}
+
+/** The anchors of a text's headings in order; a repeated one gets `-1`, `-2` as on GitHub. */
+export function headingAnchors(headings: readonly string[]): string[] {
+  const seen = new Map<string, number>()
+  return headings.map((text) => {
+    const slug = headingSlug(text)
+    const n = seen.get(slug) ?? 0
+    seen.set(slug, n + 1)
+    return n ? `${slug}-${n}` : slug
+  })
 }

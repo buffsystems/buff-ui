@@ -130,3 +130,9 @@ test('a thematic break is a line between two flows, not the text «---» (#948)'
   expect(screen.getAllByTestId('prose-flow')).toHaveLength(2)
   expect(screen.queryByText('---')).toBeNull()
 })
+
+test('the person’s message reads as Markdown (#1002)', () => {
+  render(wrap(<UserTurn text={'**Воронка:** 90 дней'} when="сейчас" />))
+  expect(document.body.textContent).toContain('Воронка: 90 дней')
+  expect(document.body.textContent).not.toContain('**')
+})

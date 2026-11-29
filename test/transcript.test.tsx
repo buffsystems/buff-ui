@@ -189,3 +189,11 @@ test('attached files name their remove buttons; the way down shows only when ask
   rerender(<ScrollToEnd visible label="To the newest" onClick={() => {}} />)
   expect(screen.getByRole('button', { name: 'To the newest' })).toBeTruthy()
 })
+
+// #1002: the person's message — and a subagent's task, written by a model — reads as Markdown.
+test('a message is Markdown with its own line breaks', () => {
+  const { container } = render(<UserMessage text={'1. **Воронка:** 90 дней\nвторая строка'} />)
+  expect(container.querySelector('.ui-msg__text strong')?.textContent).toBe('Воронка:')
+  expect(container.querySelector('.ui-msg__text br')).not.toBeNull()
+  expect(container.textContent).not.toContain('**')
+})

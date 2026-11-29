@@ -228,6 +228,31 @@ test('the goal bar shows the goal and drives pause and reset', () => {
   expect(acts).toEqual(['pause', 'clear'])
 })
 
+// #1004: the bar opens the goal's whole task, as the person set it.
+test('the goal bar opens the whole task in a sheet', () => {
+  render(
+    wrap(
+      <SessionScreen
+        install={install}
+        status={install.status}
+        session={{ id: 's', projectId: 'p', title: 'S', origin: 'phone', when: '', group: 'today' }}
+        project={{ id: 'p', name: 'shop', path: '/w', sessions: 1 }}
+        items={[]}
+        goal={{
+          line: 'Цель · итерация 1 · идёт: прорабатывай…',
+          text: 'Прорабатывай командой консультантов **стратегию** запуска до конца',
+          status: 'active',
+        }}
+      />,
+    ),
+  )
+  expect(screen.queryByText(/до конца/)).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: /^(Задача|Task)$/ }))
+  expect(screen.getByText(/Задача цели|The goal’s task/)).toBeTruthy()
+  expect(document.body.textContent).toContain('стратегию запуска до конца')
+  expect(document.body.textContent).not.toContain('**')
+})
+
 test("the running turn's line says what is being done and carries the screen's clock", () => {
   const props = {
     install,

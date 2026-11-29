@@ -6,6 +6,7 @@ import { DownloadProgress } from '../../Download.tsx'
 import { sizeLabel, type Download } from '../../download.ts'
 import { EmptyState, Spinner } from '../../Feedback.tsx'
 import { Icon } from '../../Icon.tsx'
+import { AnchoredScroll } from '../../prose-anchors.tsx'
 import { Prose } from '../../Prose.tsx'
 import { Text } from '../../Text.tsx'
 import { useLocale, useT, useTheme } from '../../theme.tsx'
@@ -161,9 +162,9 @@ export function FileViewer({
       return (
         <PageOrSource
           page={
-            <ScrollView contentContainerStyle={{ padding: theme.space(4) }}>
+            <AnchoredScroll contentContainerStyle={{ padding: theme.space(4) }}>
               <Prose markdown={content} />
-            </ScrollView>
+            </AnchoredScroll>
           }
           content={content}
           language="markdown"

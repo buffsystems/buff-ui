@@ -124,6 +124,17 @@ export function Markdown({
 
   const click = (e: MouseEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement
+    // A link to a heading of the same text (#1001) scrolls to it.
+    const anchor = target.closest<HTMLAnchorElement>('a[data-md-anchor]')
+    if (anchor) {
+      e.preventDefault()
+      const name = anchor.dataset.mdAnchor ?? ''
+      const heading = [
+        ...(ref.current?.querySelectorAll<HTMLElement>('[data-md-heading]') ?? []),
+      ].find((h) => h.dataset.mdHeading === name)
+      heading?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      return
+    }
     const button = target.closest<HTMLButtonElement>('[data-md-action]')
     if (button) {
       const block = button.closest<HTMLElement>('.ui-codeblock')

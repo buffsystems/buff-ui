@@ -114,3 +114,15 @@ test('a block inside a list or a quote is found too', () => {
     { name: 'chart', text: 'y', closed: true },
   ])
 })
+
+// #1001: a table of contents links to the text's own headings.
+test('a heading carries its anchor; a link to it opens no tab', () => {
+  const out = html(
+    '- [2. Рынок](#2-рынок-и-конкуренты-где-есть-пятно)\n\n## 2. Рынок и конкуренты: где есть пятно\n\n## Итог\n\n## Итог',
+  )
+  expect(out).toContain('<a href="#2-%D1%80%D1%8B%D0%BD%D0%BE%D0%BA')
+  expect(out).toContain('data-md-anchor="2-рынок-и-конкуренты-где-есть-пятно"')
+  expect(out).not.toMatch(/data-md-anchor[^>]*target=/)
+  expect(out).toContain('<h2 data-md-heading="2-рынок-и-конкуренты-где-есть-пятно">')
+  expect(out).toContain('<h2 data-md-heading="итог-1">')
+})

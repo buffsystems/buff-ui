@@ -65,7 +65,8 @@ export type {
 export { NativePluginFrame } from './plugin/PluginFrame.tsx'
 export { ProseFilesContext, type ProseFiles } from './SelectableFlow.tsx'
 export { MessageActions } from './MessageActions.tsx'
-export { parseMarkdown } from './markdown.ts'
+export { headingAnchors, headingSlug, parseMarkdown } from './markdown.ts'
+export { AnchoredScroll, ProseAnchorsContext, type ProseAnchors } from './prose-anchors.tsx'
 export type { Block as MarkdownBlock } from './markdown.ts'
 export { CodeInput, QrPlaceholder, SasCode, ScannerFrame } from './Pairing.tsx'
 

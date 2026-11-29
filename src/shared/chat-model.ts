@@ -239,6 +239,8 @@ export interface SubagentRef {
 /** The session's goal for the bar above the composer (#711). */
 export interface GoalBarState {
   line: string
+  /** The goal as the person set it, whole (#1004): opened from the bar. */
+  text?: string
   reason?: string
   status: 'active' | 'checking' | 'paused' | 'complete'
 }

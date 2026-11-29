@@ -6,6 +6,7 @@
 // Pictures by address are not rendered: an answer must not make the browser call a stranger.
 import MarkdownIt from 'markdown-it'
 import hljs from 'highlight.js/lib/common'
+import { headingAnchors } from '../shared/markdown.ts'
 
 export interface MarkdownWords {
   /** The copy button of a code block. */
@@ -112,10 +113,30 @@ md.renderer.rules.table_open = (_tokens, _idx, _options, env: Env) =>
 md.renderer.rules.table_close = () => '</table></div>\n'
 
 md.renderer.rules.link_open = (tokens, idx, options, _env, self) => {
-  tokens[idx]!.attrSet('target', '_blank')
-  tokens[idx]!.attrSet('rel', 'noopener noreferrer')
+  const href = tokens[idx]!.attrGet('href') ?? ''
+  // A heading of the same text (#1001): the page scrolls to it, no tab opens.
+  if (href.startsWith('#')) tokens[idx]!.attrSet('data-md-anchor', decodeAnchor(href.slice(1)))
+  else {
+    tokens[idx]!.attrSet('target', '_blank')
+    tokens[idx]!.attrSet('rel', 'noopener noreferrer')
+  }
   return self.renderToken(tokens, idx, options)
 }
+
+const decodeAnchor = (anchor: string): string => {
+  try {
+    return decodeURIComponent(anchor)
+  } catch {
+    return anchor
+  }
+}
+
+// Each heading carries its anchor as GitHub makes it (#1001): a table of contents goes to it.
+md.core.ruler.push('heading_anchors', (state) => {
+  const opens = state.tokens.flatMap((t, i) => (t.type === 'heading_open' ? [i] : []))
+  const names = headingAnchors(opens.map((i) => state.tokens[i + 1]?.content ?? ''))
+  opens.forEach((i, n) => state.tokens[i]!.attrSet('data-md-heading', names[n]!))
+})
 
 md.renderer.rules.code_inline = (tokens, idx, _options, env: Env) => {
   const text = tokens[idx]!.content
