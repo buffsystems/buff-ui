@@ -142,8 +142,18 @@ export function PluginFrame({
     fonts: view?.fonts,
   }
   const drawn = useRef(false)
+  // The frame's error may come late — from a text the answer has gone past (a script run on a
+  // half-written block). The first error of a text builds the frame again on the text as it is now;
+  // a second one on the same text is the plugin's own failure.
+  const [attempt, setAttempt] = useState(0)
+  const retried = useRef(new Set<string>())
   const fail = (detail: string, text?: string) => {
     drawn.current = false
+    if (text !== undefined && !retried.current.has(text)) {
+      retried.current.add(text)
+      setAttempt((n) => n + 1)
+      return
+    }
     setFailure({ detail, ...(text === undefined ? {} : { text }) })
     live.current.onFailure?.(detail)
   }
@@ -254,6 +264,7 @@ export function PluginFrame({
     )
   return (
     <iframe
+      key={attempt}
       ref={frame}
       className="ui-plugin__frame"
       title={plugin.name}

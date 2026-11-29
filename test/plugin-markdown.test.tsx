@@ -160,8 +160,10 @@ test('a message from another window is not the plugin speaking', async () => {
 test('a plugin that fails, or whose view does not load, gives way to the code with a note', async () => {
   const { show } = rig()
   const first = render(show('```chart\n{"a":1}\n```'))
-  const frame = await frameOf(first.container)
-  say(frame, PLUGIN_METHOD.error, { message: 'Unexpected token' })
+  // The first error builds the frame again (it may be late); the second on the same text is final.
+  say(await frameOf(first.container), PLUGIN_METHOD.error, { message: 'Unexpected token' })
+  expect(first.container.querySelector('.ui-plugin__note')).toBeNull()
+  say(await frameOf(first.container), PLUGIN_METHOD.error, { message: 'Unexpected token' })
   expect(first.container.querySelector('iframe')).toBeNull()
   expect(first.container.querySelector('.ui-plugin__note')?.textContent).toContain('Charts')
   expect(first.container.querySelector('.ui-plugin .ui-codeblock pre')?.textContent).toContain(
@@ -182,6 +184,7 @@ test('a plugin that failed on a text gets the next text in a frame again (prod 0
   const { show } = rig()
   const { container, rerender } = render(show('```chart\n{"a":', false))
   say(await frameOf(container), PLUGIN_METHOD.error, { message: 'Invalid or unexpected token' })
+  say(await frameOf(container), PLUGIN_METHOD.error, { message: 'Invalid or unexpected token' })
   expect(container.querySelector('.ui-plugin__note')).not.toBeNull()
   rerender(show('```chart\n{"a":1}\n```'))
   await frameOf(container)
@@ -192,6 +195,18 @@ test('a plugin that failed on a text gets the next text in a frame again (prod 0
   await waitFor(() => expect(second.container.querySelector('.ui-plugin__note')).not.toBeNull())
   second.rerender(broken.show('```chart\n{"a":1}\n```'))
   expect(second.container.querySelector('.ui-plugin__note')).not.toBeNull()
+})
+
+// Prod 0.28, second look: the frame's error comes after the block has gone on — the failure is the
+// text the frame was given whole, not the one the answer holds by then.
+test('a failure that arrives after the text went on still lets the new text draw', async () => {
+  const { show } = rig()
+  const { container, rerender } = render(show('```chart\n{"a":', false))
+  const frame = await frameOf(container)
+  rerender(show('```chart\n{"a":1}\n```'))
+  say(frame, PLUGIN_METHOD.error, { message: 'Unexpected end of input' })
+  await frameOf(container)
+  expect(container.querySelector('.ui-plugin__note')).toBeNull()
 })
 
 test('a theme switch reaches the plugin without rebuilding its frame', async () => {

@@ -144,6 +144,9 @@ test('a plugin that fails, or whose view does not load, gives way to the code wi
   const first = render(r.show('```chart\n{"a":1}\n```'))
   await screen.findByTestId('plugin-frame')
   r.say(PLUGIN_METHOD.error, { message: 'Unexpected token' })
+  // Built again once: a late error may be of a text gone by.
+  await screen.findByTestId('plugin-frame')
+  r.say(PLUGIN_METHOD.error, { message: 'Unexpected token' })
   expect(screen.queryByTestId('plugin-frame')).toBeNull()
   expect(shown()).toContain('{"a":1}')
   expect(screen.getByText(/Charts/)).toBeTruthy()
@@ -158,7 +161,18 @@ test('a plugin that failed on a text gets the next text in a frame again (prod 0
   const view = render(r.show('```chart\n{"a":', false))
   await screen.findByTestId('plugin-frame')
   r.say(PLUGIN_METHOD.error, { message: 'Invalid or unexpected token' })
+  await screen.findByTestId('plugin-frame')
+  r.say(PLUGIN_METHOD.error, { message: 'Invalid or unexpected token' })
   expect(screen.queryByTestId('plugin-frame')).toBeNull()
   view.rerender(r.show('```chart\n{"a":1}\n```'))
+  expect(await screen.findByTestId('plugin-frame')).toBeTruthy()
+})
+
+test('a late error — the text already went on — builds the frame again (prod 0.28 check)', async () => {
+  const r = rig()
+  const view = render(r.show('```chart\n{"a":', false))
+  await screen.findByTestId('plugin-frame')
+  view.rerender(r.show('```chart\n{"a":1}\n```'))
+  r.say(PLUGIN_METHOD.error, { message: 'Unexpected end of input' })
   expect(await screen.findByTestId('plugin-frame')).toBeTruthy()
 })

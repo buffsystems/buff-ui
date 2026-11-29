@@ -90,8 +90,17 @@ export function NativePluginFrame({
     onFailure,
     own,
   }
+  // A late error may be of a text the answer has gone past: the first error of a text builds the
+  // frame again on the text as it is now; a second one on the same text is final (see the web's).
+  const [attempt, setAttempt] = useState(0)
+  const retried = useRef(new Set<string>())
   const fail = (detail: string, text?: string) => {
     drawn.current = false
+    if (text !== undefined && !retried.current.has(text)) {
+      retried.current.add(text)
+      setAttempt((n) => n + 1)
+      return
+    }
     setFailure({ detail, ...(text === undefined ? {} : { text }) })
     live.current.onFailure?.(detail)
   }
@@ -196,6 +205,7 @@ export function NativePluginFrame({
   const Frame = host.Frame
   return (
     <Frame
+      key={attempt}
       html={page}
       height={height}
       title={plugin.name}

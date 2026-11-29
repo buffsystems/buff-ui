@@ -16,7 +16,7 @@ import '../../strings/account.ts'
 import { useChatAnnouncements } from './announce.ts'
 import { Composer } from './composer.tsx'
 import { QueuedMessages, type QueuedMessage } from './queue.tsx'
-import { GoalBar } from './goal-bar.tsx'
+import { GoalBar, GoalTaskSheet } from './goal-bar.tsx'
 import { SlashSuggestions } from './commands.tsx'
 import { PermissionDock } from './docks.tsx'
 import { McpDock, WebSearchDock, type McpValues } from './docks-more.tsx'
@@ -307,6 +307,7 @@ export function SessionScreen(p: SessionScreenProps) {
   // The working subagents (#762): the composer's icon and its list.
   const working = (p.subagents ?? []).filter((x) => x.status === 'running')
   const [subagentsOpen, setSubagentsOpen] = useState(false)
+  const [goalTask, setGoalTask] = useState(false)
   // The side chat is a copy made at a press: it is said first what the press makes (IA-09).
   const [sideAsked, setSideAsked] = useState(false)
   const { wide, twoPane } = useWide()
@@ -498,6 +499,7 @@ export function SessionScreen(p: SessionScreenProps) {
             onPause={p.onGoalPause}
             onResume={p.onGoalResume}
             onClear={p.onGoalClear}
+            onTask={() => setGoalTask(true)}
           />
         )}
         <DockView
@@ -720,6 +722,9 @@ export function SessionScreen(p: SessionScreenProps) {
           onClose={() => setSideAsked(false)}
         />
       )}
+      {goalTask && p.goal?.text ? (
+        <GoalTaskSheet text={p.goal.text} onClose={() => setGoalTask(false)} />
+      ) : null}
       {subagentsOpen && working.length > 0 && (
         <SubagentsSheet
           subagents={working}
