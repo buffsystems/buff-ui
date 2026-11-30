@@ -57,6 +57,34 @@ test('an install shows its notices row only when they are wired', () => {
   expect(screen.getByText('Уведомления')).toBeTruthy()
 })
 
+// #1015: buff.systems no longer serves organisations — an organisation paired there says so and
+// offers only its removal: pairing again would lead nowhere.
+test('an organisation buff.systems no longer serves offers removal, not pairing again', () => {
+  const install = {
+    id: 'o',
+    name: 'acme',
+    kind: 'saas',
+    status: { kind: 'orgsGone' },
+  } as unknown as Install
+  const props = {
+    install,
+    name: 'acme',
+    user: 'ivan',
+    phoneName: 'Pixel',
+    since: '1 окт',
+    fingerprint: 'AB12',
+  }
+  render(
+    wrap(
+      <InstallSettingsScreen {...props} onRepair={() => undefined} onRemove={() => undefined} />,
+    ),
+  )
+  expect(screen.getByText('buff.systems больше не обслуживает организации')).toBeTruthy()
+  expect(screen.getByText(/подключите свой сервер Buff \(CE\/EE\)/)).toBeTruthy()
+  expect(screen.queryByText('Подключить заново')).toBeNull()
+  expect(screen.getByText('Удалить с телефона')).toBeTruthy()
+})
+
 // #768: a newer app is out — «About» says so and leads to where to get it.
 test('«About» names a newer app version and leads to it; none — no row', () => {
   const opened: string[] = []

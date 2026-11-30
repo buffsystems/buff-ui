@@ -27,6 +27,10 @@ export const S = defineStrings({
   },
   'start.waiting': { ru: 'ждёт решения: {n}', en: 'waiting for you: {n}' },
   'start.connectComputer': { ru: 'Подключить компьютер', en: 'Connect a computer' },
+  'start.connectHelp': {
+    ru: 'Что значит подключить компьютер',
+    en: 'What connecting a computer means',
+  },
   'start.offlineName': { ru: '{name} · не в сети', en: '{name} · offline' },
   'start.offline': {
     ru: '{name} не в сети — сообщение не отправлено, текст остался в поле.',

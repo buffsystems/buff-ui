@@ -11,10 +11,10 @@ export const S = defineStrings({
   'buffcode.toLatest': { ru: 'К последнему сообщению', en: 'To the latest message' },
   'buffcode.toLatestFresh': { ru: 'Новое ниже', en: 'New below' },
   'buffcode.projectShared': { ru: 'Общее для чатов проекта', en: 'Shared by the project’s chats' },
-  'buffcode.projectMemoryRow': { ru: 'Память и инструкции', en: 'Memory and instructions' },
+  'buffcode.projectMemoryRow': { ru: 'Память', en: 'Memory' },
   'buffcode.projectMemoryHint': {
-    ru: 'Что агент знает и как работает в чатах этого проекта',
-    en: 'What the agent knows and how it works in this project’s chats',
+    ru: 'Что агент запомнил в чатах этого проекта',
+    en: 'What the agent noted in this project’s chats',
   },
   'buffcode.projectFiles': { ru: 'Файлы проекта', en: 'Project files' },
   'buffcode.projectFilesHint': {
@@ -98,6 +98,7 @@ export const S = defineStrings({
   'buffcode.sortName': { ru: 'По названию', en: 'By name' },
   'buffcode.sortNameHint': { ru: 'По алфавиту', en: 'Alphabetically' },
   'buffcode.originWindow': { ru: 'окно', en: 'window' },
+  'buffcode.importedFrom': { ru: 'из {source}', en: 'from {source}' },
   'buffcode.originConsole': { ru: 'консоль', en: 'console' },
   'buffcode.originPhone': { ru: 'телефон', en: 'phone' },
   // #964: a browser's build — this browser, or a device it cannot tell from the machine's words.
@@ -331,9 +332,13 @@ export const S = defineStrings({
   'buffcode.goalReset': { ru: 'Сбросить', en: 'Reset' },
   'buffcode.goalTask': { ru: 'Задача', en: 'Task' },
   'buffcode.goalTaskTitle': { ru: 'Задача цели', en: 'The goal’s task' },
+  'buffcode.goalReasonExpand': { ru: 'Развернуть комментарий', en: 'Expand the comment' },
+  'buffcode.goalReasonCollapse': { ru: 'Свернуть комментарий', en: 'Collapse the comment' },
   'buffcode.uploading': { ru: 'Загрузка {percent}%', en: 'Uploading {percent}%' },
   'buffcode.removeAttachment': { ru: 'Убрать вложение', en: 'Remove attachment' },
   'buffcode.stop': { ru: 'Остановить', en: 'Stop' },
+  'buffcode.thoughtExpand': { ru: 'Развернуть размышления', en: 'Expand the reasoning' },
+  'buffcode.thoughtCollapse': { ru: 'Свернуть', en: 'Collapse' },
   'buffcode.queue': { ru: 'В очередь', en: 'Queue' },
   // Очередь сообщений (#812): отправленное во время работы агента ждёт конца хода.
   'buffcode.queued': {
@@ -376,10 +381,7 @@ export const S = defineStrings({
   },
   'buffcode.projectName': { ru: 'Название проекта', en: 'The project’s name' },
   'buffcode.projectCreate': { ru: 'Создать', en: 'Create' },
-  'buffcode.projectMemory': {
-    ru: 'Память и инструкции проекта',
-    en: 'The project’s memory and instructions',
-  },
+  'buffcode.projectMemory': { ru: 'Память проекта', en: 'The project’s memory' },
   'buffcode.projectDelete': { ru: 'Удалить проект…', en: 'Delete the project…' },
   'buffcode.projectDeleteTitle': {
     ru: 'Удалить проект «{name}»?',

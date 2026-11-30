@@ -4,7 +4,7 @@
 // when the turn did not end with an answer — how it ended and what to do next.
 import { memo, useState, type ReactNode } from 'react'
 import { Brain, Copy, GitBranch, Hourglass, Pencil, RotateCcw, Wrench } from 'lucide-react'
-import { ActivitySummary, ThinkingBlock } from '../Activity.tsx'
+import { ActivityProgress, ActivitySummary } from '../Activity.tsx'
 import { AttachmentChips } from '../AttachmentChips.tsx'
 import { Button } from '../Button.tsx'
 import { Callout } from '../Callout.tsx'
@@ -17,12 +17,19 @@ import { toast } from '../toast.ts'
 import type { MemorySavedRec, SentFileRec } from '../../shared/chat/index.ts'
 import { useChatHost } from './host.tsx'
 import type { NoteStatus } from '../../shared/chat/index.ts'
-import { opensByDefault, showsReasoning, type Density } from '../../shared/chat/index.ts'
+import { opensByDefault, progressOf, type Density } from '../../shared/chat/index.ts'
 import { downloadBlob } from './host.tsx'
 import type { FileLinks } from '../../shared/chat/index.ts'
 import { SentFiles } from './SentFiles.tsx'
 import { ShowWhole } from './ShowWhole.tsx'
-import { ExpandAll, STEPS_CLOSED, StepsToPanel, StepsView, type StepsState } from './StepsView.tsx'
+import {
+  ExpandAll,
+  STEPS_CLOSED,
+  StepsToPanel,
+  StepsView,
+  Thought,
+  type StepsState,
+} from './StepsView.tsx'
 import type { Turn } from '../../shared/chat/index.ts'
 import { summaryLine } from '../../shared/chat/index.ts'
 
@@ -199,8 +206,13 @@ export const TurnView = memo(function TurnView({
   const line = summaryLine(turn, now, t, locale)
   const steps = turn.entries.some((e) => e.kind === 'step' || e.kind === 'note')
   const thoughts = turn.entries.filter((e) => e.kind === 'thought' && e.text.trim())
-  // Steps always open; a reasoning-only turn opens to its text from «with reasoning» up.
-  const opens = steps || (thoughts.length > 0 && showsReasoning(density))
+  // Steps open; a reasoning-only turn opens to its text in every view (#1016).
+  const opens = steps || thoughts.length > 0
+  // Closed, a running turn still says how far it got and what the model thinks (#1016).
+  const progress = !open ? progressOf(turn, t, locale) : null
+  const live = progress?.thinking
+    ? turn.entries.find((e) => e.kind === 'thought' && e.id === progress.thinking!.id)
+    : undefined
   const ended = turn.status === 'stopped' || turn.status === 'failed'
   const number = (n: number) => new Intl.NumberFormat(locale).format(n)
   const time = (at: number) =>
@@ -224,7 +236,7 @@ export const TurnView = memo(function TurnView({
   // The steps' line carries what acts on them: «Развернуть всё» and «open in the panel».
   const expandAll = (
     <>
-      <ExpandAll turn={turn} density={density} state={stepsState} onState={setStepsState} />
+      <ExpandAll turn={turn} state={stepsState} onState={setStepsState} />
       {onSteps && <StepsToPanel onPanel={() => onSteps(turn)} />}
     </>
   )
@@ -281,13 +293,24 @@ export const TurnView = memo(function TurnView({
           {steps ? (
             <StepsView turn={turn} density={density} {...stepsOf} />
           ) : (
-            thoughts.map((thought, i) => (
-              <ThinkingBlock key={thought.id} label={t('act.reasoning')} quiet={i > 0}>
-                {thought.kind === 'thought' ? thought.text : ''}
-              </ThinkingBlock>
-            ))
+            thoughts.map(
+              (thought) =>
+                thought.kind === 'thought' && (
+                  <Thought key={thought.id} thought={thought} density={density} />
+                ),
+            )
           )}
         </ActivitySummary>
+      )}
+      {progress && (
+        <div className="ui-activity__live">
+          <ActivityProgress
+            label={t('act.progress')}
+            steps={progress.steps}
+            latest={progress.latest}
+          />
+          {live?.kind === 'thought' && <Thought thought={live} density="normal" />}
+        </div>
       )}
       {ended && steps && (
         <ActivitySummary

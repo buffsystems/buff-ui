@@ -12,6 +12,7 @@ import { Text } from '../../Text.tsx'
 import { useT, useTheme } from '../../theme.tsx'
 import { SearchHits, searchShows, type RecentHit, type TextSearch } from './search-hits.tsx'
 import type { BcProject, BcSession } from './model.ts'
+import { ProjectAbout } from './project-about.tsx'
 import {
   Eyebrow,
   Gutter,
@@ -43,12 +44,20 @@ export function SessionRow({
   const theme = useTheme()
   // Where a chat was started is worth a word only when it was the computer — its window or its
   // console; «с устройства» under every row of a cloud machine says nothing (IA-12).
-  const onComputer = session.origin === 'window' || session.origin === 'console'
+  // A chat brought over from another service (#973) says where from instead.
+  const onComputer =
+    !session.imported && (session.origin === 'window' || session.origin === 'console')
   return (
     <Row
       leading={
         <Icon
-          name={onComputer ? ORIGIN_ICON[session.origin] : 'messageSquare'}
+          name={
+            session.imported
+              ? 'archive'
+              : onComputer
+                ? ORIGIN_ICON[session.origin as 'window' | 'console']
+                : 'messageSquare'
+          }
           size={20}
           color={theme.colors.mutedForeground}
         />
@@ -56,7 +65,9 @@ export function SessionRow({
       title={session.title}
       subtitle={[
         session.project,
-        onComputer && originLabel(t, session.origin),
+        session.imported
+          ? t('buffcode.importedFrom', { source: session.imported })
+          : onComputer && originLabel(t, session.origin),
         session.when,
         session.running && t('buffcode.running'),
       ]
@@ -148,6 +159,10 @@ export function SessionsScreen({
   onOpenHit,
   onProjectMemory,
   onProjectFiles,
+  onDetails,
+  instructions,
+  onInstructions,
+  onProjectMore,
   onRepair,
 }: {
   install: Install
@@ -179,6 +194,13 @@ export function SessionsScreen({
    */
   onProjectMemory?: () => void
   onProjectFiles?: () => void
+  /** #1008: «Изменить сведения» — from the card of what the project is about, under the title. */
+  onDetails?: () => void
+  /** The project's instructions for the agent; absent — not known (yet): no row for them. */
+  instructions?: string
+  onInstructions?: () => void
+  /** The project's «…» (#1008) in the top bar: details, instructions, memory, delete. */
+  onProjectMore?: () => void
   onRepair?: () => void
 }) {
   const t = useT()
@@ -186,6 +208,16 @@ export function SessionsScreen({
   const live = isLive(status)
   const empty = !loading && sessions.length === 0
   const newLabel = t(setup ? 'buffcode.newSetup' : 'buffcode.newSession')
+  const about =
+    !setup && (onDetails || (onInstructions && instructions !== undefined)) ? (
+      <ProjectAbout
+        {...(project?.description ? { description: project.description } : {})}
+        {...(instructions !== undefined ? { instructions } : {})}
+        disabled={!live}
+        {...(onDetails ? { onDetails } : {})}
+        {...(onInstructions ? { onInstructions } : {})}
+      />
+    ) : null
   const places =
     onProjectMemory || onProjectFiles ? (
       <Gutter gap={theme.space(2)}>
@@ -224,9 +256,21 @@ export function SessionsScreen({
       onMenu={onMenu}
       onRepair={onRepair}
       scroll={!empty}
-      actions={<IconButton icon="plus" label={newLabel} onPress={onNew} disabled={!live} />}
+      actions={
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          {onProjectMore && !setup && (
+            <IconButton
+              icon="ellipsis"
+              label={t('common.more')}
+              onPress={onProjectMore}
+              disabled={!live}
+            />
+          )}
+          <IconButton icon="plus" label={newLabel} onPress={onNew} disabled={!live} />
+        </View>
+      }
     >
-      {empty && !query && !places ? (
+      {empty && !query && !places && !about ? (
         <EmptyState
           icon={setup ? 'plug' : 'messageSquare'}
           title={t(setup ? 'buffcode.setupHint' : 'buffcode.noSessions')}
@@ -240,18 +284,33 @@ export function SessionsScreen({
           action={live ? { label: newLabel, icon: 'plus', onPress: onNew } : undefined}
         />
       ) : (
-        <View style={{ paddingTop: theme.space(3), gap: theme.space(3) }}>
+        // Not scrolled while empty: the column takes the screen, so the empty state below the
+        // project's head has room to centre in (on a phone it collapsed otherwise).
+        <View
+          style={{ paddingTop: theme.space(3), gap: theme.space(3), flex: empty ? 1 : undefined }}
+        >
+          {about}
           {places}
-          <Gutter>
-            <Input
-              icon="search"
-              placeholder={t('buffcode.searchSessions')}
-              value={query}
-              onChangeText={onQuery}
-            />
-          </Gutter>
+          {/* Nothing to search in a project with no chat yet. */}
+          {(!empty || query || loading) && (
+            <Gutter>
+              <Input
+                icon="search"
+                placeholder={t('buffcode.searchSessions')}
+                value={query}
+                onChangeText={onQuery}
+              />
+            </Gutter>
+          )}
           {loading ? (
             skeletonRows(theme, 5)
+          ) : empty && !query ? (
+            <EmptyState
+              icon="messageSquare"
+              title={t('buffcode.noSessions')}
+              text={t(install.cloud ? 'buffcode.noSessionsCloudText' : 'buffcode.noSessionsText')}
+              action={live ? { label: newLabel, icon: 'plus', onPress: onNew } : undefined}
+            />
           ) : empty && !searchShows(search) ? (
             <Text tone="muted" align="center" style={{ padding: theme.space(6) }}>
               {t('buffcode.noResults')}

@@ -76,7 +76,7 @@ const recents: StartRecent[] = [
     projectId: 'site',
   },
 ]
-const footer = { onHome() {}, onNotifications() {}, onSettings() {}, onAddInstall() {} }
+const footer = { onHome() {}, onSettings() {}, onAddInstall() {} }
 
 const guest = (installs: Install[], value = '') => (
   <StartScreen guest installs={installs} value={value} target={BUFF} onSignIn={() => {}} />
@@ -155,9 +155,59 @@ export const SignedInDrawer: Story = {
       <SidebarDrawer
         installs={[mac]}
         content={{ kind: 'start', signedIn: true, recents }}
-        account={{ login: 'Ваш аккаунт', caption: 'Средний · до 24 декабря' }}
         onNewChat={() => {}}
         onSearch={() => {}}
+        {...footer}
+      />
+    </>
+  ),
+}
+/** #1008: Buff's projects in the drawer, as on the web — the chats under them are outside projects. */
+export const SignedInDrawerProjects: Story = {
+  render: () => (
+    <>
+      {user()}
+      <SidebarDrawer
+        installs={[mac]}
+        content={{
+          kind: 'start',
+          signedIn: true,
+          recents,
+          projects: [
+            {
+              id: 'shop',
+              name: 'Интернет-магазин',
+              description: 'Запустить продажи к весне: каталог на 40 товаров',
+              color: 'blue',
+            },
+            { id: 'trip', name: 'Поездка в Казань', color: 'orange' },
+          ],
+        }}
+        onNewChat={() => {}}
+        onSearch={() => {}}
+        onOpenProject={() => {}}
+        onNewProject={() => {}}
+        {...footer}
+      />
+    </>
+  ),
+}
+/** Buff still starting: «Проекты» are there at once and say so. */
+export const SignedInDrawerStarting: Story = {
+  render: () => (
+    <>
+      {user()}
+      <SidebarDrawer
+        installs={[mac]}
+        content={{
+          kind: 'start',
+          signedIn: true,
+          recents: [],
+          projects: [],
+          projectsStarting: true,
+        }}
+        onNewChat={() => {}}
+        onNewProject={() => {}}
         {...footer}
       />
     </>

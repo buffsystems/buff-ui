@@ -14,6 +14,10 @@ export interface BcProject {
   sessions: number
   /** A relative time label of the last activity. */
   lastActive?: string
+  /** The project's colour: a name of the avatar palette (`avatarColors`); absent — none chosen. */
+  color?: string
+  /** What the project is about (#1008), for people only: the agent never gets it. */
+  description?: string
 }
 
 /**
@@ -35,6 +39,8 @@ export interface BcSession {
   running?: boolean
   /** Waits for the person: a permission, a question. */
   attention?: number
+  /** Brought over from another AI service (#973): its name — «ChatGPT». */
+  imported?: string
 }
 
 export interface BcModel {
@@ -106,12 +112,17 @@ export type ActivityRow =
       duration?: string
       steps: ActivityStep[]
     }
-  /** The model's reasoning of the whole turn as one block under its caption. */
+  /**
+   * The model's reasoning in its place among the steps (#1016): its title — «Размышляет» while
+   * it comes, «Думал 12 с» after — over a window of its last lines that opens whole.
+   */
   | {
       kind: 'thoughts'
       id: string
       label: string
       markdown: string
+      /** The model is still writing it: the window follows the newest words. */
+      streaming?: boolean
       /** The screen holds only the start (#903): the id of a fragment still cut — it names its message. */
       cut?: string
     }
@@ -146,6 +157,10 @@ export type TimelineItem =
       line: string
       /** While it runs: what is being done right now — «читает a.txt». */
       doing?: string
+      /** While it runs, under its closed line (#1016): «5 шагов» and the latest step in words. */
+      progress?: { steps?: string; latest?: string }
+      /** While it runs, under its closed line: the reasoning the model writes right now. */
+      live?: Extract<ActivityRow, { kind: 'thoughts' }>
       /** Over the opened rows, muted: «Думал 12 с · 2 шага не удались». */
       note?: string
       rows: ActivityRow[]

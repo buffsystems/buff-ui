@@ -16,7 +16,7 @@ const wrap = (children: ReactNode) => (
   </NativeProvider>
 )
 
-const footer = { onHome() {}, onNotifications() {}, onSettings() {}, onAddInstall() {} }
+const footer = { onHome() {}, onSettings() {}, onAddInstall() {} }
 
 test("the drawer shows the open section's project and picks another", () => {
   let picked = 0
@@ -42,22 +42,26 @@ test("the drawer shows the open section's project and picks another", () => {
   expect(picked).toBe(1)
 })
 
-test('every footer row of the drawer answers a tap (#696)', () => {
+test('every footer row of the drawer answers a tap (#696); its name leads home (#1009)', () => {
   const pressed: string[] = []
   render(
     wrap(
       <SidebarDrawer
         installs={[]}
         onHome={() => pressed.push('home')}
-        onNotifications={() => pressed.push('notifications')}
         onSettings={() => pressed.push('settings')}
         onAddInstall={() => pressed.push('add')}
       />,
     ),
   )
-  for (const label of ['Главная', 'Уведомления', 'Настройки', 'Добавить установку'])
-    fireEvent.click(screen.getByText(label))
-  expect(pressed).toEqual(['home', 'notifications', 'settings', 'add'])
+  fireEvent.click(screen.getByRole('button', { name: 'Buff — на главный экран' }))
+  fireEvent.click(screen.getByText('Настройки'))
+  // #1007: «add» is the «+» by the installs' heading.
+  fireEvent.click(screen.getByRole('button', { name: 'Добавить установку' }))
+  expect(pressed).toEqual(['home', 'settings', 'add'])
+  // Little room on a phone: no «Главная», no notifications, no account row in the drawer.
+  for (const gone of ['Главная', 'Уведомления', 'Добавить установку'])
+    expect(screen.queryByText(gone)).toBeNull()
 })
 
 // #922: Recents — сессии машины одним списком, как их упорядочило приложение; под названием — дата

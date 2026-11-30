@@ -13,6 +13,8 @@ export type InstallKind = 'saas' | 'ce' | 'ee' | 'machine'
  *   `reason` says why when known — the phone cannot reach the gateway, or the install is silent.
  * - `repair`: the pairing was revoked, the person must pair again.
  * - `blockedOrg` / `blockedEe`: the organisation / the Enterprise admin forbade phones.
+ * - `orgsGone`: a buff.systems organisation — buff.systems no longer serves organisations
+ *   (#1015); the phone can only remove it.
  * - `incompatible`: the install speaks a protocol version the app does not.
  * - `serviceDown`: a Buff Code machine whose service is not running.
  * - `cloud`: a cloud machine that is not live for a reason of its own (see `CloudState`).
@@ -35,6 +37,7 @@ export type InstallStatus =
   | { kind: 'repair' }
   | { kind: 'blockedOrg' }
   | { kind: 'blockedEe' }
+  | { kind: 'orgsGone' }
   | { kind: 'incompatible'; version: string }
   | { kind: 'serviceDown' }
   | { kind: 'cloud'; state: CloudState }

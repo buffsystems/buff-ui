@@ -28,7 +28,7 @@ import {
   ActivityMore,
   ActivityStep,
   StepDetail,
-  ThinkingBlock,
+  ThoughtPeek,
 } from '../Activity.tsx'
 import { Button } from '../Button.tsx'
 import { IconButton } from '../IconButton.tsx'
@@ -40,11 +40,11 @@ import {
   boundEntries,
   groupEntries,
   targetParts,
-  withoutThoughts,
   type Entry,
   type Step,
   type StepFamily,
   type StepGroup,
+  type Thought as ThoughtEntry,
   type Turn,
 } from '../../shared/chat/index.ts'
 import { groupLabel, plural, span, stepsNote, stepWords } from '../../shared/chat/index.ts'
@@ -98,24 +98,15 @@ function EntryRow({
   entry,
   density,
   detailed,
-  quiet,
 }: {
   entry: Entry
   density: Density
   detailed: boolean
-  /** A thought after the first: the list already said whose words these are. */
-  quiet: boolean
 }) {
-  const { t } = useChatHost()
   if (entry.kind === 'step') return <StepRow step={entry} density={density} detailed={detailed} />
   if (entry.kind === 'note')
     return <ActivityStep icon={MessageSquareText} verb={entry.text.trim().split('\n')[0]!} />
-  // A thought is its text, where the view shows the reasoning; the plain view leaves it out.
-  return (
-    <ThinkingBlock as="li" label={t('act.reasoning')} quiet={quiet}>
-      {entry.text}
-    </ThinkingBlock>
-  )
+  return <Thought thought={entry} density={density} as="li" />
 }
 
 function GroupRow({
@@ -157,10 +148,10 @@ export interface StepsState {
 export const STEPS_CLOSED: StepsState = { opened: new Set(), whole: false }
 
 /** The rows of the opened list as the view shows them. */
-export function shownRows(turn: Turn, density: Density): (Entry | StepGroup)[] {
-  // The plain view shows what was done: the reasoning between the steps is one figure in the
-  // note, and alike steps it used to keep apart fold into one row.
-  return groupEntries(showsReasoning(density) ? turn.entries : withoutThoughts(turn.entries))
+export function shownRows(turn: Turn): (Entry | StepGroup)[] {
+  // The reasoning stands in its place among the steps in every view (#1016), as on claude.ai:
+  // the plain view shows it as a window of its last lines, the others whole.
+  return groupEntries(turn.entries)
 }
 
 /** «Развернуть всё» / «Свернуть всё» — for the opened line, pinned with it; null — no runs. */
@@ -176,17 +167,15 @@ export function StepsToPanel({ onPanel }: { onPanel: () => void }) {
 
 export function ExpandAll({
   turn,
-  density,
   state,
   onState,
 }: {
   turn: Turn
-  density: Density
   state: StepsState
   onState: Dispatch<SetStateAction<StepsState>>
 }) {
   const { t } = useChatHost()
-  const groups = shownRows(turn, density).filter((e): e is StepGroup => e.kind === 'group')
+  const groups = shownRows(turn).filter((e): e is StepGroup => e.kind === 'group')
   if (groups.length === 0) return null
   const all = state.whole && groups.every((g) => state.opened.has(g.id))
   return (
@@ -225,10 +214,10 @@ export function StepsView({
   const [own, setOwn] = useState<StepsState>({ opened: new Set(), whole: detailed })
   const state = kept ?? own
   const setState = keep ?? setOwn
-  const shown = shownRows(turn, density)
+  const shown = shownRows(turn)
   const bounded = state.whole ? null : boundEntries(shown)
-  const note = stepsNote(turn, t, locale, showsReasoning(density))
-  const firstThought = shown.find((e) => e.kind === 'thought')
+  // Each thought says how long it took in its own title: the note does not repeat it.
+  const note = stepsNote(turn, t, locale, true)
   const row = (entry: Entry | StepGroup) =>
     entry.kind === 'group' ? (
       <GroupRow
@@ -247,13 +236,7 @@ export function StepsView({
         }
       />
     ) : (
-      <EntryRow
-        key={entry.id}
-        entry={entry}
-        density={density}
-        detailed={detailed}
-        quiet={entry !== firstThought}
-      />
+      <EntryRow key={entry.id} entry={entry} density={density} detailed={detailed} />
     )
   return (
     <ActivityList label={t('act.list')} note={note}>
@@ -270,5 +253,37 @@ export function StepsView({
         shown.map(row)
       )}
     </ActivityList>
+  )
+}
+
+/**
+ * A thought of the model (#1016): «Размышляет» while it comes, «Думал 12 с» after; the plain view
+ * shows its last lines, the views with the reasoning open it whole.
+ */
+export function Thought({
+  thought,
+  density,
+  as,
+}: {
+  thought: ThoughtEntry
+  density: Density
+  as?: 'div' | 'li'
+}) {
+  const { t } = useChatHost()
+  const title = thought.streaming
+    ? t('act.thinkingNow')
+    : thought.ms !== undefined && thought.ms >= 1000
+      ? t('act.thought', { time: span(thought.ms, t) })
+      : t('act.reasoning')
+  return (
+    <ThoughtPeek
+      title={title}
+      text={thought.text}
+      streaming={!!thought.streaming}
+      expandLabel={t('act.thoughtExpand')}
+      collapseLabel={t('act.thoughtCollapse')}
+      defaultOpen={showsReasoning(density)}
+      {...(as ? { as } : {})}
+    />
   )
 }

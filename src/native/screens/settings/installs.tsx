@@ -135,7 +135,10 @@ export function InstallSettingsScreen({
                   onPress={onNotifications}
                 />
               ) : null}
-              <Row icon="qrCode" title={t('status.repair')} chevron onPress={onRepair} />
+              {/* #1015: an organisation buff.systems no longer serves cannot be paired again. */}
+              {install.status.kind === 'orgsGone' ? null : (
+                <Row icon="qrCode" title={t('status.repair')} chevron onPress={onRepair} />
+              )}
             </RowGroup>
             <Button
               variant="ghost"

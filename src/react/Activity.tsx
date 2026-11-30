@@ -1,6 +1,13 @@
 /** @jsxRuntime automatic */
-import { useId, type ReactNode } from 'react'
-import { ChevronRight, CircleAlert, Ellipsis, LoaderCircle, type LucideIcon } from 'lucide-react'
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import {
+  Brain,
+  ChevronRight,
+  CircleAlert,
+  Ellipsis,
+  LoaderCircle,
+  type LucideIcon,
+} from 'lucide-react'
 import { cx } from './cx.ts'
 
 export type ActivityState = 'running' | 'done' | 'waiting' | 'stopped' | 'failed'
@@ -266,28 +273,92 @@ export function StepDetail({ label, children }: { label: string; children: strin
 }
 
 /**
- * The model's reasoning between steps (#969), as it wrote it: a quiet block — small, muted, a
- * rule at its start — under a caption that says whose words these are. As a list item when it
- * sits among steps (`as="li"`); there the caption is said once over the list, and each block
- * only reads it aloud (`quiet`).
+ * The model's reasoning as claude.ai shows it (#1016): its title and, under it, a window of a
+ * few lines that follows the newest words while they come and can be scrolled back; a press
+ * opens the whole text, «Свернуть» brings the window back.
  */
-export function ThinkingBlock({
-  label,
-  children,
+export function ThoughtPeek({
+  title,
+  text,
+  streaming = false,
+  expandLabel,
+  collapseLabel,
+  defaultOpen = false,
   as: Tag = 'div',
-  quiet = false,
 }: {
-  /** «Размышления модели» */
-  label: string
-  children: ReactNode
+  /** «Размышляет» while it comes, «Думал 12 с» after. */
+  title: string
+  text: string
+  streaming?: boolean
+  /** «Развернуть» — the head's word while the window shows. */
+  expandLabel: string
+  /** «Свернуть» */
+  collapseLabel: string
+  /** The view that shows the reasoning opens it whole at once. */
+  defaultOpen?: boolean
   as?: 'div' | 'li'
-  /** The caption is not painted: the list's header already says whose words these are. */
-  quiet?: boolean
 }) {
+  const [whole, setWhole] = useState(defaultOpen)
+  const box = useRef<HTMLDivElement>(null)
+  const region = useId()
+  // The window keeps its newest words in sight, as they come.
+  useLayoutEffect(() => {
+    const el = box.current
+    if (el && !whole) el.scrollTop = el.scrollHeight
+  }, [text, whole])
   return (
-    <Tag className="ui-thinking">
-      <p className={quiet ? 'ui-sr-only' : 'ui-thinking__label'}>{label}</p>
-      <div className="ui-thinking__text">{children}</div>
+    <Tag className="ui-thought" data-whole={whole || undefined}>
+      {/* The head is the button: its words are what it is called (WCAG 2.5.3). */}
+      <button
+        type="button"
+        className="ui-thought__head"
+        aria-expanded={whole}
+        aria-controls={region}
+        onClick={() => setWhole(!whole)}
+      >
+        <Brain aria-hidden className="ui-thought__icon" />
+        <span className="ui-thought__title ui-shimmer" data-active={streaming || undefined}>
+          {title}
+        </span>
+        <span className="ui-thought__toggle">{whole ? collapseLabel : expandLabel}</span>
+      </button>
+      {/* A press on the window opens it too — a pointer's shortcut; the keyboard has the head.
+          The window scrolls: it takes the focus, so the keyboard scrolls it too. */}
+      <div
+        id={region}
+        ref={box}
+        className={whole ? 'ui-thought__text' : 'ui-thought__text ui-thought__text--peek'}
+        {...(whole
+          ? {}
+          : { role: 'group', 'aria-label': title, tabIndex: 0, onClick: () => setWhole(true) })}
+      >
+        {text}
+      </div>
     </Tag>
+  )
+}
+
+/** What a running turn got to, under its closed line (#1016): «5 шагов · Выполняет npm test». */
+export function ActivityProgress({
+  label,
+  steps,
+  latest,
+}: {
+  /** «Ход работы» — the row read aloud. */
+  label: string
+  steps: string | null
+  latest: { verb: string; target?: string } | null
+}) {
+  if (!steps && !latest) return null
+  return (
+    <p className="ui-activity__progress" aria-label={label}>
+      {steps && <span className="ui-activity__progress-count">{steps}</span>}
+      {latest && (
+        <span className="ui-activity__progress-latest">
+          {latest.verb}
+          {latest.target && <code className="ui-activity__progress-target">{latest.target}</code>}
+        </span>
+      )}
+    </p>
   )
 }

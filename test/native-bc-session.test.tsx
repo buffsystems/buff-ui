@@ -222,10 +222,38 @@ test('the goal bar shows the goal and drives pause and reset', () => {
     ),
   )
   expect(screen.getByText('Цель · итерация 2 · идёт: Тесты')).toBeTruthy()
-  expect(screen.getByText('2 теста красные')).toBeTruthy()
+  // The comment and its hidden measuring copy (#1020).
+  expect(screen.getAllByText('2 теста красные')).toHaveLength(2)
   fireEvent.click(screen.getByRole('button', { name: /Пауза|Pause/ }))
   fireEvent.click(screen.getByRole('button', { name: /Сбросить|Reset/ }))
   expect(acts).toEqual(['pause', 'clear'])
+})
+
+// #1020: a long check comment takes two lines; a tap shows it whole and folds it back.
+test("the goal bar folds the check's comment to two lines and opens it on a tap", () => {
+  render(
+    wrap(
+      <SessionScreen
+        install={install}
+        status={install.status}
+        session={{ id: 's', projectId: 'p', title: 'S', origin: 'phone', when: '', group: 'today' }}
+        project={{ id: 'p', name: 'shop', path: '/w', sessions: 1 }}
+        items={[]}
+        goal={{
+          line: 'Цель · итерация 4 · идёт: План',
+          reason: 'План есть, цель не достигнута',
+          status: 'active',
+        }}
+      />,
+    ),
+  )
+  const comment = screen.getByRole('button', { name: 'Развернуть комментарий' })
+  expect(comment.getAttribute('aria-expanded')).toBe('false')
+  fireEvent.click(comment)
+  const opened = screen.getByRole('button', { name: 'Свернуть комментарий' })
+  expect(opened.getAttribute('aria-expanded')).toBe('true')
+  fireEvent.click(opened)
+  expect(screen.getByRole('button', { name: 'Развернуть комментарий' })).toBeTruthy()
 })
 
 // #1004: the bar opens the goal's whole task, as the person set it.
@@ -362,4 +390,29 @@ test('a sent picture not read yet is its card alone', () => {
     ),
   )
   expect(screen.getAllByLabelText('Файл для вас: logo.png').length).toBe(1)
+})
+
+test('a helper’s read-only chat still answers what the helper waits for (#1018)', () => {
+  const got: string[] = []
+  const helper = (dock?: { kind: 'permission'; request: { title: string; patterns: string[] } }) =>
+    wrap(
+      <SessionScreen
+        install={install}
+        status={install.status}
+        session={{ id: 'h', projectId: 'p', title: 'H', origin: 'phone', when: '', group: 'today' }}
+        project={{ id: 'p', name: 'shop', path: '/w', sessions: 1 }}
+        items={[]}
+        readOnly
+        {...(dock ? { dock } : {})}
+        onDecide={(decision) => got.push(decision)}
+      />,
+    )
+  const { rerender } = render(
+    helper({ kind: 'permission', request: { title: 'Команда', patterns: ['ls -la /etc'] } }),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Разрешить' }))
+  expect(got).toEqual(['once'])
+  expect(screen.queryByText(/Отвечает чат, который его вызвал/)).toBeNull()
+  rerender(helper())
+  expect(screen.getByText(/Отвечает чат, который его вызвал/)).toBeTruthy()
 })

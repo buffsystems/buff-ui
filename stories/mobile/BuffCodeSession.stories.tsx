@@ -276,6 +276,21 @@ export const ModelUnreachable: Story = {
     />
   ),
 }
+/** #1020: a long check comment takes two lines; a tap shows it whole. */
+export const GoalLongComment: Story = {
+  render: () => (
+    <SessionScreen
+      {...base}
+      goal={{
+        line: 'Цель · итерация 4 · идёт: Изучи проект code.buff.systems',
+        text: 'Изучи проект code.buff.systems',
+        status: 'active',
+        reason:
+          'План, бюджет, A4-презентация, модель, совет 10 предпринимателей и условный PASS ревьюера есть, но цель «самый популярный аналог ChatGPT/Claude в РФ» не достигнута: финальная модель — 1,05 млн пользователей и 90 тыс. MAU в образовательной нише, а не лидерство по рынку в целом; M24 на 5 млн users остаётся видением, а не просчитанным планом.',
+      }}
+    />
+  ),
+}
 export const Empty: Story = {
   render: () => <SessionScreen {...base} running={false} items={[]} changes={[]} />,
 }

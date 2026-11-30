@@ -3,9 +3,10 @@
 // and of the computers — each says where it runs — and for a guest what an account gives.
 import '../strings/start.ts'
 import '../strings/sidebar.ts'
+import '../strings/project.ts'
 import { View } from 'react-native'
-import { Avatar } from '../Avatar.tsx'
-import { Button } from '../Button.tsx'
+import { Avatar, avatarColorOf } from '../Avatar.tsx'
+import { Button, IconButton } from '../Button.tsx'
 import { Card } from '../Card.tsx'
 import { Text } from '../Text.tsx'
 import { useT, useTheme } from '../theme.tsx'
@@ -24,6 +25,16 @@ export interface StartRecent {
   attention?: boolean
 }
 
+/** A project of Buff (#1008): its page opens from the start drawer. */
+export interface StartProject {
+  id: string
+  name: string
+  /** One line of what it is about. */
+  description?: string
+  /** A name of the avatar palette. */
+  color?: string
+}
+
 /** How many chats the start drawer lists. */
 const SHOWN = 8
 
@@ -31,14 +42,24 @@ export function StartDrawerPart({
   recents,
   signedIn,
   loading = false,
+  projects,
+  projectsStarting = false,
   onNewChat,
   onSearch,
   onSelectRecent,
+  onOpenProject,
+  onNewProject,
   onRegister,
 }: {
   recents: StartRecent[]
   signedIn: boolean
   loading?: boolean
+  /** Buff's projects (#1008), as on the web: absent — no account, no section. */
+  projects?: StartProject[]
+  /** Buff is still starting: its projects come once it answers; a new one can be begun. */
+  projectsStarting?: boolean
+  onOpenProject?: (projectId: string) => void
+  onNewProject?: () => void
   onNewChat?: () => void
   onSearch?: () => void
   onSelectRecent?: (installId: string, projectId: string, sessionId: string) => void
@@ -52,6 +73,50 @@ export function StartDrawerPart({
       {onSearch && (
         <DrawerRow icon="search" label={t('buffcode.searchSessions')} onPress={onSearch} />
       )}
+      {projects && (
+        <>
+          <Heading
+            action={
+              onNewProject && (
+                <IconButton
+                  icon="plus"
+                  label={t('buffcode.projectNew')}
+                  size="sm"
+                  onPress={onNewProject}
+                />
+              )
+            }
+          >
+            {t('buffcode.projects')}
+          </Heading>
+          {projects.map((p) => {
+            const color = avatarColorOf(p.color)
+            return (
+              <DrawerRow
+                key={p.id}
+                leading={
+                  <Avatar name={p.name} icon="folder" size={28} {...(color ? { color } : {})} />
+                }
+                label={p.name}
+                {...(p.description ? { caption: p.description } : {})}
+                onPress={() => onOpenProject?.(p.id)}
+              />
+            )
+          })}
+          {projects.length === 0 && (
+            <Note>
+              {t(
+                projectsStarting
+                  ? 'project.machineStarting'
+                  : loading
+                    ? 'sidebar.loading'
+                    : 'buffcode.noProjectsCloud',
+              )}
+            </Note>
+          )}
+        </>
+      )}
+      {/* With projects above, these are the chats outside them (#1008), as on the web. */}
       <Heading>{t('start.chats')}</Heading>
       {recents.slice(0, SHOWN).map((r) => (
         <DrawerRow
@@ -81,28 +146,5 @@ export function StartDrawerPart({
         </View>
       )}
     </>
-  )
-}
-
-/** The account in the drawer's footer: who is signed in and their plan; a tap opens the account. */
-export function DrawerAccount({
-  login,
-  caption,
-  anonymous = false,
-  onPress,
-}: {
-  login: string
-  caption?: string
-  /** The login names nobody (made up by the service): a person's icon, not letters (r2 m5). */
-  anonymous?: boolean
-  onPress?: () => void
-}) {
-  return (
-    <DrawerRow
-      leading={<Avatar name={login} size={28} {...(anonymous ? { icon: 'user' as const } : {})} />}
-      label={login}
-      {...(caption ? { caption } : {})}
-      onPress={onPress}
-    />
   )
 }

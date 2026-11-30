@@ -20,7 +20,7 @@ import {
   ComposerSuggest,
   PlanCard,
   PlanDock,
-  ThinkingBlock,
+  ThoughtPeek,
   TierPicker,
   Toaster,
   TranscriptSkeleton,
@@ -164,15 +164,45 @@ test('a target keeps its tail; a long list says how many rows it left out', asyn
   expect(onMore).toHaveBeenCalledOnce()
 })
 
-test('reasoning among steps names itself once: a quiet block only reads its caption aloud', () => {
+// #1016, as on claude.ai: the reasoning is a window of its last lines; a press opens it whole,
+// «Collapse» brings the window back; the views with the reasoning open it whole at once.
+test('a thought shows its last lines; a press opens the whole, «Collapse» the window again', async () => {
   render(
-    <ul>
-      <ThinkingBlock as="li" label="Model reasoning" quiet>
-        Now read a.txt.
-      </ThinkingBlock>
-    </ul>,
+    <ThoughtPeek
+      title="Thinking"
+      text="First I read the task. Then a.txt."
+      streaming
+      expandLabel="Expand the reasoning"
+      collapseLabel="Collapse"
+    />,
   )
-  expect(screen.getByText('Model reasoning').className).toBe('ui-sr-only')
+  // The head is the button, named by its own words; a press on the window opens it too.
+  const head = screen.getByRole('button', { name: 'Thinking Expand the reasoning' })
+  expect(head.getAttribute('aria-expanded')).toBe('false')
+  expect(screen.getByText('Thinking').getAttribute('data-active')).toBe('true')
+  const window = screen.getByText('First I read the task. Then a.txt.')
+  expect(window.className).toContain('ui-thought__text--peek')
+  await userEvent.click(window)
+  expect(
+    screen.getByRole('button', { name: 'Thinking Collapse' }).getAttribute('aria-expanded'),
+  ).toBe('true')
+  expect(window.className).not.toContain('--peek')
+  await userEvent.click(screen.getByRole('button', { name: 'Thinking Collapse' }))
+  expect(screen.getByRole('button', { name: 'Thinking Expand the reasoning' })).toBeTruthy()
+})
+
+test('a view with the reasoning opens a thought whole', () => {
+  render(
+    <ThoughtPeek
+      title="Thought for 12 s"
+      text="All of it."
+      expandLabel="Expand"
+      collapseLabel="Collapse"
+      defaultOpen
+    />,
+  )
+  expect(screen.getByRole('button', { name: 'Thought for 12 s Collapse' })).toBeTruthy()
+  expect(document.querySelector('.ui-thought__text--peek')).toBeNull()
 })
 
 test('a failed turn reads: how it ended, why, what to do', () => {

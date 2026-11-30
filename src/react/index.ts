@@ -263,8 +263,9 @@ export {
   ActivityMore,
   ActivityStep,
   ActivitySummary,
+  ActivityProgress,
   StepDetail,
-  ThinkingBlock,
+  ThoughtPeek,
 } from './Activity.tsx'
 export type { ActivityState, StepStatus } from './Activity.tsx'
 export { FileCard, ImageCard, MemoryChip, PlanCard, TodoCard } from './ChatCards.tsx'
@@ -308,3 +309,4 @@ export { CompactionNote } from './chat/CompactionNote.tsx'
 export { ShowWhole, WholeMessage, type Whole } from './chat/ShowWhole.tsx'
 export { useTranscriptFollow, type TranscriptFollow } from './chat/follow.ts'
 export { TranscriptRows } from './chat/Transcript.tsx'
+export { ChatImport } from './import/index.ts'

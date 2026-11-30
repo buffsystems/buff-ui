@@ -39,6 +39,15 @@ export const Install: Story = { render: () => <InstallSettingsScreen {...detail}
 export const InstallRepair: Story = {
   render: () => <InstallSettingsScreen {...detail} install={installs[7]} name="dev-box" />,
 }
+/** #1015: an organisation paired at buff.systems, which no longer serves organisations. */
+export const InstallOrgsGone: Story = {
+  render: () => (
+    <InstallSettingsScreen
+      {...detail}
+      install={{ ...installs[0]!, status: { kind: 'orgsGone' } }}
+    />
+  ),
+}
 export const InstallRemove: Story = {
   render: () => (
     <>

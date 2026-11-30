@@ -11,6 +11,8 @@ import { Text } from '../../Text.tsx'
 import { useT, useTheme, type NativeTheme } from '../../theme.tsx'
 import { InstallBanner } from '../status.tsx'
 import type { SessionOrigin } from './model.ts'
+import { TopBarBell } from '../../NotificationsBell.tsx'
+import { useDrawerSwipe } from '../../drawer-swipe.ts'
 
 export type Translate = (key: string, vars?: Record<string, string | number>) => string
 
@@ -74,8 +76,10 @@ export function MachineShell({
   children: ReactNode
 }) {
   const t = useT()
+  // A screen with the menu opens it by a swipe to the right too (#1010); one with «back» does not.
+  const swipe = useDrawerSwipe('right', onBack ? undefined : onMenu)
   return (
-    <>
+    <View style={{ flex: 1 }} {...swipe}>
       <TopBar
         title={title}
         subtitle={subtitle ?? install.name}
@@ -83,14 +87,23 @@ export function MachineShell({
         leading={
           onBack ? undefined : <IconButton icon="menu" label={t('sidebar.open')} onPress={onMenu} />
         }
-        actions={actions}
+        actions={
+          onBack ? (
+            actions
+          ) : (
+            <>
+              {actions}
+              <TopBarBell />
+            </>
+          )
+        }
       />
       <Screen scroll={scroll} footer={footer} padded={padded}>
         <InstallBanner status={status} onRepair={onRepair} />
         {install.reading && isLive(status) && <ReadingBanner />}
         {children}
       </Screen>
-    </>
+    </View>
   )
 }
 

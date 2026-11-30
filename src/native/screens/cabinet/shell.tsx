@@ -13,6 +13,8 @@ import { Screen, TabBar, TopBar, type TabItem } from '../../Screen.tsx'
 import { Sheet } from '../../Sheet.tsx'
 import { useT, useTheme } from '../../theme.tsx'
 import { MORE_SECTIONS, SECTION_ICON, type SectionId, type ShellProps } from './model.ts'
+import { TopBarBell } from '../../NotificationsBell.tsx'
+import { useDrawerSwipe } from '../../drawer-swipe.ts'
 
 const BAR_SECTIONS: readonly SectionId[] = ['dev', 'ask', 'research', 'review']
 
@@ -115,21 +117,22 @@ export function CabinetShell({
       badge: MORE_SECTIONS.reduce((sum, id) => sum + (shell.badges?.[id] ?? 0), 0) || undefined,
     },
   ]
+  // The menu by a swipe to the right too (#1010).
+  const swipe = useDrawerSwipe('right', shell.onMenu)
   return (
-    <View style={{ flex: 1 }}>
+    <View style={{ flex: 1 }} {...swipe}>
       <TopBar
         title={title ?? sectionTitle(t, section)}
         subtitle={subtitle}
         leading={<IconButton icon="menu" label={t('sidebar.open')} onPress={shell.onMenu} />}
         actions={
-          shell.onSearch ? (
-            <View style={{ flexDirection: 'row' }}>
+          <View style={{ flexDirection: 'row' }}>
+            {shell.onSearch && (
               <IconButton icon="search" label={t('search.open')} onPress={shell.onSearch} />
-              {actions}
-            </View>
-          ) : (
-            actions
-          )
+            )}
+            {actions}
+            <TopBarBell />
+          </View>
         }
       />
       <Screen scroll={scroll} footer={footer} refreshing={refreshing} onRefresh={onRefresh}>

@@ -5,6 +5,7 @@
 import '../../strings/buffcode.ts'
 import '../../strings/buffcode-side.ts'
 import '../../strings/buffcode-work.ts'
+import '../../strings/project.ts'
 
 export type {
   // The cabinet exports its own ChangedFile / Question / QuestionOption: these carry a prefix.
@@ -102,7 +103,16 @@ export {
   type ConnectionRow,
   type ConnectionStatus,
 } from './connections.tsx'
-export { DeleteProjectSheet, ProjectActionsSheet, ProjectNameSheet } from './project-sheets.tsx'
+export { DeleteProjectSheet, ProjectActionsSheet } from './project-sheets.tsx'
+export {
+  ColourSwatches,
+  InstructionsSheet,
+  PROJECT_COLORS,
+  ProjectFormSheet,
+  projectFormChanges,
+  type ProjectForm,
+} from './project-form.tsx'
 export type { RecentHit, TextSearch } from './search-hits.tsx'
 export { ProjectFilesScreen, type ProjectEntry } from './project-files.tsx'
 export { PluginsScreen, type PluginRow } from './plugins.tsx'
+export { ImportScreen } from './imports.tsx'

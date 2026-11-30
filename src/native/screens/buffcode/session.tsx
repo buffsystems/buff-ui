@@ -502,8 +502,9 @@ export function SessionScreen(p: SessionScreenProps) {
             onTask={() => setGoalTask(true)}
           />
         )}
+        {/* A helper's chat is only read, yet what the helper waits for is answered here too (#1018). */}
         <DockView
-          dock={p.readOnly ? undefined : p.dock}
+          dock={p.dock}
           disabled={!live}
           onDecide={p.onDecide}
           onReply={p.onReply}
@@ -529,7 +530,9 @@ export function SessionScreen(p: SessionScreenProps) {
           }}
         >
           {p.readOnly ? (
-            <ReadOnlyNote />
+            p.dock ? null : (
+              <ReadOnlyNote />
+            )
           ) : p.dock ? (
             // A dock waits for the person: the chat input would compete with it. While they type
             // into the dock the note gives its room to it (#935).

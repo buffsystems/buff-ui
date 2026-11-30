@@ -80,8 +80,8 @@ const recentsContent: SidebarContent = {
   })),
 }
 
-/** The drawer's footer rows (home, notifications, settings, add an install). */
-const footer = { onHome() {}, onNotifications() {}, onSettings() {}, onAddInstall() {} }
+/** The drawer's name (to the start screen) and footer rows (settings, add an install). */
+const footer = { onHome() {}, onSettings() {}, onAddInstall() {} }
 
 /** Over a cabinet section: the install's seven sections with their badges. */
 export const OverCabinet: Story = {
@@ -95,7 +95,6 @@ export const OverCabinet: Story = {
         currentId="acme"
         content={cabinet}
         user="Анна Громова"
-        notifications={4}
         {...footer}
       />
     </>
@@ -112,7 +111,6 @@ export const OverBuffCode: Story = {
         currentId={machine.id}
         content={machineContent}
         user="Анна Громова"
-        notifications={1}
         {...footer}
       />
     </>
@@ -174,7 +172,6 @@ export const OverSetup: Story = {
         currentId={machine.id}
         content={{ ...machineContent, selectedSession: undefined, place: 'setup' }}
         user="Анна Громова"
-        notifications={1}
         {...footer}
       />
     </>
@@ -205,7 +202,6 @@ export const English: Story = {
         currentId="acme"
         content={cabinet}
         user="Anna Gromova"
-        notifications={4}
         {...footer}
       />
     </>

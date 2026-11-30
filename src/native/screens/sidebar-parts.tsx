@@ -126,21 +126,37 @@ export function SessionMark({ session }: { session: DrawerSession }) {
   return null
 }
 
-export function Heading({ children }: { children: string }) {
+export function Heading({ children, action }: { children: string; action?: React.ReactNode }) {
   const theme = useTheme()
-  return (
+  const text = (
     <Text
       variant="caption"
       tone="muted"
       style={{
+        flex: action ? 1 : undefined,
         paddingHorizontal: theme.space(4),
-        paddingTop: theme.space(4),
-        paddingBottom: 4,
+        paddingTop: action ? 0 : theme.space(4),
+        paddingBottom: action ? 0 : 4,
         textTransform: 'uppercase',
         letterSpacing: 0.5,
       }}
     >
       {children}
     </Text>
+  )
+  if (!action) return text
+  // A heading with its own action (#1007): the «+» that adds to the list under it.
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingTop: theme.space(2),
+        paddingRight: theme.space(1),
+      }}
+    >
+      {text}
+      {action}
+    </View>
   )
 }

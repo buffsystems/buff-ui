@@ -4,6 +4,7 @@
 export * from './records.ts'
 export * from './turns.ts'
 export * from './words.ts'
+export * from './progress.ts'
 export * from './dictionary.ts'
 export * from './plural.ts'
 export * from './sent-files.ts'

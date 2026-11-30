@@ -13,8 +13,12 @@ export const S = defineStrings({
   'sidebar.projectSessions': { ru: 'Все чаты проекта ({n})', en: 'All chats of the project ({n})' },
   'sidebar.recents': { ru: 'Недавние', en: 'Recent' },
   'sidebar.moreSessions': { ru: 'Все чаты ({n})', en: 'All chats ({n})' },
-  'sidebar.home': { ru: 'Главная', en: 'Home' },
+  'sidebar.toStart': { ru: '{name} — на главный экран', en: '{name} — to the start screen' },
   'sidebar.notifications': { ru: 'Уведомления', en: 'Notifications' },
+  'sidebar.notificationsUnread': {
+    ru: 'Уведомления, непрочитанных: {n}',
+    en: 'Notifications, unread: {n}',
+  },
   'sidebar.settings': { ru: 'Настройки', en: 'Settings' },
   'sidebar.addInstall': { ru: 'Добавить установку', en: 'Add an install' },
 })

@@ -271,7 +271,7 @@ test('a store build: the subscription told without a price and without where to 
   expect(onSendToComputer).toHaveBeenCalledOnce()
 })
 
-const footer = { onHome() {}, onNotifications() {}, onSettings() {}, onAddInstall() {} }
+const footer = { onHome() {}, onSettings() {}, onAddInstall() {} }
 
 test('the start drawer: chats say where they run; a guest is offered an account', () => {
   const onSelectRecent = vi.fn()
@@ -294,7 +294,6 @@ test('the start drawer: chats say where they run; a guest is offered an account'
             },
           ],
         }}
-        account={{ login: 'Ваш аккаунт', caption: 'Средний · до 24 декабря' }}
         onSelectRecent={onSelectRecent}
         {...footer}
       />,
@@ -303,10 +302,11 @@ test('the start drawer: chats say where they run; a guest is offered an account'
   expect(screen.getByText('Buff · вчера')).toBeTruthy()
   fireEvent.click(screen.getByText('Письмо'))
   expect(onSelectRecent).toHaveBeenCalledWith('cloud', 'home', 's1')
-  expect(screen.getByText('Средний · до 24 декабря')).toBeTruthy()
   // Review m1: the computers are named as on the start screen.
   expect(screen.getByText('Компьютеры')).toBeTruthy()
-  expect(screen.getByText('Подключить компьютер')).toBeTruthy()
+  // #1007: the «+» by the heading connects a computer; no row for it at the bottom.
+  expect(screen.getByRole('button', { name: 'Подключить компьютер' })).toBeTruthy()
+  expect(screen.queryByText('Подключить компьютер')).toBeNull()
   cleanup()
   render(
     wrap(
@@ -321,4 +321,84 @@ test('the start drawer: chats say where they run; a guest is offered an account'
   fireEvent.click(screen.getByRole('button', { name: 'Создать аккаунт' }))
   expect(onRegister).toHaveBeenCalledOnce()
   expect(screen.queryByText('Установки')).toBeNull()
+})
+
+// #1008: Buff's projects in the start drawer, as on the web: a row opens its page, «+» makes one.
+test('the start drawer lists Buff’s projects; while Buff starts it says so', () => {
+  const onOpenProject = vi.fn()
+  const onNewProject = vi.fn()
+  render(
+    wrap(
+      <SidebarDrawer
+        installs={[]}
+        content={{
+          kind: 'start',
+          signedIn: true,
+          recents: [],
+          projects: [{ id: 'p', name: 'Магазин', description: 'Продажи к весне', color: 'blue' }],
+        }}
+        onOpenProject={onOpenProject}
+        onNewProject={onNewProject}
+        {...footer}
+      />,
+    ),
+  )
+  expect(screen.getByText('Продажи к весне')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Магазин' }))
+  expect(onOpenProject).toHaveBeenCalledWith('p')
+  fireEvent.click(screen.getByRole('button', { name: 'Новый проект' }))
+  expect(onNewProject).toHaveBeenCalledOnce()
+  cleanup()
+  render(
+    wrap(
+      <SidebarDrawer
+        installs={[]}
+        content={{
+          kind: 'start',
+          signedIn: true,
+          recents: [],
+          projects: [],
+          projectsStarting: true,
+        }}
+        {...footer}
+      />,
+    ),
+  )
+  expect(screen.getByText('Машина запускается…')).toBeTruthy()
+})
+
+// #1007: «?» by «Подключить» opens what connecting a computer is — by the list and by the card.
+test('«?» by «Подключить» opens the documentation of connecting a computer', () => {
+  const onConnectHelp = vi.fn()
+  render(
+    wrap(
+      <StartScreen
+        guest
+        installs={[mac]}
+        value=""
+        target={BUFF}
+        onConnect={() => {}}
+        onConnectHelp={onConnectHelp}
+      />,
+    ),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Что значит подключить компьютер' }))
+  cleanup()
+  render(
+    wrap(
+      <StartScreen
+        guest
+        installs={[]}
+        value=""
+        target={BUFF}
+        onConnect={() => {}}
+        onConnectHelp={onConnectHelp}
+      />,
+    ),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Что значит подключить компьютер' }))
+  expect(onConnectHelp).toHaveBeenCalledTimes(2)
+  cleanup()
+  render(wrap(<StartScreen guest installs={[mac]} value="" target={BUFF} />))
+  expect(screen.queryByRole('button', { name: 'Что значит подключить компьютер' })).toBeNull()
 })

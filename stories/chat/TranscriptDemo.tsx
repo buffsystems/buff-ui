@@ -47,7 +47,7 @@ import {
   MessageActions,
   SendButton,
   StepDetail,
-  ThinkingBlock,
+  ThoughtPeek,
   ThinkingPicker,
   TierPicker,
   Tooltip,
@@ -127,10 +127,15 @@ export function Steps({
   const verbose = density === 'verbose'
   const detail = (id: string) =>
     verbose ? { open: opened === id, onOpenChange: (o: boolean) => setOpened(o ? id : null) } : {}
-  const thought = density !== 'normal' && (
-    <ThinkingBlock as="li" label={t.thinkingLabel} quiet>
-      {t.thinking}
-    </ThinkingBlock>
+  const thought = (
+    <ThoughtPeek
+      as="li"
+      title={t.thinkingLabel}
+      text={t.thinking}
+      expandLabel={t.thinkingLabel}
+      collapseLabel="—"
+      defaultOpen={density !== 'normal'}
+    />
   )
   return (
     <ActivityList

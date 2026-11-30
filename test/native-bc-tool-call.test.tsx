@@ -78,7 +78,7 @@ test('a failed step says so aloud and paints nothing red', () => {
   expect(screen.getByLabelText('Прочитал файл m:a.ts не удалось')).toBeTruthy()
 })
 
-test('alike steps folded into one row open in place; the reasoning is one block', () => {
+test('alike steps folded into one row open in place; the reasoning shows its last lines (#1016)', () => {
   const rows: ActivityRow[] = [
     {
       kind: 'thoughts',
@@ -99,9 +99,12 @@ test('alike steps folded into one row open in place; the reasoning is one block'
   expect(screen.queryByText('m:a.ts')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Прочитал 4 файла' }))
   expect(screen.getByText('m:a.ts')).toBeTruthy()
-  expect(screen.queryByText('Сначала посмотрю.')).toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: 'Размышления модели' }))
+  // As on claude.ai: a window of its last lines under its title; a press opens it whole.
+  expect(screen.getByText('Размышления модели')).toBeTruthy()
   expect(screen.getByText('Сначала посмотрю.')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Развернуть размышления' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Свернуть' }))
+  expect(screen.getByRole('button', { name: 'Развернуть размышления' })).toBeTruthy()
 })
 
 test('a long list shows its start and its end; the middle comes back on a press', () => {
@@ -134,7 +137,7 @@ test('cut reasoning asks for its whole while its block is open, again for each c
   const { rerender } = render(wrap(<TimelinePart item={thoughts('m1:r0')} onShowAll={onShowAll} />))
   fireEvent.click(screen.getByRole('button', { name: 'Работал 21 с · 2 шага' }))
   expect(onShowAll).not.toHaveBeenCalled()
-  fireEvent.click(screen.getByRole('button', { name: 'Размышления модели' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Развернуть размышления' }))
   expect(onShowAll).toHaveBeenCalledTimes(1)
   expect(onShowAll.mock.calls[0]?.[0].id).toBe('m1:r0')
   // The first message came whole; the next one's fragment is still cut — the block stays open.
@@ -206,4 +209,31 @@ test('«Show all» is offered only when the whole has not come after a while', (
   fireEvent.click(screen.getByRole('button', { name: 'Показать полностью' }))
   expect(onShowAll).toHaveBeenCalledTimes(2)
   vi.useRealTimers()
+})
+
+// #1016: closed, a running turn says how far it got and shows what the model thinks right now.
+test('a running turn closed: its progress and the live reasoning under the line', () => {
+  render(
+    wrap(
+      <TimelinePart
+        item={turn({
+          state: 'running',
+          line: 'Работает',
+          progress: { steps: '5 шагов', latest: 'Выполняет npm test' },
+          live: {
+            kind: 'thoughts',
+            id: 'r9',
+            label: 'Размышляет',
+            markdown: 'Тесты упали, смотрю лог',
+            streaming: true,
+          },
+        })}
+      />,
+    ),
+  )
+  expect(screen.getByText('5 шагов · Выполняет npm test')).toBeTruthy()
+  expect(screen.getByText('Тесты упали, смотрю лог')).toBeTruthy()
+  // Opened, the steps say it themselves: the progress goes.
+  fireEvent.click(screen.getByRole('button', { name: /^Работает/ }))
+  expect(screen.queryByText('5 шагов · Выполняет npm test')).toBeNull()
 })

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { ThinkingBlock, Turn } from '../../src/react/index.ts'
+import { ThoughtPeek, Turn } from '../../src/react/index.ts'
 import { appFrame } from './frame.tsx'
 import { ShellDemo } from './ShellDemo.tsx'
 import {
@@ -54,7 +54,13 @@ function ReasoningOnly({ open = false }) {
         <Turn>
           <Ask />
           <Summary state="done" label={t.thought} open={open}>
-            <ThinkingBlock label={t.thinkingLabel}>{t.thinking}</ThinkingBlock>
+            <ThoughtPeek
+              title={t.thinkingLabel}
+              text={t.thinking}
+              expandLabel={t.thinkingLabel}
+              collapseLabel="—"
+              defaultOpen
+            />
           </Summary>
           <Reply>
             <Answer source={t.answerShort} />

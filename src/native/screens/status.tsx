@@ -7,6 +7,10 @@ import type { IconName } from '../icons.ts'
 import type { CloudState, InstallStatus } from '../model.ts'
 import { Screen, TopBar } from '../Screen.tsx'
 import '../strings/account.ts'
+import '../strings/common.ts'
+import '../strings/home.ts'
+import '../strings/status.ts'
+import '../strings/account.ts'
 import { useT, useTheme } from '../theme.tsx'
 
 const OFFLINE_LABEL = {
@@ -60,6 +64,8 @@ export function statusLabel(
       return t('common.blockedByOrg')
     case 'blockedEe':
       return t('common.blockedByEe')
+    case 'orgsGone':
+      return t('common.orgsGone')
     case 'incompatible':
       return t('common.incompatible')
     case 'serviceDown':
@@ -123,11 +129,13 @@ export function InstallBanner({
           ? t('pair.errBlockedOrgText')
           : status.kind === 'blockedEe'
             ? t('pair.errBlockedEeText')
-            : status.kind === 'serviceDown'
-              ? t('status.serviceDownText')
-              : status.kind === 'cloud'
-                ? t(`cloud.${status.state}Text`)
-                : t('status.repairText')
+            : status.kind === 'orgsGone'
+              ? t('status.orgsGoneText')
+              : status.kind === 'serviceDown'
+                ? t('status.serviceDownText')
+                : status.kind === 'cloud'
+                  ? t(`cloud.${status.state}Text`)
+                  : t('status.repairText')
   return (
     <View style={{ padding: theme.space(3), paddingBottom: 0 }}>
       <Callout

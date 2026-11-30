@@ -23,6 +23,8 @@ import { Composer } from './buffcode/composer.tsx'
 import { ComposerChip } from './buffcode/composer-parts.tsx'
 import { AttentionRow, installIcon } from './home.tsx'
 import { statusLabel, statusTone } from './status.tsx'
+import { TopBarBell } from '../NotificationsBell.tsx'
+import { useDrawerSwipe } from '../drawer-swipe.ts'
 
 /** Who a message from the start screen goes to: the account's agent, or a connected computer. */
 export interface StartTarget {
@@ -109,6 +111,7 @@ function StartBar({
         </Text>
       </View>
       {usage && <UsageMeter usage={usage} onPress={onUsage} />}
+      {!onSignIn && <TopBarBell />}
       {onNewChat && <IconButton icon="pencil" label={t('start.newChat')} onPress={onNewChat} />}
       {onSignIn && (
         <Button variant="primary" size="sm" onPress={onSignIn}>
@@ -183,23 +186,40 @@ function Greeting({ guest }: { guest: boolean }) {
 }
 
 /** Nothing connected yet: the own computer, one quiet card, no account. */
-function ConnectCard({ onPress }: { onPress?: () => void }) {
+/** «?» by «Подключить» (#1007): what connecting a computer is, in the documentation. */
+function ConnectHelp({ onPress }: { onPress?: () => void }) {
+  const t = useT()
+  if (!onPress) return null
+  return <IconButton icon="circleHelp" label={t('start.connectHelp')} size="sm" onPress={onPress} />
+}
+
+function ConnectCard({ onPress, onHelp }: { onPress?: () => void; onHelp?: () => void }) {
   const t = useT()
   const theme = useTheme()
   return (
-    <View style={{ paddingHorizontal: theme.space(4) }}>
-      <Card tone="muted" onPress={onPress} accessibilityLabel={t('start.connectTitle')}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space(3) }}>
-          <Icon name="qrCode" size={22} color={theme.colors.primary} />
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text variant="label">{t('start.connectTitle')}</Text>
-            <Text variant="caption" tone="muted">
-              {t('start.connectText')}
-            </Text>
+    <View
+      style={{
+        paddingHorizontal: theme.space(4),
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: theme.space(1),
+      }}
+    >
+      <View style={{ flex: 1 }}>
+        <Card tone="muted" onPress={onPress} accessibilityLabel={t('start.connectTitle')}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space(3) }}>
+            <Icon name="qrCode" size={22} color={theme.colors.primary} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text variant="label">{t('start.connectTitle')}</Text>
+              <Text variant="caption" tone="muted">
+                {t('start.connectText')}
+              </Text>
+            </View>
+            <Icon name="chevronRight" size={18} color={theme.colors.mutedForeground} />
           </View>
-          <Icon name="chevronRight" size={18} color={theme.colors.mutedForeground} />
-        </View>
-      </Card>
+        </Card>
+      </View>
+      <ConnectHelp onPress={onHelp} />
     </View>
   )
 }
@@ -314,6 +334,7 @@ export function StartScreen({
   onOpenInstall,
   onOpenItem,
   onConnect,
+  onConnectHelp,
   onUseComputer,
   onDemo,
 }: {
@@ -348,6 +369,8 @@ export function StartScreen({
   onOpenInstall?: (id: string) => void
   onOpenItem?: (id: string) => void
   onConnect?: () => void
+  /** «?» by «Подключить» (#1007): opens what connecting a computer is. */
+  onConnectHelp?: () => void
   /** The used-up card's «Написать на …»: the host switches the target to the computer. */
   onUseComputer?: () => void
   /** «Посмотреть демо» under the connect card: a build that carries the demo (r2 N6). */
@@ -365,8 +388,10 @@ export function StartScreen({
       : target.project
         ? `${target.name} · ${target.project}`
         : target.name
+  // A swipe to the right opens the menu, as its button does (#1010).
+  const swipe = useDrawerSwipe('right', onMenu)
   return (
-    <>
+    <View style={{ flex: 1 }} {...swipe}>
       <StartBar
         {...(usage ? { usage } : {})}
         onMenu={onMenu}
@@ -396,7 +421,7 @@ export function StartScreen({
           </View>
           {installs.length === 0 ? (
             <View style={{ gap: theme.space(1) }}>
-              <ConnectCard onPress={onConnect} />
+              <ConnectCard onPress={onConnect} onHelp={onConnectHelp} />
               {onDemo && (
                 <View style={{ alignItems: 'center' }}>
                   <Button variant="ghost" size="sm" leadingIcon="eye" onPress={onDemo}>
@@ -414,9 +439,12 @@ export function StartScreen({
                   : 'start.connections',
               )}
               action={
-                <Button variant="ghost" size="sm" leadingIcon="plus" onPress={onConnect}>
-                  {t('start.connect')}
-                </Button>
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <Button variant="ghost" size="sm" leadingIcon="plus" onPress={onConnect}>
+                    {t('start.connect')}
+                  </Button>
+                  <ConnectHelp onPress={onConnectHelp} />
+                </View>
               }
             >
               <RowGroup>
@@ -496,6 +524,6 @@ export function StartScreen({
           </>
         }
       />
-    </>
+    </View>
   )
 }

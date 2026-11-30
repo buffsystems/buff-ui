@@ -157,6 +157,10 @@ export const S = defineStrings({
     ru: 'Запрещено администратором установки',
     en: 'Forbidden by the install administrator',
   },
+  'common.orgsGone': {
+    ru: 'buff.systems больше не обслуживает организации',
+    en: 'buff.systems no longer serves organisations',
+  },
   'common.incompatible': { ru: 'Несовместимая версия', en: 'Incompatible version' },
   'common.serviceDown': {
     ru: 'Служба Buff Code не запущена',

@@ -1,0 +1,100 @@
+/*
+  Import of chats (#973): the settings section of the web client and the window.
+    .ui-import (> groups; [data-dragging] while a file is held over it)
+      __choose / __progress (> __bar > __bar-value) · __steps · __title (> __icon + __name + __muted)
+      __details (> rows + __subtitle + __rename) · __memory
+*/
+@layer components {
+  .ui-import {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    border-radius: var(--radius-lg, 0.75rem);
+    outline: 2px dashed transparent;
+    outline-offset: 0.5rem;
+    transition: outline-color 120ms;
+  }
+  .ui-import[data-dragging] {
+    outline-color: var(--primary);
+  }
+  .ui-import__choose,
+  .ui-import__progress,
+  .ui-import__memory,
+  .ui-import__details {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+  }
+  .ui-import__progress,
+  .ui-import__memory,
+  .ui-import__details {
+    align-items: stretch;
+  }
+  .ui-import__muted {
+    display: block;
+    color: var(--muted-foreground);
+    font-size: 0.8125rem;
+  }
+  .ui-import__bar {
+    height: 0.375rem;
+    border-radius: 999px;
+    background: var(--muted);
+    overflow: hidden;
+  }
+  .ui-import__bar-value {
+    height: 100%;
+    border-radius: inherit;
+    background: var(--primary);
+    transition: width 300ms;
+  }
+  .ui-import__steps {
+    margin: 0 0 0.5rem;
+    padding-left: 1.25rem;
+    list-style: decimal;
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+  }
+  .ui-import__title {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.625rem;
+    text-align: left;
+  }
+  .ui-import__icon {
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+    margin-top: 0.1875rem;
+    color: var(--muted-foreground);
+  }
+  .ui-import__name {
+    display: block;
+  }
+  .ui-import__counts {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.375rem 1rem;
+    margin: 0;
+  }
+  .ui-import__counts dd {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    text-align: right;
+  }
+  .ui-import__subtitle {
+    margin: 0.5rem 0 0;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted-foreground);
+  }
+  .ui-import__rename {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+  }
+}

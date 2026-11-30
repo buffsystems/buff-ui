@@ -22,6 +22,13 @@ export type { Dictionary, Locale, Translate } from './i18n.ts'
 export { DEFAULT_LOCALE, isLanguageChoice, pickLocale, resolveLocale } from '../shared/locale.ts'
 export type { LanguageChoice } from '../shared/locale.ts'
 export {
+  IMPORT_SOURCE_NAMES,
+  IMPORT_SOURCES,
+  type ImportProjectView,
+  type ImportSource,
+  type ImportView,
+} from '../shared/import-model.ts'
+export {
   aiContextEffective,
   aiContextParse,
   aiContextWords,
@@ -34,6 +41,13 @@ export { Icon } from './Icon.tsx'
 export { Text, toneColor } from './Text.tsx'
 export type { TextProps, TextTone, TextVariant } from './Text.tsx'
 export { Button, IconButton } from './Button.tsx'
+export {
+  BellProvider,
+  NotificationsBell,
+  TopBarBell,
+  bellCount,
+  type BellState,
+} from './NotificationsBell.tsx'
 export type { ButtonProps, ButtonSize, ButtonVariant } from './Button.tsx'
 export { Badge, StatusDot, toneColors } from './Badge.tsx'
 export type { Tone } from './Badge.tsx'
@@ -46,7 +60,7 @@ export { Row, RowGroup, SectionTitle } from './Row.tsx'
 export { Callout, EmptyState, Separator, Skeleton, Spinner, Toast } from './Feedback.tsx'
 export { DownloadProgress, ProgressBar } from './Download.tsx'
 export { downloadLabel, downloadShare, sizeLabel, type Download } from './download.ts'
-export { Avatar, avatarColorFor } from './Avatar.tsx'
+export { Avatar, avatarColorFor, avatarColorOf } from './Avatar.tsx'
 export { Screen, TabBar, TopBar } from './Screen.tsx'
 export type { TabItem } from './Screen.tsx'
 export { Field, Input, Segmented, SelectField } from './Field.tsx'
@@ -131,7 +145,7 @@ export type {
 export { SendChoiceSheet, SubscriptionSheet, TargetSheet } from './screens/start-sheets.tsx'
 export { PlansSheet } from './screens/plans-sheet.tsx'
 export type { StartPlan } from './screens/plans-sheet.tsx'
-export type { StartRecent } from './screens/sidebar-start.tsx'
+export type { StartProject, StartRecent } from './screens/sidebar-start.tsx'
 export * from './screens/cabinet/index.ts'
 export * from './screens/buffcode/index.ts'
 export * from './screens/notifications/index.ts'

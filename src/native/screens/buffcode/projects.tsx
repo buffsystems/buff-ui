@@ -1,7 +1,7 @@
 /** @jsxRuntime automatic */
 import { useState } from 'react'
 import { View } from 'react-native'
-import { Avatar } from '../../Avatar.tsx'
+import { Avatar, avatarColorOf } from '../../Avatar.tsx'
 import { Badge } from '../../Badge.tsx'
 import { Button, IconButton } from '../../Button.tsx'
 import { SectionHeader } from '../../Card.tsx'
@@ -9,6 +9,7 @@ import { EmptyState } from '../../Feedback.tsx'
 import { Segmented } from '../../Field.tsx'
 import type { Install, InstallStatus } from '../../model.ts'
 import { Row, RowGroup } from '../../Row.tsx'
+import '../../strings/project.ts'
 import { Text } from '../../Text.tsx'
 import { useT, useTheme } from '../../theme.tsx'
 import type { BcProject, BcSession, ProjectsView } from './model.ts'
@@ -17,7 +18,7 @@ import { Recents } from './recents.tsx'
 import type { RecentHit, TextSearch } from './search-hits.tsx'
 import { Gutter, isLive, MachineShell, skeletonRows } from './shell.tsx'
 
-/** One project the service knows: its directory, branch and how many sessions it has. */
+/** One project the service knows: what it is about, its branch and how many sessions it has. */
 export function ProjectRow({
   project,
   disabled = false,
@@ -32,11 +33,15 @@ export function ProjectRow({
 }) {
   const t = useT()
   const branch = project.branch ? `⎇ ${project.branch} · ` : ''
+  const meta = `${branch}${t('buffcode.sessionsCount', { n: project.sessions })}${project.lastActive ? ` · ${project.lastActive}` : ''}`
+  const color = avatarColorOf(project.color)
+  // #1008: what the project is about, one line under its name; the counts go under it.
+  const about = project.description?.trim()
   return (
     <Row
-      leading={<Avatar name={project.name} icon="folderGit" />}
+      leading={<Avatar name={project.name} icon="folderGit" {...(color ? { color } : {})} />}
       title={project.name}
-      subtitle={`${branch}${t('buffcode.sessionsCount', { n: project.sessions })}${project.lastActive ? ` · ${project.lastActive}` : ''}`}
+      {...(about ? { subtitle: about, subtitleLines: 1, footnote: meta } : { subtitle: meta })}
       trailing={project.lastActive ? undefined : <Badge tone="neutral">{t('common.empty')}</Badge>}
       chevron={!onMore}
       {...(onMore
@@ -139,6 +144,10 @@ export function ProjectsScreen({
     recents.length === 0 &&
     !query
   const view = first ? 'recent' : onView ? asked : 'projects'
+  // #1008: a cloud machine still starting — its projects show as soon as it answers, and a new
+  // one is filled in meanwhile (the sheet waits for the machine to make it).
+  const starting = !!install.cloud && !live
+  const canMake = live || starting
   return (
     <>
       <MachineShell
@@ -213,7 +222,7 @@ export function ProjectsScreen({
                           icon="plus"
                           size="sm"
                           label={t('buffcode.projectNew')}
-                          disabled={!live}
+                          disabled={!canMake}
                           onPress={onNewProject}
                         />
                       )}
@@ -236,7 +245,7 @@ export function ProjectsScreen({
                   {/* A cloud machine's projects are made here (PR-01). */}
                   {install.cloud && projects.length === 0 && (
                     <Text variant="caption" tone="muted">
-                      {t('buffcode.noCloudProjects')}
+                      {t(starting ? 'project.machineStarting' : 'buffcode.noCloudProjects')}
                     </Text>
                   )}
                   {/* An empty list is where a first project is made (#999). */}
@@ -245,7 +254,7 @@ export function ProjectsScreen({
                       variant="outline"
                       block
                       leadingIcon="plus"
-                      disabled={!live}
+                      disabled={!canMake}
                       onPress={onNewProject}
                     >
                       {t('buffcode.projectNew')}

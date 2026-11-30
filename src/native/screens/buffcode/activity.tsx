@@ -1,6 +1,7 @@
 /** @jsxRuntime automatic */
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Pressable, View } from 'react-native'
+import '../../strings/buffcode.ts'
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react'
+import { Pressable, ScrollView, View } from 'react-native'
 import { CodeBlock } from '../../Code.tsx'
 import { useOwnChange } from '../../follow-end.ts'
 import { Icon } from '../../Icon.tsx'
@@ -8,7 +9,7 @@ import type { IconName } from '../../icons.ts'
 import { Prose } from '../../Prose.tsx'
 import { Spinner } from '../../Spinner.tsx'
 import { Text } from '../../Text.tsx'
-import { useTheme } from '../../theme.tsx'
+import { useT, useTheme } from '../../theme.tsx'
 import type { ActivityRow, ActivityStep, StepKind, TimelineItem } from './model.ts'
 
 type ActivityItem = Extract<TimelineItem, { kind: 'activity' }>
@@ -212,27 +213,85 @@ function Row({
         )}
       </View>
     )
+  return <ThoughtPeek thought={row} whole={open} onWhole={onToggle} />
+}
+
+/** Three lines of the reasoning's window: what a person reads at a glance. */
+const PEEK_HEIGHT = 60
+
+/**
+ * The model's reasoning as claude.ai shows it (#1016): its title, then a window of its last
+ * lines that follows the newest words and scrolls back; a press opens the whole text,
+ * «Свернуть» brings the window back.
+ */
+export function ThoughtPeek({
+  thought,
+  whole,
+  onWhole,
+}: {
+  thought: Extract<ActivityRow, { kind: 'thoughts' }>
+  whole: boolean
+  onWhole: () => void
+}) {
+  const t = useT()
+  const theme = useTheme()
+  const c = theme.colors
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null)
+  // The model's own words: quiet, with a rule at their start — not the answer.
+  const frame = {
+    marginLeft: 6,
+    paddingLeft: theme.space(3),
+    marginBottom: theme.space(2),
+    borderLeftWidth: 2,
+    borderLeftColor: c.border,
+  }
   return (
-    <View>
-      <RowLine icon="brain" label={row.label} open={open} onPress={onToggle}>
-        <Text variant="caption" tone="fg2">
-          {row.label}
+    <View style={frame}>
+      <View
+        style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space(1), minHeight: 32 }}
+      >
+        {thought.streaming ? (
+          <Spinner />
+        ) : (
+          <Icon name="brain" size={14} color={c.mutedForeground} />
+        )}
+        <Text variant="caption" tone="muted" style={{ flex: 1 }}>
+          {thought.label}
         </Text>
-      </RowLine>
-      {open && (
-        // The model's own words: quiet, with a rule at their start — not the answer.
-        <View
-          style={{
-            marginLeft: 6,
-            paddingLeft: theme.space(3),
-            marginBottom: theme.space(2),
-            borderLeftWidth: 2,
-            borderLeftColor: theme.colors.border,
-            opacity: 0.85,
-          }}
-        >
-          <Prose markdown={row.markdown} />
+        {whole && (
+          <Pressable
+            accessibilityRole="button"
+            onPress={onWhole}
+            hitSlop={8}
+            style={{ minHeight: 32, justifyContent: 'center', paddingHorizontal: theme.space(1) }}
+          >
+            <Text variant="caption" tone="fg2">
+              {t('buffcode.thoughtCollapse')}
+            </Text>
+          </Pressable>
+        )}
+      </View>
+      {whole ? (
+        <View style={{ opacity: 0.85 }}>
+          <Prose markdown={thought.markdown} />
         </View>
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('buffcode.thoughtExpand')}
+          onPress={onWhole}
+        >
+          <ScrollView
+            ref={scroll}
+            style={{ maxHeight: PEEK_HEIGHT }}
+            nestedScrollEnabled
+            onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })}
+          >
+            <Text variant="caption" tone="muted">
+              {thought.markdown}
+            </Text>
+          </ScrollView>
+        </Pressable>
       )}
     </View>
   )
@@ -261,6 +320,8 @@ export function Activity({
   const [open, setOpen] = useState(false)
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set())
   const [whole, setWhole] = useState(false)
+  // The live reasoning under the closed line opens whole by itself, as its row would (#1016).
+  const [liveWhole, setLiveWhole] = useState(false)
   // What the person opens here changes the list's height: the list is told to stay put (R2-06).
   const own = useOwnChange()
   const running = item.state === 'running'
@@ -326,6 +387,23 @@ export function Activity({
           </View>
         )}
       </View>
+      {running && !open && (item.progress || item.live) && (
+        // Closed, a running turn still says how far it got and what the model thinks (#1016).
+        <View style={{ paddingLeft: theme.space(5), gap: theme.space(1) }}>
+          {item.progress && (
+            <Text variant="caption" tone="muted" numberOfLines={2}>
+              {[item.progress.steps, item.progress.latest].filter(Boolean).join(' · ')}
+            </Text>
+          )}
+          {item.live && (
+            <ThoughtPeek
+              thought={item.live}
+              whole={liveWhole}
+              onWhole={() => (own(), setLiveWhole((v) => !v))}
+            />
+          )}
+        </View>
+      )}
       {open && opens && (
         <View style={{ paddingLeft: theme.space(1) }}>
           {item.note && (

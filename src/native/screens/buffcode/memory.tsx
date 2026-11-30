@@ -14,6 +14,7 @@ import '../../strings/memory.ts'
 import { useT, useTheme } from '../../theme.tsx'
 import { ListSkeleton } from '../cabinet/parts.tsx'
 import type { TimelineItem } from './model.ts'
+import { InstructionsSheet } from './project-form.tsx'
 import { Gutter, isLive, MachineShell } from './shell.tsx'
 
 /** One thing the agent remembers. */
@@ -39,7 +40,7 @@ export type MemoryScopeId = 'account' | 'project'
 
 type Editing =
   | { kind: 'note'; scope: MemoryScopeId; id?: string; text: string; was: string }
-  | { kind: 'instructions'; scope: MemoryScopeId; text: string; was: string }
+  | { kind: 'instructions'; scope: MemoryScopeId; was: string }
   | { kind: 'remove'; scope: MemoryScopeId; note: MemoryNoteRow }
   | null
 
@@ -129,14 +130,7 @@ export function MemoryScreen({
             lines={2}
             chevron
             disabled={!live}
-            onPress={() =>
-              setEditing({
-                kind: 'instructions',
-                scope: id,
-                text: view.instructions,
-                was: view.instructions,
-              })
-            }
+            onPress={() => setEditing({ kind: 'instructions', scope: id, was: view.instructions })}
           />
         </RowGroup>
       </Gutter>
@@ -185,7 +179,6 @@ export function MemoryScreen({
       </Gutter>
     </View>
   )
-  const text = editing && editing.kind !== 'remove' ? editing.text : ''
   return (
     <>
       <MachineShell install={install} status={status} title={t('memory.title')} onMenu={onMenu}>
@@ -250,25 +243,31 @@ export function MemoryScreen({
           )}
         </View>
       </MachineShell>
-      {editing && editing.kind !== 'remove' && (
+      {editing?.kind === 'instructions' && (
+        <InstructionsSheet
+          title={t('memory.instructions')}
+          text={editing.was}
+          placeholder={t('memory.instructionsPlaceholder')}
+          label={t('memory.instructionsField')}
+          onSave={(next) => {
+            onSaveInstructions?.(editing.scope, next)
+            setEditing(null)
+          }}
+          onClose={() => setEditing(null)}
+        />
+      )}
+      {editing?.kind === 'note' && (
         <Sheet
-          title={t(
-            editing.kind === 'instructions'
-              ? 'memory.instructions'
-              : editing.id
-                ? 'memory.editNote'
-                : 'memory.addNote',
-          )}
+          title={t(editing.id ? 'memory.editNote' : 'memory.addNote')}
           onClose={() => setEditing(null)}
           unsaved={editing.text !== editing.was}
           footer={
             <Button
               variant="primary"
               block
-              disabled={editing.kind === 'note' && !text.trim()}
+              disabled={!editing.text.trim()}
               onPress={() => {
-                if (editing.kind === 'instructions') onSaveInstructions?.(editing.scope, text)
-                else onSaveNote?.(editing.scope, text.trim(), editing.id)
+                onSaveNote?.(editing.scope, editing.text.trim(), editing.id)
                 setEditing(null)
               }}
             >
@@ -277,17 +276,11 @@ export function MemoryScreen({
           }
         >
           <Input
-            rows={editing.kind === 'instructions' ? 8 : 4}
-            value={text}
+            rows={4}
+            value={editing.text}
             onChangeText={(next) => setEditing({ ...editing, text: next })}
-            placeholder={t(
-              editing.kind === 'instructions'
-                ? 'memory.instructionsPlaceholder'
-                : 'memory.notePlaceholder',
-            )}
-            accessibilityLabel={t(
-              editing.kind === 'instructions' ? 'memory.instructionsField' : 'memory.note',
-            )}
+            placeholder={t('memory.notePlaceholder')}
+            accessibilityLabel={t('memory.note')}
             autoFocus
           />
         </Sheet>

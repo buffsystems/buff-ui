@@ -22,3 +22,4 @@ export { highlight, highlightLine, type Token, type TokenKind } from './highligh
 export { sizeText, usageLine, usagePercent } from './usage.ts'
 export { byteParts, usedPercent } from './bytes.ts'
 export { follow, FOLLOWING, NEAR_END, type Follow, type FollowEvent, type Move } from './follow.ts'
+export * from './import-model.ts'

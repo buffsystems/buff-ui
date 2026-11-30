@@ -1,62 +1,29 @@
 /** @jsxRuntime automatic */
-import { useState } from 'react'
 import { Button } from '../../Button.tsx'
 import { Choice } from '../../Choice.tsx'
-import { Input } from '../../Field.tsx'
 import { Row, RowGroup } from '../../Row.tsx'
 import { Sheet } from '../../Sheet.tsx'
 import { Text } from '../../Text.tsx'
+import '../../strings/project.ts'
 import { useT } from '../../theme.tsx'
 
-/** A project's name: a new project's, or the one being renamed. */
-export function ProjectNameSheet({
-  name = '',
-  creating = false,
-  onSave,
-  onClose,
-}: {
-  name?: string
-  /** A new project: the sheet says what a project is. */
-  creating?: boolean
-  onSave?: (name: string) => void
-  onClose?: () => void
-}) {
-  const t = useT()
-  const [value, setValue] = useState(name)
-  const ready = value.trim() !== '' && value.trim() !== name.trim()
-  return (
-    <Sheet
-      title={t(creating ? 'buffcode.projectNew' : 'common.rename')}
-      onClose={onClose}
-      footer={
-        <Button variant="primary" block disabled={!ready} onPress={() => onSave?.(value.trim())}>
-          {t(creating ? 'buffcode.projectCreate' : 'common.save')}
-        </Button>
-      }
-    >
-      {creating && <Text tone="fg2">{t('buffcode.projectNewLead')}</Text>}
-      <Input
-        value={value}
-        placeholder={t('buffcode.projectName')}
-        accessibilityLabel={t('buffcode.projectName')}
-        autoFocus
-        onChangeText={setValue}
-      />
-    </Sheet>
-  )
-}
-
-/** The «…» of a project: its memory, rename, delete — each offered only where the host can do it. */
+/**
+ * The «…» of a project: its details, its instructions (#1008), its memory, delete — each offered
+ * only where the host can do it.
+ */
 export function ProjectActionsSheet({
   name,
+  onDetails,
+  onInstructions,
   onMemory,
-  onRename,
   onDelete,
   onClose,
 }: {
   name: string
+  /** «Изменить сведения…»: the name, the description, the colour. */
+  onDetails?: () => void
+  onInstructions?: () => void
   onMemory?: () => void
-  onRename?: () => void
   onDelete?: () => void
   onClose?: () => void
 }) {
@@ -64,8 +31,11 @@ export function ProjectActionsSheet({
   return (
     <Sheet title={name} onClose={onClose}>
       <RowGroup>
+        {onDetails && <Row icon="pencil" title={t('project.detailsMenu')} onPress={onDetails} />}
+        {onInstructions && (
+          <Row icon="fileText" title={t('project.instructionsMenu')} onPress={onInstructions} />
+        )}
         {onMemory && <Row icon="star" title={t('buffcode.projectMemory')} onPress={onMemory} />}
-        {onRename && <Row icon="pencil" title={t('common.rename')} onPress={onRename} />}
         {onDelete && (
           <Row icon="trash" title={t('buffcode.projectDelete')} onPress={onDelete} destructive />
         )}

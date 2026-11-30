@@ -22,18 +22,26 @@ function initials(name: string): string {
     .join('')
 }
 
+/** The palette's colour by its name; anything else — none. */
+export function avatarColorOf(value: string | undefined): AvatarColor | undefined {
+  return avatarColors.find((c) => c === value)
+}
+
 /** A person's initials, or an icon for a machine / an install. */
 export function Avatar({
   name,
   icon,
   size = 36,
+  color: chosen,
 }: {
   name: string
   icon?: IconName
   size?: number
+  /** A colour picked for it (a project's, #1008); absent — the one its name gets. */
+  color?: AvatarColor
 }) {
   const theme = useTheme()
-  const color = avatarColorFor(name)
+  const color = chosen ?? avatarColorFor(name)
   const token = `avatar${color[0].toUpperCase()}${color.slice(1)}` as ColorToken
   const bg = theme.colors[token]
   return (
