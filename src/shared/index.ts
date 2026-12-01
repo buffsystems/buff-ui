@@ -28,6 +28,7 @@ export {
   PICTURE_OLD_MAX,
   PICTURE_RATIO,
   PICTURE_TILE,
+  PICTURE_WAIT_MS,
   PICTURE_WHOLE_MAX,
   isPicture,
   isSmallPicture,

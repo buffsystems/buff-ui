@@ -14,6 +14,8 @@ export const PICTURE_SMALL = 96
 export const isSmallPicture = (width: number, height: number): boolean =>
   width > 0 && height > 0 && width < PICTURE_SMALL && height < PICTURE_SMALL
 
+/** How long a preview may take (ms) before its tile gives the place to the file's card (#1038). */
+export const PICTURE_WAIT_MS = 20_000
 /** A picture the machine cannot make small (an SVG) is read whole only up to this size. */
 export const PICTURE_WHOLE_MAX = 512 * 1024
 /** A machine that makes no previews yet: pictures up to this size are read whole, as before. */

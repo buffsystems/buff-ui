@@ -6,7 +6,8 @@ import { mathBlockAt, splitMath } from './math.ts'
 
 export type Block =
   | { kind: 'heading'; level: 1 | 2 | 3; text: string }
-  | { kind: 'paragraph'; text: string }
+  /** `indent` — it goes on inside a list item, under a formula that cut the item (#1038). */
+  | { kind: 'paragraph'; text: string; indent?: true }
   /** `start` — the first item's number when it is not 1 (#954). */
   | { kind: 'list'; ordered: boolean; start?: number; items: string[] }
   /** `open` — the fence was not closed: the text ended inside it (an answer still being written). */
@@ -19,7 +20,8 @@ export type Block =
    * A formula set apart (#1029): its LaTeX and the source it was written as. `open` — the text
    * ended before the formula did (an answer still being written): it is shown as its source.
    */
-  | { kind: 'math'; tex: string; source: string; open?: true }
+  /** `indent` — it stands inside a list item (#1038). */
+  | { kind: 'math'; tex: string; source: string; open?: true; indent?: true }
 
 /** The lengths of a cell's lines as they read: no marks, a link by its words (#977). */
 const visibleLines = (cell: string): number[] =>
@@ -149,7 +151,7 @@ export function parseMarkdown(source: string, { math = true }: MarkdownRead = {}
     }
     if (ITEM.test(line)) {
       const list = readList(lines, i)
-      blocks.push(list.block)
+      blocks.push(...(math && list.block.kind === 'list' ? listBlocks(list.block) : [list.block]))
       i = list.next
       continue
     }
@@ -170,23 +172,80 @@ export function parseMarkdown(source: string, { math = true }: MarkdownRead = {}
   return blocks
 }
 
-/** A paragraph — cut at each formula set apart inside it (`\[ … \]`, `$$ … $$`), a block each. */
-function paragraphBlocks(text: string): Block[] {
-  const pieces = splitMath(text)
-  if (!pieces.some((p) => p.kind === 'math' && p.display)) return [{ kind: 'paragraph', text }]
-  const out: Block[] = []
+/**
+ * A text cut at each formula set apart inside it (`\\[ … \\]`, `$$ … $$`), in order (#1038): the
+ * text before, the formula, the text after. A formula inside a line stays in its text.
+ */
+export function splitDisplay(
+  text: string,
+): ({ kind: 'text'; text: string } | { kind: 'math'; tex: string; source: string })[] {
+  const out: ReturnType<typeof splitDisplay> = []
   let run = ''
   const end = (): void => {
-    if (run.trim()) out.push({ kind: 'paragraph', text: run.trim() })
+    if (run.trim()) out.push({ kind: 'text', text: run.trim() })
     run = ''
   }
-  for (const p of pieces) {
+  for (const p of splitMath(text)) {
     if (p.kind === 'math' && p.display) {
       end()
       out.push({ kind: 'math', tex: p.tex, source: p.source })
     } else run += p.kind === 'math' ? p.source : p.text
   }
   end()
+  return out
+}
+
+/** A paragraph — each formula set apart inside it a block of its own. */
+function paragraphBlocks(text: string): Block[] {
+  const parts = splitDisplay(text)
+  if (!parts.some((p) => p.kind === 'math')) return [{ kind: 'paragraph', text }]
+  return parts.map((p): Block =>
+    p.kind === 'math'
+      ? { kind: 'math', tex: p.tex, source: p.source }
+      : { kind: 'paragraph', text: p.text },
+  )
+}
+
+/**
+ * A list — cut around each formula set apart inside an item (#1038): the items up to it (its own
+ * item ending at the text before it), the formula as a block inside the item's indent, what the
+ * item says after it, then the list again from the next number. A picture as tall as such a
+ * formula cannot stand in a line of text: the line does not grow, and it overprints what is around.
+ */
+function listBlocks(list: Extract<Block, { kind: 'list' }>): Block[] {
+  if (!list.items.some((item) => splitDisplay(item).some((p) => p.kind === 'math'))) return [list]
+  const out: Block[] = []
+  let items: string[] = []
+  let first = list.start ?? 1
+  const end = (next: number): void => {
+    if (items.length > 0)
+      out.push({
+        kind: 'list',
+        ordered: list.ordered,
+        ...(list.ordered && first !== 1 ? { start: first } : {}),
+        items,
+      })
+    items = []
+    first = next
+  }
+  list.items.forEach((item, n) => {
+    const number = (list.start ?? 1) + n
+    const parts = splitDisplay(item)
+    if (!parts.some((p) => p.kind === 'math')) {
+      items.push(item)
+      return
+    }
+    // The item's marker stands with its first text, or alone when the formula opens the item.
+    items.push(parts[0]?.kind === 'text' ? parts[0].text : '')
+    end(number + 1)
+    for (const p of parts.slice(parts[0]?.kind === 'text' ? 1 : 0))
+      out.push(
+        p.kind === 'math'
+          ? { kind: 'math', tex: p.tex, source: p.source, indent: true }
+          : { kind: 'paragraph', text: p.text, indent: true },
+      )
+  })
+  end(0)
   return out
 }
 

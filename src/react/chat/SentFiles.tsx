@@ -15,7 +15,13 @@ import { useChatHost } from './host.tsx'
 import { downloadBlob } from './host.tsx'
 import type { FileLinks } from '../../shared/chat/index.ts'
 import type { SentFile } from '../../shared/chat/index.ts'
-import { sizeWords, splitSent, tileRatio } from '../../shared/chat/index.ts'
+import {
+  PICTURE_WAIT_MS,
+  isPicture,
+  sizeWords,
+  splitSent,
+  tileRatio,
+} from '../../shared/chat/index.ts'
 
 const KIND = (mime: string, name: string): string =>
   (name.includes('.') ? name.split('.').at(-1)! : (mime.split('/').at(-1) ?? '')).toUpperCase()
@@ -56,11 +62,17 @@ function usePicture(file: SentFile, wanted: boolean): { src?: string; failed?: t
   useEffect(() => {
     if (!wanted || !able) return
     let live = true
+    // The wait is bounded (#1038): a preview that does not come gives its place to the card.
+    const late = setTimeout(
+      () => live && setState((had) => (had.src ? had : { failed: true })),
+      PICTURE_WAIT_MS,
+    )
     const asked = readThumb
       ? readThumb({ path: file.path, bytes: file.bytes }).then((thumb) => ({ uri: thumb.uri }))
       : readFile!(file.path).then((blob) => ({ uri: URL.createObjectURL(blob), own: true }))
     asked.then(
       (got: { uri: string; own?: boolean }) => {
+        clearTimeout(late)
         if (!live) {
           if (got.own) URL.revokeObjectURL(got.uri)
           return
@@ -71,10 +83,14 @@ function usePicture(file: SentFile, wanted: boolean): { src?: string; failed?: t
         if (old) URL.revokeObjectURL(old)
       },
       // A picture already shown stays: only one that never came is a card.
-      () => live && setState((had) => (had.src ? had : { failed: true })),
+      () => {
+        clearTimeout(late)
+        if (live) setState((had) => (had.src ? had : { failed: true }))
+      },
     )
     return () => {
       live = false
+      clearTimeout(late)
     }
     // The host's ways only appear; the path and the stamp say when to ask again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -229,7 +245,9 @@ export function SentFiles({ files, links }: { files: SentFile[]; links: FileLink
     setGot((had) => (had[id] === state ? had : { ...had, [id]: state }))
   return (
     <>
-      {pictures.map((file) => (
+      {/* A picture that became a card is still asked when the stamp changes (#1038): a preview
+          that failed once comes back as a tile when it can be had. */}
+      {(blind ? [] : files.filter(isPicture)).map((file) => (
         <Loader key={file.id} file={file} wanted={seen} onState={onState} />
       ))}
       <PictureTiles

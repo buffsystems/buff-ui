@@ -172,3 +172,38 @@ test('a host without previews (the desktop window): the file itself is read; no 
   unmount()
   expect(revoke).toHaveBeenCalledWith('blob:0')
 })
+
+// #1038: a tile never stays «busy» for good, and a preview that failed is asked again.
+test('a preview that does not come in time gives its place to the file’s card', async () => {
+  vi.useFakeTimers()
+  try {
+    const readThumb = vi.fn(() => new Promise<{ uri: string }>(() => undefined))
+    render(wrap(<SentFiles files={[picture('a', 'slow.png')]} links={null} />, { readThumb }))
+    expect(document.querySelector('.ui-picture__blank')).toBeTruthy()
+    act(() => void vi.advanceTimersByTime(19_999))
+    expect(document.querySelector('.ui-file-card')).toBeNull()
+    act(() => void vi.advanceTimersByTime(1))
+    expect(document.querySelector('.ui-file-card')?.textContent).toContain('slow.png')
+    expect(document.querySelector('.ui-picture')).toBeNull()
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+test('a preview that failed is asked again when the stamp changes, and the card becomes a tile', async () => {
+  let online = false
+  const readThumb = vi.fn(async () => {
+    if (!online) throw new Error('the machine did not answer')
+    return { uri: uri('back') }
+  })
+  const files = [picture('a', 'chart.png')]
+  const view = (stamp: number) =>
+    wrap(<SentFiles files={files} links={null} />, { readThumb, picturesStamp: stamp })
+  const { rerender } = render(view(1))
+  await waitFor(() => expect(document.querySelector('.ui-file-card')).toBeTruthy())
+  online = true
+  rerender(view(2))
+  await waitFor(() => expect(document.querySelector('img')?.getAttribute('src')).toBe(uri('back')))
+  expect(document.querySelector('.ui-file-card')).toBeNull()
+  expect(readThumb).toHaveBeenCalledTimes(2)
+})

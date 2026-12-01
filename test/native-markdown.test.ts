@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { describe, expect, it, test } from 'vitest'
-import { columnWidths, parseInline, parseMarkdown } from '../src/native/markdown.ts'
+import { columnWidths, parseInline, parseMarkdown, splitDisplay } from '../src/native/markdown.ts'
 
 describe('parseMarkdown', () => {
   it('splits headings, paragraphs, lists, code and quotes', () => {
@@ -295,5 +295,66 @@ describe('formulas (#1029)', () => {
     expect(parseMarkdown('\\[\nx_1 +', { math: false })).toEqual([
       { kind: 'paragraph', text: '\\[ x_1 +' },
     ])
+  })
+
+  // #1038 (D2, Android): a formula set apart inside a list item was drawn as a picture in the
+  // item's line — taller than the line, it overprinted the text beside it and the next item.
+  describe('a formula set apart inside other text stands on lines of its own', () => {
+    const sum = '\\sum_{k=1}^{n} k = \\frac{n(n+1)}{2}'
+
+    it('in a numbered list: the list is cut around it and goes on with the next number', () => {
+      expect(
+        parseMarkdown(
+          `1. Сначала данные.\n2. Затем сумма по формуле: \\[ ${sum} \\]\n3. В конце сверка.`,
+        ),
+      ).toEqual([
+        { kind: 'list', ordered: true, items: ['Сначала данные.', 'Затем сумма по формуле:'] },
+        { kind: 'math', tex: sum, source: `\\[ ${sum} \\]`, indent: true },
+        { kind: 'list', ordered: true, start: 3, items: ['В конце сверка.'] },
+      ])
+    })
+
+    it('with text after it in the same item: that text goes on under it, in the item', () => {
+      expect(parseMarkdown('4. до $$a$$ после и \\[b\\] конец\n5. дальше $x$')).toEqual([
+        { kind: 'list', ordered: true, start: 4, items: ['до'] },
+        { kind: 'math', tex: 'a', source: '$$a$$', indent: true },
+        { kind: 'paragraph', text: 'после и', indent: true },
+        { kind: 'math', tex: 'b', source: '\\[b\\]', indent: true },
+        { kind: 'paragraph', text: 'конец', indent: true },
+        { kind: 'list', ordered: true, start: 5, items: ['дальше $x$'] },
+      ])
+    })
+
+    it('in a bulleted and a nested list, and as the whole item', () => {
+      expect(parseMarkdown('- один\n  - вложенный: $$c$$\n- $$d$$\n- три')).toEqual([
+        { kind: 'list', ordered: false, items: ['один', 'вложенный:'] },
+        { kind: 'math', tex: 'c', source: '$$c$$', indent: true },
+        { kind: 'list', ordered: false, items: [''] },
+        { kind: 'math', tex: 'd', source: '$$d$$', indent: true },
+        { kind: 'list', ordered: false, items: ['три'] },
+      ])
+    })
+
+    it('a list without one, and a list of the person (formulas off), stay whole', () => {
+      const list = '1. a \\(x\\)\n2. b \\[ c \\]'
+      expect(parseMarkdown('1. a \\(x\\)\n2. b')).toEqual([
+        { kind: 'list', ordered: true, items: ['a \\(x\\)', 'b'] },
+      ])
+      expect(parseMarkdown(list, { math: false })).toEqual([
+        { kind: 'list', ordered: true, items: ['a \\(x\\)', 'b \\[ c \\]'] },
+      ])
+    })
+
+    it('a quote and a table cell are cut the same way where they are drawn', () => {
+      expect(splitDisplay('По теореме \\[ a^2+b^2=c^2 \\] для $n$ любого.')).toEqual([
+        { kind: 'text', text: 'По теореме' },
+        { kind: 'math', tex: 'a^2+b^2=c^2', source: '\\[ a^2+b^2=c^2 \\]' },
+        { kind: 'text', text: 'для $n$ любого.' },
+      ])
+      expect(splitDisplay('только $x$ в строке')).toEqual([
+        { kind: 'text', text: 'только $x$ в строке' },
+      ])
+      expect(splitDisplay('$$a$$')).toEqual([{ kind: 'math', tex: 'a', source: '$$a$$' }])
+    })
   })
 })

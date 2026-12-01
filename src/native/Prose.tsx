@@ -2,7 +2,13 @@
 import { useContext } from 'react'
 import { ScrollView, View } from 'react-native'
 import { CodeBlock } from './Code.tsx'
-import { columnWidths, headingAnchors, parseMarkdown, type Block } from './markdown.ts'
+import {
+  columnWidths,
+  headingAnchors,
+  parseMarkdown,
+  splitDisplay,
+  type Block,
+} from './markdown.ts'
 import { BlockMath } from './Math.tsx'
 import { useNativePlugins } from './plugin/host.tsx'
 import { NativePluginFrame } from './plugin/PluginFrame.tsx'
@@ -22,15 +28,31 @@ import { useTheme } from './theme.tsx'
  * cell is `strong`, its links and emphasis read as in any other cell (#977).
  */
 function Inline({ text, tone, strong }: { text: string; tone?: 'fg' | 'fg2'; strong?: boolean }) {
-  return (
-    <Text tone={tone} selectable {...(strong ? { style: { fontWeight: '600' } } : {})}>
-      <InlineSpans text={text} />
+  const math = useContext(ProseMathContext)
+  const line = (part: string, key?: number) => (
+    <Text
+      key={key}
+      tone={tone}
+      selectable
+      {...(strong ? { style: { fontWeight: '600' as const } } : {})}
+    >
+      <InlineSpans text={part} />
     </Text>
+  )
+  // A formula set apart inside the cell or the quote (#1038) is a box between its texts.
+  const parts = math ? splitDisplay(text) : []
+  if (!parts.some((p) => p.kind === 'math')) return line(text)
+  return (
+    <View style={{ gap: 6 }}>
+      {parts.map((p, i) =>
+        p.kind === 'math' ? <BlockMath key={i} tex={p.tex} source={p.source} /> : line(p.text, i),
+      )}
+    </View>
   )
 }
 
 /** Blocks in order, the runs of running text gathered into one flow each (#947). */
-type Piece = { kind: 'flow'; blocks: FlowBlock[] } | Exclude<Block, FlowBlock>
+type Piece = { kind: 'flow'; blocks: FlowBlock[]; indent?: true } | Exclude<Block, FlowBlock>
 
 /** `sections`: a heading starts a flow of its own, so its place is known (#1001). */
 function pieces(blocks: Block[], sections = false): Piece[] {
@@ -38,12 +60,18 @@ function pieces(blocks: Block[], sections = false): Piece[] {
   for (const block of blocks) {
     const last = out[out.length - 1]
     if (!isFlow(block)) out.push(block)
-    else if (last?.kind === 'flow' && !(sections && block.kind === 'heading'))
+    // What a list item says after a formula that cut it (#1038) stays in the item's indent.
+    else if (block.kind === 'paragraph' && block.indent)
+      out.push({ kind: 'flow', blocks: [block], indent: true })
+    else if (last?.kind === 'flow' && !last.indent && !(sections && block.kind === 'heading'))
       last.blocks.push(block)
     else out.push({ kind: 'flow', blocks: [block] })
   }
   return out
 }
+
+/** Where the text of a list item starts, past its marker: what stands inside the item lines up with it. */
+const ITEM_INDENT = 20
 
 /** The same words, case and spacing aside. */
 const same = (a: string, b: string): boolean =>
@@ -102,6 +130,12 @@ function ProseBody({
         switch (block.kind) {
           case 'flow': {
             const anchor = anchors ? names.get(block.blocks[0]!) : undefined
+            if (block.indent)
+              return (
+                <View key={i} style={{ marginLeft: ITEM_INDENT }}>
+                  <SelectableFlow blocks={block.blocks} streaming={streaming} />
+                </View>
+              )
             return anchor ? (
               <View key={i} onLayout={(e) => anchors!.at(anchor, e.nativeEvent.layout.y)}>
                 <SelectableFlow blocks={block.blocks} streaming={streaming} />
@@ -125,7 +159,13 @@ function ProseBody({
               />
             )
           case 'math':
-            return <BlockMath key={i} tex={block.tex} source={block.source} open={block.open} />
+            return block.indent ? (
+              <View key={i} style={{ marginLeft: ITEM_INDENT }}>
+                <BlockMath tex={block.tex} source={block.source} open={block.open} />
+              </View>
+            ) : (
+              <BlockMath key={i} tex={block.tex} source={block.source} open={block.open} />
+            )
           case 'code': {
             const plugin = block.language ? plugins?.blocks[block.language] : undefined
             if (!plugins || !plugin || !block.language)

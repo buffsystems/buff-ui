@@ -141,3 +141,67 @@ test('the box of a formula and of a table takes its content height, never the sp
   expect(getComputedStyle(view.getByTestId('prose-math')).flexGrow).toBe('0')
   expect(getComputedStyle(view.getByTestId('prose-table')).flexGrow).toBe('0')
 })
+
+// #1038 (D2, Android): a picture standing in a line of text does not make the line taller, so a
+// formula set apart inside a list item overprinted the text around it. Wherever it sits, such a
+// formula is a box of its own between the text before and after; a picture left in a line is
+// never taller than the line.
+describe('a formula inside other text', () => {
+  const sum = '\\sum_{k=1}^{n} k = \\frac{n(n+1)}{2}'
+  const drawn = async (markdown: string, boxes: number) => {
+    const view = show(markdown)
+    await waitFor(() => expect(view.getAllByTestId('prose-math')).toHaveLength(boxes))
+    await waitFor(() =>
+      expect(view.getAllByTestId('prose-math').every((b) => b.querySelector('[data-svg]'))).toBe(
+        true,
+      ),
+    )
+    return view
+  }
+
+  it('in a list item is a box between the items, in the item’s indent — never in its line', async () => {
+    const view = await drawn(
+      `1. Сначала данные.\n2. Затем сумма по формуле: \\[ ${sum} \\]\n3. В конце сверка.`,
+      1,
+    )
+    expect(view.queryByTestId('prose-math-inline')).toBeNull()
+    const box = view.getByTestId('prose-math')
+    for (const flow of view.getAllByTestId('prose-flow')) expect(flow.contains(box)).toBe(false)
+    expect(getComputedStyle(box.parentElement!).marginLeft).not.toBe('0px')
+    const [before, after] = view.getAllByTestId('prose-flow')
+    expect(before!.textContent).toContain('2.\u00a0Затем сумма по формуле:')
+    expect(after!.textContent).toContain('3.\u00a0В конце сверка.')
+    // In the order they read: the items before, the formula, the items after.
+    expect(before!.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(box.compareDocumentPosition(after!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('in a quote and in a table cell is a box inside them', async () => {
+    const view = await drawn(
+      '> Тождество \\[ e^{i\\pi}+1=0 \\] связывает константы.\n\n| Случай | Формула |\n|---|---|\n| сумма | $$\\binom{15}{3}$$ |',
+      2,
+    )
+    expect(view.queryByTestId('prose-math-inline')).toBeNull()
+    expect(
+      view.getByTestId('prose-table').querySelectorAll('[data-testid="prose-math"]'),
+    ).toHaveLength(1)
+    expect(view.container.textContent).toContain('связывает константы.')
+  })
+
+  it('a picture left in a line is never taller than the line', async () => {
+    const view = show('Доля $\\frac{\\frac{a}{b}}{\\frac{c}{d}}$ и $x_1$ в строке.')
+    await waitFor(() => expect(view.getAllByTestId('prose-math-inline')).toHaveLength(2))
+    for (const picture of view.container.querySelectorAll('[data-svg]'))
+      expect(Number(picture.getAttribute('data-h'))).toBeLessThanOrEqual(21)
+    // One that fits is not shrunk: x₁ keeps the text's size.
+    const [, small] = [...view.container.querySelectorAll('[data-svg]')]
+    const natural = (await loadTypeset())('x_1', false)!.height * 15
+    expect(Number(small!.getAttribute('data-h'))).toBe(Math.round(natural))
+  })
+
+  it('every box, wherever it sits, takes its content height', async () => {
+    const view = await drawn('1. a $$b$$\n\n> c $$d$$\n\n| e |\n|---|\n| $$f$$ |', 3)
+    for (const box of view.getAllByTestId('prose-math'))
+      expect(getComputedStyle(box).flexGrow).toBe('0')
+  })
+})

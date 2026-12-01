@@ -224,14 +224,20 @@ export const Formulas: Story = {
 
 const FORMULA_PLACES = String.raw`Формула в пункте списка, в цитате и в таблице:
 
-1. Число сочетаний \[ \binom{15}{3} = 455 \] для двенадцати шаров.
-2. Ограничение $$x_1+x_2+x_3 \le 5$$ на первые три коробки.
+1. Сначала проверяются исходные данные за отчётный период.
+2. Затем рассчитывается сумма арифметической прогрессии по формуле: \[ \sum_{k=1}^{n} k = \frac{n(n+1)}{2} \]
+3. В конце результаты сверяются с предыдущим кварталом.
+4. Число сочетаний \[ \binom{15}{3} = 455 \] для двенадцати шаров, и доля $\frac{1}{455}$ в строке.
+
+- Маркированный пункт
+  - вложенный, с ограничением $$x_1+x_2+x_3 \le 5$$ на первые три коробки
+- и следующий пункт.
 
 > По теореме Пифагора \[ a^2+b^2=c^2 \] для любого прямоугольного треугольника.
 
 | Случай | Формула |
 |---|---|
-| без ограничений | $\binom{15}{3}$ |
+| без ограничений | $$\binom{15}{3}$$ |
 | с ограничением | \(x_1 \le 5\) |
 
 И отдельной строкой:
@@ -243,8 +249,9 @@ const FORMULA_PLACES = String.raw`Формула в пункте списка, �
 Конец ответа.`
 
 /**
- * Formulas where the text is not the screen's full width (#1038): in a list item, a quote, a
- * table, a narrow column and a box that hugs its content. Each box is as tall as its formula.
+ * Formulas inside other text (#1038): in a list item (numbered, bulleted, nested), a quote, a
+ * table's cell, a narrow column and a box that hugs its content. One set apart stands on lines
+ * of its own in the item's indent, never as a picture in a line; each box is as tall as its formula.
  */
 export const FormulaPlaces: Story = {
   render: () => (

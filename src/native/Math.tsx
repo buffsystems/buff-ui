@@ -56,7 +56,8 @@ function Picture({ picture, size, label }: { picture: MathPicture; size: number;
 
 /**
  * A formula inside a line: a picture standing in the text, lowered by what hangs below its
- * baseline (a subscript, the lower half of a fraction).
+ * baseline (a subscript, the lower half of a fraction). A formula set apart never comes here:
+ * the Markdown gives it lines of its own, wherever it sits (`BlockMath`).
  */
 export function InlineMath({
   tex,
@@ -70,7 +71,10 @@ export function InlineMath({
   const theme = useTheme()
   const picture = usePicture(tex, display)
   if (!picture) return <MathSource source={source} />
-  const size = theme.text.body.fontSize
+  // A picture in a line does not make the line taller (#1038): one taller than the line would
+  // overprint the lines around it, so it is drawn smaller — as tall as the line at most.
+  const body = theme.text.body
+  const size = Math.min(body.fontSize, body.lineHeight / picture.height)
   return (
     <View testID="prose-math-inline" style={{ transform: [{ translateY: picture.depth * size }] }}>
       <Picture picture={picture} size={size} label={source} />
@@ -94,6 +98,8 @@ export function BlockMath({ tex, source, open }: { tex: string; source: string; 
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator
+      // It may stand in a table's cell: the table scrolls sideways too.
+      nestedScrollEnabled
       testID="prose-math"
       style={{ flexGrow: 0 }}
       contentContainerStyle={{
