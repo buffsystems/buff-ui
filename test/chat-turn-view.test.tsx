@@ -194,3 +194,79 @@ test('the app decides which turns can be asked again or changed', () => {
   expect(screen.queryByRole('button', { name: 'Повторить' })).toBeNull()
   expect(screen.queryByRole('button', { name: 'Изменить запрос' })).toBeNull()
 })
+
+// #1024: the plate of a running turn carries the latest thing a person understands.
+test('a running turn’s line is the model’s latest sentence and the clock; the action now is under it', () => {
+  const messages: MessageRec[] = [
+    { type: 'user', id: 'u1', text: 'Разбери почту', time: { created: 0 } },
+    {
+      type: 'assistant',
+      id: 'a1',
+      content: [
+        tool('t1', 'read'),
+        { type: 'text', text: 'Партия 4 готова. **Читаю** 17–18 ноября.' },
+        {
+          type: 'tool',
+          id: 't2',
+          name: 'bash',
+          state: { status: 'running', input: { command: 'python3 read.py' } },
+        },
+      ],
+      time: { created: 1 },
+    },
+  ]
+  const row = foldChat(messages, { running: true, waiting: false })[0]!
+  if (row.kind !== 'turn') throw new Error('no turn')
+  const { container } = render(wrap(view(row.turn, { now: 42_000, busy: true })))
+  const line = container.querySelector('.ui-activity--running .ui-activity__line')!
+  expect(line.querySelector('.ui-activity__label')!.textContent).toBe(
+    'Партия 4 готова. Читаю 17–18 ноября.',
+  )
+  // The clock stands beside the words and is not cut with them; «Работает» is said, not drawn.
+  expect(line.querySelector('.ui-activity__meta')!.textContent).toBe('0:42')
+  expect(
+    screen.getByRole('button', { name: 'Работает: Партия 4 готова. Читаю 17–18 ноября.' }),
+  ).toBeTruthy()
+  const live = container.querySelector('.ui-activity__live')!
+  expect(live.textContent).toBe('2 шагаВыполняет командуpython3 read.py')
+  expect(container.textContent).not.toMatch(/думает/i)
+  // Opened, the chain is in sight: the row under the line is not repeated.
+  fireEvent.click(line)
+  expect(container.querySelector('.ui-activity__live')).toBeNull()
+  // The sentence is a row of the chain too, as plain as the line says it.
+  expect(container.querySelector('.ui-step__verb')!.textContent).toBe('Прочитал файл')
+  expect(screen.getAllByText('Партия 4 готова. Читаю 17–18 ноября.').length).toBe(2)
+  // …whole on its lines, not cut as a step's verb is.
+  expect(container.querySelector('.ui-step--wrap .ui-step__verb')!.textContent).toBe(
+    'Партия 4 готова. Читаю 17–18 ноября.',
+  )
+})
+
+test('the person’s own pictures are tiles by the message that open large; a document stays a chip (#1033)', () => {
+  const messages: MessageRec[] = [
+    {
+      type: 'user',
+      id: 'u1',
+      text: 'Что на снимке?',
+      files: [
+        { mime: 'image/png', name: 'photo.png', data: 'AA==' },
+        { mime: 'application/pdf', name: 'notes.pdf', data: 'AA==' },
+      ],
+      time: { created: 0 },
+    },
+    {
+      type: 'assistant',
+      id: 'a1',
+      content: [{ type: 'text', text: 'Кот.' }],
+      time: { created: 1, completed: 2 },
+    },
+    { type: 'idle', id: 'i1', outcome: 'succeeded', time: { created: 3 } },
+  ]
+  render(wrap(view(turnOf(messages))))
+  const tiles = screen.getByRole('list', { name: 'Картинки' })
+  expect(tiles.querySelectorAll('li')).toHaveLength(1)
+  expect(tiles.querySelector('img')?.getAttribute('src')).toBe('data:image/png;base64,AA==')
+  expect(screen.getByRole('list', { name: 'Файлы сообщения' }).textContent).toBe('notes.pdf')
+  fireEvent.click(screen.getByRole('button', { name: 'Открыть картинку: photo.png' }))
+  expect(screen.getByRole('dialog', { name: 'photo.png' }).querySelector('img')).toBeTruthy()
+})

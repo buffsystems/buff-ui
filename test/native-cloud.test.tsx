@@ -5,6 +5,7 @@ import { afterEach, expect, test } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import {
+  CloudUsageScreen,
   ICON_NAMES,
   InstallRow,
   makeTranslate,
@@ -17,6 +18,7 @@ import {
   sessionViews,
   statusLabel,
   type CloudState,
+  type CloudUsage,
   type IconSet,
   type Install,
 } from '../src/native/index.ts'
@@ -123,4 +125,41 @@ test('a session from a browser is named so, one from a device it cannot tell —
   // «Started from» in the details takes a noun.
   expect(originLabel(t, 'device', true)).toBe('устройство')
   expect(originLabel(t, 'phone', true)).toBe('телефон')
+})
+
+// #1014: the unspent part of the weekly limit is carried over — both windows are larger for a while.
+test('larger limits are said in one line under the windows; the plan’s own say nothing', () => {
+  const usage: CloudUsage = {
+    subscription: { status: 'active', plan: 'Pro' },
+    windows: [
+      { id: '5h', percent: 42 },
+      { id: 'week', percent: 77 },
+    ],
+  }
+  render(wrap(<CloudUsageScreen usage={{ ...usage, carryPct: 40 }} />))
+  expect(
+    screen.getByText(
+      'Лимит увеличен на 40 % — перенесён неизрасходованный остаток прошлых недель.',
+    ),
+  ).toBeTruthy()
+  // The shares are the service's own: counted against the larger limit already.
+  expect(screen.getByText('Использовано 42%')).toBeTruthy()
+  cleanup()
+  render(
+    <NativeProvider icons={icons} locale="en">
+      <CloudUsageScreen usage={{ ...usage, carryPct: 40 }} />
+    </NativeProvider>,
+  )
+  expect(
+    screen.getByText('Limit raised by 40% — the unspent remainder of past weeks is carried over.'),
+  ).toBeTruthy()
+  for (const plain of [usage, { ...usage, carryPct: 0 }]) {
+    cleanup()
+    render(wrap(<CloudUsageScreen usage={plain} />))
+    expect(screen.queryByText(/Лимит увеличен/)).toBeNull()
+  }
+  // No windows — nothing to be larger.
+  cleanup()
+  render(wrap(<CloudUsageScreen usage={{ ...usage, windows: [], carryPct: 40 }} />))
+  expect(screen.queryByText(/Лимит увеличен/)).toBeNull()
 })

@@ -76,6 +76,26 @@ const recents: StartRecent[] = [
     projectId: 'site',
   },
 ]
+// A busy computer and Buff's older chats in one list (#1036): newest first, each place has rows.
+const mixed: StartRecent[] = (
+  [
+    ['Открытка ко Дню матери', 'Buff', '22:43'],
+    ['Виджеты и визуалы в чате', 'Mac mini', '22:32'],
+    ['Ответ на письмо об ИИ-инициативах', 'Mac mini', '19:47'],
+    ['Непрочитанные письма: группировка', 'Mac mini', '17:37'],
+    ['Мониторинг релизов', 'Mac mini', '17:04'],
+    ['Черновики в рабочей почте', 'Mac mini', '16:44'],
+    ['Скрипт резервного копирования', 'Buff', '10:33'],
+    ['Как работает импорт чатов ChatGPT', 'Buff', '29 нояб.'],
+  ] as const
+).map(([title, place, when], i) => ({
+  id: `m${i}`,
+  title,
+  when,
+  place,
+  installId: place === 'Buff' ? 'cloud' : 'mac',
+  projectId: 'home',
+}))
 const footer = { onHome() {}, onSettings() {}, onAddInstall() {} }
 
 const guest = (installs: Install[], value = '') => (
@@ -187,6 +207,31 @@ export const SignedInDrawerProjects: Story = {
         onSearch={() => {}}
         onOpenProject={() => {}}
         onNewProject={() => {}}
+        {...footer}
+      />
+    </>
+  ),
+}
+/**
+ * #1036: the chats of every place, each place's newest among them, and «Все чаты» — the way to
+ * Buff's whole list.
+ */
+export const SignedInDrawerAllChats: Story = {
+  render: () => (
+    <>
+      {user()}
+      <SidebarDrawer
+        installs={[mac]}
+        content={{
+          kind: 'start',
+          signedIn: true,
+          recents: mixed,
+          projects: [{ id: 'research', name: 'Исследования', color: 'orange' }],
+        }}
+        onNewChat={() => {}}
+        onOpenProject={() => {}}
+        onNewProject={() => {}}
+        onAllSessions={() => {}}
         {...footer}
       />
     </>

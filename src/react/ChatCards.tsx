@@ -6,7 +6,6 @@ import {
   Circle,
   CircleDot,
   FileText,
-  ImageOff,
   ListChecks,
   type LucideIcon,
 } from 'lucide-react'
@@ -74,82 +73,6 @@ export function FileCard({
       )}
       {actions && <div className="ui-file-card__actions">{actions}</div>}
     </div>
-  )
-}
-
-/**
- * A picture the agent drew or sent (#969), shown in the transcript itself: the image up to a
- * comfortable size, its name under it. While its bytes are on the way — a pulsing block of the
- * same place; when they cannot be had — the reason in that place. A press opens it larger.
- */
-export function ImageCard({
-  src,
-  alt,
-  name,
-  meta,
-  loading = false,
-  problem,
-  href,
-  onOpen,
-  openLabel,
-  actions,
-}: {
-  /** The picture's address (an object URL, a data URL); absent while loading. */
-  src?: string
-  alt: string
-  name: string
-  meta?: string
-  loading?: boolean
-  /** Why there is no picture: «Не удалось загрузить». */
-  problem?: string
-  href?: string
-  onOpen?: () => void
-  /** Names the press: «Открыть картинку». */
-  openLabel: string
-  actions?: ReactNode
-}) {
-  const frame = src ? (
-    <img className="ui-image-card__img" src={src} alt={alt} />
-  ) : problem ? (
-    <span className="ui-image-card__blank">
-      <ImageOff aria-hidden />
-      <span>{problem}</span>
-    </span>
-  ) : (
-    <span className="ui-image-card__blank ui-skeleton" aria-busy={loading || undefined} />
-  )
-  const press = (e: React.MouseEvent) => {
-    if (!onOpen || e.metaKey || e.ctrlKey || e.shiftKey) return
-    e.preventDefault()
-    onOpen()
-  }
-  return (
-    <figure className="ui-image-card">
-      {href ? (
-        <a
-          className="ui-image-card__frame"
-          href={href}
-          aria-label={`${openLabel}: ${name}`}
-          onClick={press}
-        >
-          {frame}
-        </a>
-      ) : (
-        <button
-          type="button"
-          className="ui-image-card__frame"
-          aria-label={`${openLabel}: ${name}`}
-          onClick={onOpen}
-        >
-          {frame}
-        </button>
-      )}
-      <figcaption className="ui-image-card__caption">
-        <span className="ui-image-card__name">{name}</span>
-        {meta && <span className="ui-image-card__meta">{meta}</span>}
-        {actions && <span className="ui-image-card__actions">{actions}</span>}
-      </figcaption>
-    </figure>
   )
 }
 

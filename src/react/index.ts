@@ -148,6 +148,21 @@ export type { MeterTone, UsageMeterProps, UsageWindowView } from './Usage.tsx'
 export { ShortcutList } from './Shortcuts.tsx'
 export type { ShortcutView } from './Shortcuts.tsx'
 export { CommandDialog } from './CommandDialog.tsx'
+export { SearchButton, SearchDialog } from './SearchDialog.tsx'
+export type { SearchDialogProps } from './SearchDialog.tsx'
+export { useChatSearch } from '../shared/search/index.ts'
+export type {
+  ChatSearch,
+  ChatSearchInput,
+  SearchAction,
+  SearchChat,
+  SearchGroup,
+  SearchGroupId,
+  SearchHit,
+  SearchPage,
+  SearchProject,
+  SearchRow,
+} from '../shared/search/index.ts'
 export { MenuList, MenuListItem, MenuListSeparator } from './MenuList.tsx'
 export {
   FileList,
@@ -268,7 +283,7 @@ export {
   ThoughtPeek,
 } from './Activity.tsx'
 export type { ActivityState, StepStatus } from './Activity.tsx'
-export { FileCard, ImageCard, MemoryChip, PlanCard, TodoCard } from './ChatCards.tsx'
+export { FileCard, MemoryChip, PlanCard, TodoCard } from './ChatCards.tsx'
 export {
   ColorSwatches,
   Facts,
@@ -305,6 +320,7 @@ export {
   type StepsState,
 } from './chat/StepsView.tsx'
 export { SentFiles } from './chat/SentFiles.tsx'
+export { PictureTiles, type PictureTile } from './PictureTiles.tsx'
 export { CompactionNote } from './chat/CompactionNote.tsx'
 export { ShowWhole, WholeMessage, type Whole } from './chat/ShowWhole.tsx'
 export { useTranscriptFollow, type TranscriptFollow } from './chat/follow.ts'

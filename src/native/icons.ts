@@ -95,6 +95,7 @@ export const ICON_NAMES = [
   'square',
   'sun',
   'terminal',
+  'textSearch',
   'trash',
   'undo',
   'unplug',

@@ -4,7 +4,15 @@
   numbers instead of CSS lengths, one font family name per face, and a 4px spacing grid.
   `NativeProvider` is the single context of `@buff/ui/native`: scheme, icons, locale.
 */
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ComponentType,
+  type ReactNode,
+} from 'react'
 import { AccessibilityInfo, Platform, type ViewStyle } from 'react-native'
 import { tokens, type Palette } from '../tokens/tokens.ts'
 import type { IconSet } from './icons.ts'
@@ -124,6 +132,11 @@ export interface NativeHost {
   copy?: (text: string) => void
   /** Opens a web or mail address outside the app; without it the platform's own way is used. */
   openUrl?: (url: string) => void
+  /**
+   * Draws an SVG picture (#1029): what a formula of an answer is drawn with — `SvgXml` of
+   * react-native-svg in the app. Without it a formula is shown as its source.
+   */
+  svg?: ComponentType<{ xml: string; width: number; height: number; color: string }>
 }
 
 interface NativeContextValue {

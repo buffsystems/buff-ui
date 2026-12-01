@@ -23,3 +23,16 @@ export { sizeText, usageLine, usagePercent } from './usage.ts'
 export { byteParts, usedPercent } from './bytes.ts'
 export { follow, FOLLOWING, NEAR_END, type Follow, type FollowEvent, type Move } from './follow.ts'
 export * from './import-model.ts'
+export { groupPictures } from './picture-rows.ts'
+export {
+  PICTURE_OLD_MAX,
+  PICTURE_RATIO,
+  PICTURE_TILE,
+  PICTURE_WHOLE_MAX,
+  isPicture,
+  isSmallPicture,
+  pictureUri,
+  readWholeInstead,
+  tileBox,
+  tileRatio,
+} from './chat/pictures.ts'

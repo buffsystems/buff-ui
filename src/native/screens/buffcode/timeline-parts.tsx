@@ -1,6 +1,6 @@
 /** @jsxRuntime automatic */
 import { useEffect, useRef, useState } from 'react'
-import { Image, View } from 'react-native'
+import { View } from 'react-native'
 import { StatusDot } from '../../Badge.tsx'
 import { Button } from '../../Button.tsx'
 import { Card } from '../../Card.tsx'
@@ -16,7 +16,7 @@ import type { FileChoice, TimelineItem } from './model.ts'
 import { Activity } from './activity.tsx'
 import { MemorySaved } from './memory.tsx'
 import { CompactionNote } from './compaction.tsx'
-import { SentFile } from './sent-file.tsx'
+import { SentFile, SentPictures } from './sent-file.tsx'
 import { BackgroundWork, SubagentCard, TodoCard } from './tool-parts.tsx'
 
 /** What the person said; attachments as chips under the text, its time and actions (#947) under the bubble. */
@@ -26,15 +26,19 @@ export function UserTurn({
   attachments = [],
   onCopy,
   onShare,
+  onOpenPicture,
 }: {
   text: string
   when: string
   attachments?: Attachment[]
+  /** A picture of the message was tapped (#1033): the host shows it whole. */
+  onOpenPicture?: (picture: { name: string; uri: string }) => void
   /** Copy the message: the host gets its text. */
   onCopy?: (text: string) => void
   onShare?: () => void
 }) {
   const theme = useTheme()
+  const pictures = attachments.filter((a) => a.preview)
   return (
     <View style={{ alignItems: 'flex-end', gap: 4 }}>
       <View
@@ -49,18 +53,25 @@ export function UserTurn({
       >
         {/* The person's words read as Markdown, like an answer (#1002). */}
         <Prose markdown={text} />
-        {attachments.map((a) =>
-          a.preview ? (
-            // A sent picture is shown, not named (R2-12).
-            <Image
-              key={a.id}
-              source={{ uri: a.preview }}
-              accessibilityLabel={a.name}
-              accessibilityIgnoresInvertColors
-              resizeMode="cover"
-              style={{ width: 120, height: 120, borderRadius: theme.radius.md }}
-            />
-          ) : (
+        {/* A sent picture is shown, not named (R2-12) — a tile like the agent's pictures (#1033). */}
+        {pictures.length > 0 && (
+          <SentPictures
+            files={pictures.map((a) => ({
+              id: a.id,
+              path: a.id,
+              name: a.name,
+              mime: 'image/*',
+              bytes: a.size,
+              preview: a.preview!,
+            }))}
+            {...(onOpenPicture
+              ? { onOpen: (file) => onOpenPicture({ name: file.name, uri: file.preview! }) }
+              : {})}
+          />
+        )}
+        {attachments
+          .filter((a) => !a.preview)
+          .map((a) => (
             <View key={a.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Icon
                 name={a.kind === 'image' ? 'image' : 'paperclip'}
@@ -71,8 +82,7 @@ export function UserTurn({
                 {a.name}
               </Text>
             </View>
-          ),
-        )}
+          ))}
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space(1) }}>
         <Text variant="caption" tone="muted">
@@ -105,7 +115,6 @@ export function AssistantTurn({
   onCopy?: (markdown: string) => void
   onShare?: () => void
 }) {
-  const t = useT()
   const theme = useTheme()
   return (
     <View style={{ gap: theme.space(2) }}>
@@ -118,9 +127,12 @@ export function AssistantTurn({
             {...(onShare ? { onShare } : {})}
           />
         )}
-        <Text variant="caption" tone="muted" style={{ flexShrink: 1 }}>
-          {streaming ? t('buffcode.thinking') : (model ?? '')}
-        </Text>
+        {/* While it is written the turn's own line says so (#1024): the dot alone marks the text. */}
+        {!streaming && (
+          <Text variant="caption" tone="muted" style={{ flexShrink: 1 }}>
+            {model ?? ''}
+          </Text>
+        )}
       </View>
     </View>
   )
@@ -159,6 +171,8 @@ type PartProps = {
   disabled?: boolean
   /** A file the agent handed over was tapped (#708). */
   onOpenSent?: (file: { path: string; name: string; mime: string }) => void
+  /** A picture the person sent was tapped (#1033): its bytes are in the message. */
+  onOpenPicture?: (picture: { name: string; uri: string }) => void
   /** A subagent's card was tapped (#753): its session opens read-only. */
   onOpenSubagent?: (sessionID: string) => void
   /** A way on after the model refused a request with files (#757); `id` — the error item. */
@@ -236,6 +250,7 @@ function PartBody({
   item,
   disabled = false,
   onOpenSent,
+  onOpenPicture,
   onOpenSubagent,
   onFileChoice,
   onOpenCompaction,
@@ -247,6 +262,13 @@ function PartBody({
 }: PartProps & { onOpenRow?: (id: string) => void }) {
   const t = useT()
   const theme = useTheme()
+  const sentPress =
+    onOpenSent && !disabled
+      ? {
+          onOpen: (file: { path: string; name: string; mime: string }) =>
+            onOpenSent({ path: file.path, name: file.name, mime: file.mime }),
+        }
+      : {}
   const actions = (id: string) => ({
     ...(onCopyMessage ? { onCopy: onCopyMessage } : {}),
     ...(onShareMessage ? { onShare: () => onShareMessage(id) } : {}),
@@ -258,6 +280,7 @@ function PartBody({
           text={item.text}
           when={item.when}
           attachments={item.attachments}
+          {...(onOpenPicture && !disabled ? { onOpenPicture } : {})}
           {...actions(item.id)}
         />
       )
@@ -319,14 +342,18 @@ function PartBody({
           }
         />
       )
+    case 'pictures':
+      return <SentPictures files={item.files} {...sentPress} />
     case 'file':
+      // A picture with a small view is a tile, alone or in a row (#1033); any other file — a card.
+      if (item.mime.startsWith('image/') && (item.preview || item.pending))
+        return <SentPictures files={[item]} {...sentPress} />
       return (
         <SentFile
           name={item.name}
           mime={item.mime}
           bytes={item.bytes}
           note={item.note}
-          {...(item.preview ? { preview: item.preview } : {})}
           onOpen={
             onOpenSent && !disabled
               ? () => onOpenSent({ path: item.path, name: item.name, mime: item.mime })

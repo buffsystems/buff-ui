@@ -315,12 +315,12 @@ export const S = defineStrings({
   'buffcode.compacting': { ru: 'Сжимаю контекст…', en: 'Compacting the context…' },
   'buffcode.compactFailed': { ru: 'Сжать контекст не удалось', en: 'Compaction failed' },
   'buffcode.compactionSummary': { ru: 'Сводка для модели', en: 'Summary for the model' },
-  'buffcode.thinking': { ru: 'Думает…', en: 'Thinking…' },
   'buffcode.attach': { ru: 'Прикрепить', en: 'Attach' },
   'buffcode.attachCamera': { ru: 'Камера', en: 'Camera' },
   'buffcode.attachGallery': { ru: 'Галерея', en: 'Gallery' },
   'buffcode.attachFile': { ru: 'Файл', en: 'File' },
   'buffcode.sentFile': { ru: 'Файл для вас', en: 'File for you' },
+  'buffcode.openPicture': { ru: 'Открыть картинку', en: 'Open picture' },
   'buffcode.openIn': { ru: 'Открыть в…', en: 'Open in…' },
   'buffcode.preview': { ru: 'Просмотр', en: 'Preview' },
   // #808: a page shown rendered or as its source.

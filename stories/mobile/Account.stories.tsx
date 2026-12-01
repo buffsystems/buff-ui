@@ -295,6 +295,25 @@ export const UsageEnglish: Story = {
     />
   ),
 }
+/** #1014: неизрасходованный остаток недельного лимита перенесён — оба окна больше тарифных. */
+export const UsageCarried: Story = {
+  render: () => <CloudUsageScreen usage={{ ...usage, carryPct: 40 }} />,
+}
+export const UsageCarriedEnglish: Story = {
+  globals: { locale: 'en' },
+  render: () => (
+    <CloudUsageScreen
+      usage={{
+        subscription: { status: 'active', plan: 'Pro', until: 'December 24, 2026' },
+        windows: [
+          { id: '5h', percent: 42, resets: '6:30 PM', resetsToday: true },
+          { id: 'week', percent: 77, resets: 'November 30 at 9:00 AM' },
+        ],
+        carryPct: 40,
+      }}
+    />
+  ),
+}
 export const UsageDiskWarning: Story = {
   render: () => <CloudUsageScreen usage={{ ...usage, diskWarning: 86 }} />,
 }

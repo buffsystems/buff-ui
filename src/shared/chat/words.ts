@@ -48,19 +48,158 @@ function brief(target: string): string {
 /** Families whose running line names the target after the verb: «читает a.txt». */
 const NAMES_TARGET = new Set<Step['family']>(['read', 'folder', 'edit', 'create', 'shell'])
 
+const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
+
+/** A connection's call as words: `search_issues`, `askWikiQuestion` → «search issues». */
+const callWords = (call: string): string =>
+  call
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/[_\-.]+/g, ' ')
+    .trim()
+    .toLowerCase()
+
+/** An interim sentence longer than this is cut in the plate, on a word's end. */
+export const HEADLINE_MAX = 140
+
+/** A paragraph that is a rule, or a table by its pipes: nothing to read at a glance. */
+const NOT_PROSE = /^([-*_]{3,}|\|[\s\S]*|[^\n]*\|[^\n]*\n\s*\|?\s*:?-{3,}[\s\S]*)$/
+
+// No lookbehind and no dotAll here: the phone's engine is not to be trusted with either.
+/** Emphasis around words goes, the words stay: `**x**`, `__x__`, `~~x~~`, `*x*`, `_x_`. */
+const plainWords = (text: string): string =>
+  text
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/(\*\*|__|~~)(\S|\S.*?\S)\1(?![\w.]\w)/g, '$2')
+    .replace(/(^|[\s(«"])([*_])([^\s*_]|[^\s*_][^*_]*?[^\s*_])\2(?=$|[\s.,;:!?)»"])/g, '$1$3')
+    // A formula's borders go, what is written between them stays (#1029); «$5 and $6» is none.
+    .replace(/\\[()[\]]/g, '')
+    .replace(/\$\$/g, '')
+    .replace(/\$([^\s$]|[^\s$][^$\n]*?[^\s$])\$(?!\d)/g, '$1')
+
+/** One paragraph as plain words: its rows joined — a list's items by «; » — and code kept as written. */
+function plainBlock(block: string): string {
+  const rows = block.split('\n').map((row) => {
+    const item = /^\s*([-*+]|\d+[.)])\s+(\[[ xX]\]\s+)?/.exec(row)
+    const text = item ? row.slice(item[0].length) : row.replace(/^\s*(#{1,6}\s+|>\s?)/, '')
+    // What stands in a code span is not Markdown: `__init__.py` stays as it is.
+    const plain = text
+      .split(/(`[^`]*`)/)
+      .map((part) =>
+        part.startsWith('`') && part.length > 1 ? part.slice(1, -1) : plainWords(part),
+      )
+      .join('')
+    return { text: plain.trim(), item: item !== null }
+  })
+  return rows
+    .filter((row) => row.text)
+    .map((row, i) => (i === 0 ? row.text : `${row.item ? '; ' : ' '}${row.text}`))
+    .join('')
+    .replace(/\s+/g, ' ')
+}
+
+const FENCE = /^\s*(```|~~~)/
+const RULE = /^\s*([-*_]\s*){3,}$/
+const TABLE_RULE = /^\s*\|?(\s*:?-{3,}:?\s*\|)+\s*(:?-{3,}:?)?\s*$/
+
 /**
- * What is being done right now, for the running line — always something: the step that runs,
- * the answer being written, else «thinking» (the model is between steps, or reasoning).
+ * Everything the model said as plain text on one line (#1032: a found fragment, a preview) —
+ * with the same marks removed as the plate's line, but nothing left out: code keeps its text
+ * without the fence, a table's row is its cells through « · », a formula its source.
  */
-export function doingNow(turn: Turn, t: Translate): string {
-  if (turn.answer?.streaming) return t('act.writing')
-  const last = turn.entries.at(-1)
-  if (last?.kind === 'note') return t('act.writing')
-  if (last?.kind !== 'step' || last.status !== 'running') return t('act.thinking')
-  const vars = { server: last.server ?? '' }
-  if (last.target && NAMES_TARGET.has(last.family))
-    return `${t(`step.${last.family}.now`, vars)} ${brief(last.target)}`
-  return t(`step.${last.family}.nowBare`, vars)
+export function plainText(markdown: string): string {
+  const blocks: string[][] = [[]]
+  for (const line of markdown.split('\n')) {
+    if (FENCE.test(line) || RULE.test(line) || TABLE_RULE.test(line)) continue
+    if (!line.trim()) blocks.push([])
+    else if (/^\s*\|/.test(line))
+      blocks[blocks.length - 1]!.push(
+        line
+          .replace(/^\s*\||\|\s*$/g, '')
+          .split('|')
+          .map((cell) => cell.trim())
+          .filter(Boolean)
+          .join(' · '),
+      )
+    else blocks[blocks.length - 1]!.push(line)
+  }
+  return blocks
+    .map((rows) => plainBlock(rows.join('\n')))
+    .filter(Boolean)
+    .join(' ')
+    .replace(/`+/g, '')
+}
+
+/** The paragraphs of prose in what the model said: a code block or a table is not one. */
+const proseBlocks = (markdown: string): string[] =>
+  markdown
+    .replace(/(```|~~~)[\s\S]*?(\1|$)/g, '\n\n')
+    .split(/\n\s*\n/)
+    .map((block) => block.trim())
+    .filter((block) => block && !NOT_PROSE.test(block))
+
+/**
+ * What the model said on its way, as one plain line (#1024): its first paragraph of prose — a
+ * code block or a table says nothing at a glance, a heading alone gives way to the text under
+ * it — without the Markdown marks, cut on a word's end. Empty — there is no prose in it.
+ */
+export function plainLine(markdown: string, max = HEADLINE_MAX): string {
+  const blocks = proseBlocks(markdown)
+  const prose = blocks.find(
+    (block, i) => !/^#{1,6}\s[^\n]*$/.test(block) || i === blocks.length - 1,
+  )
+  if (!prose) return ''
+  const line = plainBlock(prose)
+  if (line.length <= max) return line
+  const cut = line.slice(0, max - 1)
+  const at = cut.lastIndexOf(' ')
+  return `${(at > max / 2 ? cut.slice(0, at) : cut).replace(/[\s.,;:—–-]+$/, '')}…`
+}
+
+/**
+ * A sentence of the model as a row of the chain: every paragraph of its prose, as plain as the
+ * plate says it and not cut — the row shows it whole. Only code in it — its first line.
+ */
+export const noteLine = (markdown: string): string =>
+  proseBlocks(markdown).map(plainBlock).filter(Boolean).join(' ') || markdown.trim().split('\n')[0]!
+
+/** A step for the plate: under way — «Выполняет npm test», done — «Выполнил команду npm test». */
+function stepLine(step: Step, t: Translate): string {
+  const vars = { server: step.server ?? '', call: callWords(step.call ?? '') }
+  if (step.status === 'running')
+    return capital(
+      step.target && NAMES_TARGET.has(step.family)
+        ? `${t(`step.${step.family}.now`, vars)} ${brief(step.target.replace(/\s+/g, ' '))}`
+        : t(`step.${step.family}.nowBare`, vars),
+    )
+  const words = stepWords(step, t, false)
+  return [words.verb, words.target ? brief(words.target.replace(/\s+/g, ' ')) : null]
+    .filter(Boolean)
+    .join(' ')
+}
+
+export interface Headline {
+  /** What it is made of: the model's own sentence, a step, or only a state. */
+  kind: 'note' | 'step' | 'writing' | 'thinking' | 'waiting'
+  text: string
+}
+
+/**
+ * The plate of a turn under way (#1024): the latest thing a person understands — always
+ * something. The first that there is: the wait for the person; the answer being written; the
+ * model's latest sentence on its way; the step under way; the step done last; «Думает».
+ */
+export function headlineOf(turn: Turn, t: Translate): Headline {
+  if (turn.status === 'waiting') return { kind: 'waiting', text: t('act.waiting') }
+  if (turn.answer?.streaming) return { kind: 'writing', text: capital(t('act.writing')) }
+  for (let i = turn.entries.length - 1; i >= 0; i--) {
+    const entry = turn.entries[i]!
+    const said = entry.kind === 'note' ? plainLine(entry.text) : ''
+    if (said) return { kind: 'note', text: said }
+  }
+  let last: Step | undefined
+  for (const entry of turn.entries) if (entry.kind === 'step') last = entry
+  if (last) return { kind: 'step', text: stepLine(last, t) }
+  return { kind: 'thinking', text: capital(t('act.thinking')) }
 }
 
 /**
@@ -73,7 +212,7 @@ export function summaryLine(turn: Turn, now: number, t: Translate, locale: Local
   const join = (...parts: (string | null | undefined)[]) => parts.filter(Boolean).join(' · ')
   switch (turn.status) {
     case 'running':
-      return join(t('act.running'), clock(took), doingNow(turn, t))
+      return join(headlineOf(turn, t).text, clock(took))
     case 'waiting':
       return t('act.waiting')
     // A clock is for what still runs; a turn that ended says its time in words, however it ended.
@@ -116,16 +255,6 @@ export function stepsNote(
       : null
   return [thought, failedNote(turn, t, locale)].filter(Boolean).join(' · ') || null
 }
-
-const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
-
-/** A connection's call as words: `search_issues`, `askWikiQuestion` → «search issues». */
-const callWords = (call: string): string =>
-  call
-    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-    .replace(/[_\-.]+/g, ' ')
-    .trim()
-    .toLowerCase()
 
 export interface StepWords {
   verb: string

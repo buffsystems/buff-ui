@@ -127,6 +127,19 @@ export type ActivityRow =
       cut?: string
     }
 
+/** A picture among a chat's files, as its tile needs it. */
+export interface PictureFile {
+  id: string
+  path: string
+  name: string
+  mime: string
+  bytes: number
+  note?: string
+  preview?: string
+  pending?: boolean
+  ratio?: number
+}
+
 export type TimelineItem =
   | {
       kind: 'user'
@@ -153,11 +166,17 @@ export type TimelineItem =
       kind: 'activity'
       id: string
       state: ActivityState
-      /** The whole line once the turn is over; while it runs — «Работает», the clock is the screen's. */
+      /** The whole line once the turn is over; while it runs — «Работает», said aloud only. */
       line: string
-      /** While it runs: what is being done right now — «читает a.txt». */
+      /**
+       * While it runs, the line itself (#1024): the latest thing a person understands — the
+       * model's own sentence, else the step in words («Читает a.txt»). The clock is the screen's.
+       */
       doing?: string
-      /** While it runs, under its closed line (#1016): «5 шагов» and the latest step in words. */
+      /**
+       * While it runs, under its closed line (#1016): «5 шагов» and the action now — absent
+       * when the line itself is that step.
+       */
       progress?: { steps?: string; latest?: string }
       /** While it runs, under its closed line: the reasoning the model writes right now. */
       live?: Extract<ActivityRow, { kind: 'thoughts' }>
@@ -207,9 +226,15 @@ export type TimelineItem =
       mime: string
       bytes: number
       note?: string
-      /** A picture, read: shown in the chat over its card (#972, CH-03). */
+      /** A picture's small view, once the host has it: the picture is shown, not named (#1033). */
       preview?: string
+      /** The small view is on its way: a tile holds its place meanwhile. */
+      pending?: boolean
+      /** Width to height, when known: the tile's shape before the picture comes. */
+      ratio?: number
     }
+  /** Pictures the agent handed over one after another (#1033): tiles in one wrapping row. */
+  | { kind: 'pictures'; id: string; files: PictureFile[] }
   /** A service notice (#711): the goal, a workflow — a label and what happened. */
   | { kind: 'notice'; id: string; label: string; summary?: string }
   /**

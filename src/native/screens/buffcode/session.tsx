@@ -164,6 +164,8 @@ export interface SessionScreenProps {
   onOpenFile?: (path: string) => void
   /** A file the agent handed over (#708): the app shows it or gives it to the system. */
   onOpenSent?: (file: { path: string; name: string; mime: string }) => void
+  /** A picture the person sent was tapped (#1033): the app shows it whole. */
+  onOpenPicture?: (picture: { name: string; uri: string }) => void
   /** A subagent's card or its line in the bar was tapped (#753). */
   onOpenSubagent?: (sessionID: string) => void
   /** A way on after the model refused a request with files (#757). */
@@ -294,6 +296,7 @@ export function SessionScreen(p: SessionScreenProps) {
       item={item}
       disabled={!live}
       onOpenSent={p.onOpenSent}
+      onOpenPicture={p.onOpenPicture}
       onOpenSubagent={p.onOpenSubagent}
       onFileChoice={p.onFileChoice}
       onOpenCompaction={p.onOpenCompaction}

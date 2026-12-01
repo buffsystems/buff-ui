@@ -11,6 +11,17 @@ export interface ChatHost {
   locale: Locale
   /** The bytes of a file of the chat; absent — files are named and not shown or saved. */
   readFile?: (path: string) => Promise<Blob>
+  /**
+   * A picture of the chat made small (#1033): what its tile shows. Asked every time a tile comes
+   * on screen and whenever `picturesStamp` changes, so the host answers with the file as it is
+   * now — a picture rewritten since is never shown as it was. Rejects when there is nothing to
+   * show small: the picture is then a file's card. Absent — the tile reads the file itself.
+   */
+  readThumb?: (file: { path: string; bytes: number }) => Promise<{ uri: string }>
+  /** The preview the host already holds for a path: shown at once while it is asked again. */
+  knownThumb?: (path: string) => { uri: string } | undefined
+  /** Changes when the chat's files may have been rewritten (a turn ended, a file was handed over). */
+  picturesStamp?: string | number
   /** Hands a file to the person; absent — the browser's download. */
   saveFile?: (blob: Blob, name: string) => void
   /** How the model of an answer is named beside it («Сильная», «Sonnet»); undefined — not named. */

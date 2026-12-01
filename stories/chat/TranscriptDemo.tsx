@@ -42,9 +42,9 @@ import {
   ComposerMenuSwitch,
   FileCard,
   IconButton,
-  ImageCard,
   Markdown,
   MessageActions,
+  PictureTiles,
   SendButton,
   StepDetail,
   ThoughtPeek,
@@ -230,6 +230,7 @@ export function Summary({
   action?: ReactNode
   children?: ReactNode
 }) {
+  const t = useTranscriptWords()
   const [open, setOpen] = useState(openAtStart)
   const icon = state === 'running' || state === 'done' ? (children ? Wrench : Brain) : ListChecks
   return (
@@ -237,6 +238,7 @@ export function Summary({
       state={state}
       icon={icon}
       label={label}
+      {...(state === 'running' ? { said: t.runningSaid, meta: t.runningClock } : {})}
       open={open}
       onOpenChange={children ? setOpen : undefined}
       action={action}
@@ -287,15 +289,20 @@ export function Cards() {
   )
   return (
     <>
-      <ImageCard
-        src={CHART}
-        alt={t.image}
-        name={t.imageName}
-        meta={t.imageMeta}
+      <PictureTiles
+        label={t.pictures}
         openLabel={t.openImage}
-        href="#file=chart"
-        onOpen={noop}
-        actions={download}
+        items={[
+          {
+            id: 'chart',
+            name: t.imageName,
+            alt: t.image,
+            src: CHART,
+            href: '#file=chart',
+            onOpen: noop,
+            actions: download,
+          },
+        ]}
       />
       <FileCard
         name={t.fileName}

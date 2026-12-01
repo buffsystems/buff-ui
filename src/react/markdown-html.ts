@@ -2,11 +2,13 @@
 // answer can never put a tag on the page — and three things the transcript needs on top:
 //   - a code block is `div.ui-codeblock > div.__bar (language, wrap, copy) + pre.hljs`;
 //   - a table sits in `div.ui-table-scroll`, a box that scrolls by itself;
-//   - a path in backticks is `a.ui-path[data-md-path]` when `pathHref` knows where it leads.
+//   - a path in backticks is `a.ui-path[data-md-path]` when `pathHref` knows where it leads;
+//   - a formula is `.ui-math[data-md-math]` (#1029, markdown-math.ts), drawn by `math`.
 // Pictures by address are not rendered: an answer must not make the browser call a stranger.
 import MarkdownIt from 'markdown-it'
 import hljs from 'highlight.js/lib/common'
 import { headingAnchors } from '../shared/markdown.ts'
+import { mathRules, type MathRenderer } from './markdown-math.ts'
 
 export interface MarkdownWords {
   /** The copy button of a code block. */
@@ -28,6 +30,8 @@ export interface MarkdownOptions {
    * empty numbered slot (`div.ui-plugin[data-md-plugin][data-md-plugin-n]`) for the frame.
    */
   plugins?: (block: string) => boolean
+  /** Draws a formula (#1029); without it, and for one it cannot read, the source is shown. */
+  math?: MathRenderer
 }
 
 interface Env {
@@ -46,6 +50,7 @@ export interface PluginBlockSource {
 
 const md: MarkdownIt = new MarkdownIt({ html: false, linkify: true, breaks: true })
 const esc = (text: string): string => md.utils.escapeHtml(text)
+mathRules(md, (env) => (env as Env).options?.math)
 
 const readable = (href: string): string => {
   try {

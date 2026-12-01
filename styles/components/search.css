@@ -1,0 +1,378 @@
+/*
+  The chat search (#1032), one for the web client and the window: a large centred dialog, the
+  whole screen on a phone. Focus stays in the field; the active row is [data-active].
+    .ui-dialog.ui-search-dialog > .ui-search
+      > .ui-search__bar (button.__back + svg.__glass + input.__input + button.__clear + button.__cancel)
+      + .ui-search__scroll
+          > [role=listbox].__list > [role=group].__group > .__heading + [role=option].__row
+              (> .__icon + .__text (> .__head (> .__title + .__date) + .__snippet + .__place) | .__hint)
+          + .__group (outline rows + p.__note | p.__notice) | .__empty
+    [data-keys] on .ui-search: a key has moved through the rows (a touch screen shows the mark).
+      + .ui-search__footer
+    The way in, shaped as the field: button.ui-search-button > svg + .__label + .__keys
+*/
+@layer components {
+  .ui-dialog.ui-search-dialog {
+    max-width: 44rem;
+    /* One size whatever is found: the list scrolls inside, the dialog does not jump. A tall
+       window gets a taller dialog, not a strip at its top. */
+    height: min(100dvh - 4rem, clamp(36rem, 70dvh, 48rem));
+    overflow: hidden;
+  }
+  .ui-search {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    flex-direction: column;
+  }
+  .ui-search__bar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.75rem;
+    height: 3.5rem;
+    box-sizing: border-box;
+    border-bottom: 1px solid var(--border);
+    padding: 0 1rem 0 1.25rem;
+  }
+  .ui-search__back {
+    display: none;
+  }
+  .ui-search__glass {
+    flex: none;
+    width: 1.125rem;
+    height: 1.125rem;
+    color: var(--muted-foreground);
+  }
+  .ui-search__input {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    padding: 0;
+    font: inherit;
+    font-size: 1rem;
+    line-height: 1.5rem;
+    outline: none;
+  }
+  .ui-search__input::placeholder {
+    color: var(--muted-foreground);
+  }
+  .ui-search__clear {
+    flex: none;
+  }
+  /* «Закрыть» in words: a tablet has no Esc and no way back in the bar. */
+  .ui-search__cancel {
+    display: none;
+    flex: none;
+  }
+  .ui-search__scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0.5rem;
+    scroll-padding-block: 2.25rem 0.5rem;
+    /* A shadow at an edge while the list goes on beyond it — and none once it ends there: the
+       covers travel with the content, the shadows stay with the box. */
+    background:
+      linear-gradient(var(--card) 40%, transparent) center top / 100% 1.5rem no-repeat local,
+      linear-gradient(transparent, var(--card) 60%) center bottom / 100% 1.5rem no-repeat local,
+      linear-gradient(color-mix(in srgb, var(--foreground) 14%, transparent), transparent) center
+        top / 100% 0.625rem no-repeat scroll,
+      linear-gradient(transparent, color-mix(in srgb, var(--foreground) 14%, transparent)) center
+        bottom / 100% 0.625rem no-repeat scroll;
+  }
+  .ui-search__group + .ui-search__group,
+  .ui-search__list:not(:empty) + .ui-search__group {
+    margin-top: 0.5rem;
+  }
+  .ui-search__heading {
+    padding: 0.5rem 0.75rem 0.25rem;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    font-weight: 500;
+    color: var(--muted-foreground);
+  }
+  .ui-search__row {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    min-height: 2.5rem;
+    box-sizing: border-box;
+    border-radius: calc(var(--radius) - 2px);
+    padding: 0.625rem 0.75rem;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    cursor: default;
+    user-select: none;
+  }
+  /* The active row: a tint and a bar at its edge — not colour alone. */
+  .ui-search__row[data-active] {
+    background-color: var(--accent);
+    color: var(--accent-foreground);
+    box-shadow: inset 2px 0 0 var(--primary);
+  }
+  .ui-search__icon {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    height: 1.25rem;
+    color: var(--muted-foreground);
+  }
+  .ui-search__icon svg {
+    width: 1rem;
+    height: 1rem;
+  }
+  .ui-search__text {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    flex-direction: column;
+    gap: 0.125rem;
+  }
+  /* The title's own line ends with the day; the lines under it keep the row's width. */
+  .ui-search__head {
+    display: flex;
+    align-items: baseline;
+    gap: 0.75rem;
+    min-width: 0;
+  }
+  .ui-search__head > .ui-search__title {
+    flex: 1;
+    min-width: 0;
+  }
+  .ui-search__title,
+  .ui-search__place {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ui-search__title {
+    font-weight: 500;
+  }
+  .ui-search__snippet {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    font-size: 0.8125rem;
+    color: var(--fg-2);
+  }
+  .ui-search__place,
+  .ui-search__date {
+    font-size: 0.75rem;
+    line-height: 1rem;
+    color: var(--muted-foreground);
+  }
+  .ui-search__date {
+    flex: none;
+    white-space: nowrap;
+  }
+  .ui-search__hint {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 0.25rem;
+    height: 1.25rem;
+  }
+  /* The found words: weight and a tint, so colour is not the only sign. */
+  .ui-search__row mark {
+    border-radius: 0.1875rem;
+    background-color: color-mix(in srgb, var(--primary) 20%, transparent);
+    /* Full text colour wherever it stands: a muted line, the active row. */
+    color: var(--foreground);
+    font-weight: 600;
+  }
+  .ui-search__skeleton-icon {
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+    margin-top: 0.125rem;
+  }
+  .ui-search__bars {
+    gap: 0.5rem;
+    padding-block: 0.1875rem;
+  }
+  .ui-search__note {
+    margin: 0;
+    padding: 0.25rem 0.75rem 0.5rem 2.5rem;
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+    color: var(--muted-foreground);
+  }
+  /* A word about the group, not a row of it: no row's shape, the rows' text column. */
+  .ui-search__notice {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0.375rem 0.75rem 0.5rem;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    color: var(--muted-foreground);
+  }
+  .ui-search__notice > svg {
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+    margin-top: 0.125rem;
+  }
+  .ui-search__empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 3rem 1.5rem;
+    text-align: center;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    color: var(--muted-foreground);
+  }
+  .ui-search__empty svg {
+    width: 2rem;
+    height: 2rem;
+    margin-bottom: 0.5rem;
+    opacity: 0.7;
+  }
+  .ui-search__empty p {
+    margin: 0;
+  }
+  .ui-search__empty-title {
+    font-size: 1rem;
+    line-height: 1.5rem;
+    font-weight: 500;
+    color: var(--foreground);
+  }
+  .ui-search__footer {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 1rem;
+    border-top: 1px solid var(--border);
+    padding: 0.5rem 1.25rem;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    color: var(--muted-foreground);
+  }
+  .ui-search__footer span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  /* Where a finger points there are no keys to hint, a row is a touch target, and no row is
+     marked until a key moves through them: a press shows itself instead. */
+  @media (pointer: coarse) {
+    .ui-search__footer,
+    .ui-search__hint {
+      display: none;
+    }
+    .ui-search__row {
+      min-height: 2.75rem;
+      padding-block: 0.75rem;
+    }
+    .ui-search:not([data-keys]) .ui-search__row[data-active] {
+      background-color: transparent;
+      color: inherit;
+      box-shadow: none;
+    }
+    .ui-search .ui-search__row:active {
+      background-color: var(--muted);
+    }
+    .ui-search__clear {
+      width: 2.75rem;
+      height: 2.75rem;
+    }
+  }
+  @media (pointer: coarse) and (min-width: 48rem) {
+    .ui-search__cancel {
+      display: inline-flex;
+    }
+  }
+  /* A phone: the whole screen, with the way back where the thumb expects it. */
+  @media (max-width: 47.9375rem) {
+    .ui-dialog.ui-search-dialog {
+      height: 100dvh;
+      max-width: none;
+    }
+    .ui-search__bar {
+      gap: 0.25rem;
+      padding: 0 0.5rem 0 0.25rem;
+    }
+    .ui-search__back {
+      display: inline-flex;
+    }
+    .ui-search__glass,
+    .ui-search__footer {
+      display: none;
+    }
+    .ui-search__scroll {
+      padding-inline: 0.25rem;
+    }
+    /* A narrow row gives a long title its second line before cutting it. */
+    .ui-search__title {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      white-space: normal;
+    }
+  }
+
+  .ui-search-button {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    align-items: center;
+    gap: 0.5rem;
+    height: 2rem;
+    box-sizing: border-box;
+    border: 1px solid var(--input);
+    border-radius: calc(var(--radius) - 2px);
+    background-color: var(--background);
+    padding: 0 0.5rem;
+    font: inherit;
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+    color: var(--muted-foreground);
+    cursor: pointer;
+  }
+  .ui-search-button:hover {
+    border-color: var(--ring);
+    color: var(--foreground);
+  }
+  .ui-search-button:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 1px;
+  }
+  .ui-search-button > svg {
+    flex: none;
+    width: 0.875rem;
+    height: 0.875rem;
+  }
+  .ui-search-button__label {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: start;
+  }
+  .ui-search-button__keys {
+    display: inline-flex;
+    flex: none;
+    gap: 0.125rem;
+  }
+  @media (pointer: coarse) {
+    .ui-search-button {
+      height: 2.75rem;
+      font-size: 1rem;
+    }
+    .ui-search-button__keys {
+      display: none;
+    }
+  }
+}

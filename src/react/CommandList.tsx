@@ -1,8 +1,9 @@
 /** @jsxRuntime automatic */
 import { useEffect, useId, useState } from 'react'
-import type { KeyboardEvent, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { Check, Search } from 'lucide-react'
 import { cx } from './cx.ts'
+import { useActiveOption } from './use-active-option.ts'
 import { useWords } from './words.ts'
 
 export interface CommandItem {
@@ -88,16 +89,18 @@ export function CommandList({
   const id = useId()
   const [ownQuery, setOwnQuery] = useState('')
   const query = controlledQuery ?? ownQuery
-  const [activeValue, setActiveValue] = useState(current)
-
   const q = query.trim()
   const visible = filter && q ? items.filter((item) => filter(item, q)) : items
   const groups = groupsOf(visible)
   // Rows in screen order (grouping may reorder the incoming list).
   const rows = groups.flatMap((group) => group.items)
   const enabled = rows.filter((item) => !item.disabled)
-  const active = enabled.find((item) => item.value === activeValue) ?? enabled[0]
   const optionId = (item: CommandItem) => `${id}-${rows.indexOf(item)}`
+  const {
+    active,
+    setActive: setActiveValue,
+    onKeyDown,
+  } = useActiveOption(enabled, { idOf: optionId, onPick: onSelect, initial: current })
 
   useEffect(() => {
     onActiveChange?.(active)
@@ -109,25 +112,6 @@ export function CommandList({
     if (controlledQuery === undefined) setOwnQuery(next)
     onQueryChange?.(next)
     setActiveValue(undefined)
-  }
-
-  const move = (delta: 1 | -1) => {
-    if (!enabled.length) return
-    const index = active ? enabled.indexOf(active) : -1
-    const next = enabled[(index + delta + enabled.length) % enabled.length]
-    setActiveValue(next.value)
-    document.getElementById(optionId(next))?.scrollIntoView({ block: 'nearest' })
-  }
-
-  const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.nativeEvent.isComposing) return
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      e.preventDefault()
-      move(e.key === 'ArrowDown' ? 1 : -1)
-    } else if (e.key === 'Enter' && active) {
-      e.preventDefault()
-      onSelect(active)
-    }
   }
 
   return (

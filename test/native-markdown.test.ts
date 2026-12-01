@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { describe, expect, it, test } from 'vitest'
-import { columnWidths, parseMarkdown } from '../src/native/markdown.ts'
+import { columnWidths, parseInline, parseMarkdown } from '../src/native/markdown.ts'
 
 describe('parseMarkdown', () => {
   it('splits headings, paragraphs, lists, code and quotes', () => {
@@ -192,5 +192,92 @@ describe('lists with paragraphs under the items (#954)', () => {
     expect(parseMarkdown('  Абзац с отступом\n   и вторая строка')).toEqual([
       { kind: 'paragraph', text: 'Абзац с отступом и вторая строка' },
     ])
+  })
+})
+
+describe('formulas (#1029)', () => {
+  it('a formula on its own lines is a block of its own, between the paragraphs', () => {
+    expect(
+      parseMarkdown(
+        'Число решений:\n\\[\nx_1+x_2+x_3+x_4 \\le 5.\n\\]\nОтвет:\n\n$$\\binom{15}{3}=455$$',
+      ),
+    ).toEqual([
+      { kind: 'paragraph', text: 'Число решений:' },
+      {
+        kind: 'math',
+        tex: 'x_1+x_2+x_3+x_4 \\le 5.',
+        source: '\\[\nx_1+x_2+x_3+x_4 \\le 5.\n\\]',
+      },
+      { kind: 'paragraph', text: 'Ответ:' },
+      { kind: 'math', tex: '\\binom{15}{3}=455', source: '$$\\binom{15}{3}=455$$' },
+    ])
+  })
+
+  it('its lines are never a list, a heading or a rule', () => {
+    expect(parseMarkdown('\\[\na\n- b\n# c\n---\n\\]')).toEqual([
+      { kind: 'math', tex: 'a\n- b\n# c\n---', source: '\\[\na\n- b\n# c\n---\n\\]' },
+    ])
+  })
+
+  it('a formula set apart inside a paragraph splits it', () => {
+    expect(parseMarkdown('Итак \\[ a \\le b \\] и значит\n$$c$$ всё.')).toEqual([
+      { kind: 'paragraph', text: 'Итак' },
+      { kind: 'math', tex: 'a \\le b', source: '\\[ a \\le b \\]' },
+      { kind: 'paragraph', text: 'и значит' },
+      { kind: 'math', tex: 'c', source: '$$c$$' },
+      { kind: 'paragraph', text: 'всё.' },
+    ])
+  })
+
+  it('still being written: the source so far, marked open — and whole once closed', () => {
+    expect(parseMarkdown('Имеем:\n\\[\nx_1 + x_2')).toEqual([
+      { kind: 'paragraph', text: 'Имеем:' },
+      { kind: 'math', tex: 'x_1 + x_2', source: '\\[\nx_1 + x_2', open: true },
+    ])
+    expect(parseMarkdown('Имеем:\n\\[\nx_1 + x_2\n\\]')).toEqual([
+      { kind: 'paragraph', text: 'Имеем:' },
+      { kind: 'math', tex: 'x_1 + x_2', source: '\\[\nx_1 + x_2\n\\]' },
+    ])
+  })
+
+  it('code keeps its dollars and brackets', () => {
+    expect(parseMarkdown('```sh\necho $HOME $x$\n\\[ a \\]\n```')).toEqual([
+      { kind: 'code', language: 'sh', code: 'echo $HOME $x$\n\\[ a \\]' },
+    ])
+    expect(parseInline('`$x$` и $y$')).toEqual([
+      { kind: 'code', text: '$x$' },
+      { kind: 'text', text: ' и ' },
+      { kind: 'math', text: 'y', display: false, source: '$y$' },
+    ])
+  })
+
+  it('a formula inside a line is a piece of it; its marks are not emphasis', () => {
+    expect(parseInline('При \\(x_1+\\dots+x_4=12\\) **ровно** $a*b*c$.')).toEqual([
+      { kind: 'text', text: 'При ' },
+      {
+        kind: 'math',
+        text: 'x_1+\\dots+x_4=12',
+        display: false,
+        source: '\\(x_1+\\dots+x_4=12\\)',
+      },
+      { kind: 'text', text: ' ' },
+      { kind: 'bold', text: 'ровно' },
+      { kind: 'text', text: ' ' },
+      { kind: 'math', text: 'a*b*c', display: false, source: '$a*b*c$' },
+      { kind: 'text', text: '.' },
+    ])
+  })
+
+  it('prices and shell variables stay text', () => {
+    const text = 'Стоит $5 and $10, а путь в $HOME.'
+    expect(parseMarkdown(text)).toEqual([{ kind: 'paragraph', text }])
+    expect(parseInline(text)).toEqual([{ kind: 'text', text }])
+  })
+
+  it('a list item and a table cell keep their formulas', () => {
+    expect(parseMarkdown('- шаров \\(n=12\\)\n- коробок $k=4$')).toEqual([
+      { kind: 'list', ordered: false, items: ['шаров \\(n=12\\)', 'коробок $k=4$'] },
+    ])
+    expect(columnWidths([['\\(x\\)'], ['abcdefghijkl']])).toEqual([12 * 9 + 24])
   })
 })

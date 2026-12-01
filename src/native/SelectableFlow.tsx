@@ -4,6 +4,7 @@ import { Linking, Platform, Pressable, TextInput, View, type TextStyle } from 'r
 import { InlineCode } from './Code.tsx'
 import { Icon } from './Icon.tsx'
 import { parseAddresses, parseInline, type Block } from './markdown.ts'
+import { InlineMath, useDrawsMath } from './Math.tsx'
 import { ProseAnchorsContext } from './prose-anchors.tsx'
 import { Text } from './Text.tsx'
 import { useHost, useTheme } from './theme.tsx'
@@ -101,12 +102,16 @@ export function InlineSpans({ text, pressable = true }: { text: string; pressabl
         </Text>
       )
     }
+    if (part.kind === 'math')
+      return <InlineMath key={i} tex={part.text} display={part.display} source={part.source} />
     return <Fragment key={i}>{part.text}</Fragment>
   })
 }
 
 const textOf = (block: FlowBlock): string =>
   block.kind === 'list' ? block.items.join('\n') : block.text
+
+const hasMath = (text: string): boolean => parseInline(text).some((part) => part.kind === 'math')
 
 /** The links of a flow as presses of their own, under it: where the text itself takes no touch. */
 function FlowLinks({ blocks }: { blocks: FlowBlock[] }) {
@@ -164,9 +169,24 @@ function FlowLinks({ blocks }: { blocks: FlowBlock[] }) {
  * Android selects inside a `selectable` text; iOS copies such a text only whole, and gives a
  * selection with handles to a read-only text field — so on iOS the flow is one (as #936's source).
  */
-export function SelectableFlow({ blocks }: { blocks: FlowBlock[] }) {
+export function SelectableFlow({
+  blocks,
+  streaming = false,
+}: {
+  blocks: FlowBlock[]
+  /** The text is still being written. */
+  streaming?: boolean
+}) {
   const theme = useTheme()
-  const pressable = Platform.OS !== 'ios'
+  // iOS sizes a read-only field by the text it was drawn with: text added later spills past its
+  // height — the chat ended above its real end and the next message lay over it (#1027, #1023).
+  // So a text being written is plain text, and the field is drawn once the text is whole, anew
+  // (by its text) whenever that changes.
+  // A drawn formula is a picture, and a text field holds text only (#1029): a flow with one is
+  // a text on iOS too.
+  const pictures = useDrawsMath() && blocks.some((b) => b.kind !== 'heading' && hasMath(textOf(b)))
+  const field = Platform.OS === 'ios' && !streaming && !pictures
+  const pressable = !field
   const gap = (key: string, height: number): ReactNode => (
     <Text key={key} style={{ fontSize: height * 0.6, lineHeight: height }}>
       {'\n\n'}
@@ -212,10 +232,11 @@ export function SelectableFlow({ blocks }: { blocks: FlowBlock[] }) {
         )
     }
   })
-  if (!pressable)
+  if (field)
     return (
       <View>
         <TextInput
+          key={blocks.map(textOf).join('\n')}
           testID="prose-flow"
           multiline
           editable={false}

@@ -13,8 +13,9 @@ import { cx } from './cx.ts'
 export type ActivityState = 'running' | 'done' | 'waiting' | 'stopped' | 'failed'
 
 /**
- * What the agent did in one turn, as ONE line (#969): «Работает · 0:42 · читает a.txt» with a
- * light sweeping over it while it runs, «Работал 21 с · 9 шагов» after. Where there are steps
+ * What the agent did in one turn, as ONE line (#969): while it runs — the latest thing a person
+ * understands (#1024: the model's own sentence, else the step in words) with a light sweeping
+ * over it, cut with an ellipsis, and the clock that is never cut; «Работал 21 с · 9 шагов» after. Where there are steps
  * the line is a button that opens them under itself; opened, it stays pinned — a full-width
  * strip, with the list's own action («expand all») at its end — at the top of the scroller
  * while its steps are in view. Errors the agent recovered from never colour this line.
@@ -23,6 +24,8 @@ export function ActivitySummary({
   state,
   icon: Icon,
   label,
+  said,
+  meta,
   open = false,
   onOpenChange,
   action,
@@ -31,8 +34,12 @@ export function ActivitySummary({
 }: {
   state: ActivityState
   icon: LucideIcon
-  /** The whole line as text. */
+  /** The whole line as text; while it runs — what is being done, cut where it does not fit. */
   label: string
+  /** Said before the label, not shown: «Работает» — what the sweeping light says to the eye. */
+  said?: string
+  /** After the label, never cut: the running turn's clock. */
+  meta?: string
   open?: boolean
   /** Absent — nothing to open: the line is plain text. */
   onOpenChange?: (open: boolean) => void
@@ -46,12 +53,19 @@ export function ActivitySummary({
   const line = (
     <>
       <Icon aria-hidden className="ui-activity__icon" />
+      {said && <span className="ui-sr-only">{said}: </span>}
       <span
         className="ui-activity__label ui-shimmer"
         data-active={state === 'running' || undefined}
       >
         {label}
       </span>
+      {/* The clock ticks each second: it is seen, not said. */}
+      {meta && (
+        <span className="ui-activity__meta" aria-hidden>
+          {meta}
+        </span>
+      )}
       {onOpenChange && <ChevronRight aria-hidden className="ui-activity__chevron" />}
     </>
   )
@@ -131,6 +145,7 @@ export function ActivityStep({
   duration,
   status = 'done',
   statusLabel,
+  wrap = false,
   open = false,
   onOpenChange,
   children,
@@ -138,6 +153,8 @@ export function ActivityStep({
   icon: LucideIcon
   /** «Прочитал файл» */
   verb: string
+  /** The words are a sentence, not a verb: shown whole, on as many lines as they take. */
+  wrap?: boolean
   /** A file, a command, a query — shown after the verb, cut with an ellipsis. */
   target?: string
   /** The end of the target that is never cut: a path's file name. The cut falls before it. */
@@ -176,7 +193,10 @@ export function ActivityStep({
     </>
   )
   return (
-    <li className={cx('ui-step', `ui-step--${status}`)} data-open={open || undefined}>
+    <li
+      className={cx('ui-step', `ui-step--${status}`, wrap && 'ui-step--wrap')}
+      data-open={open || undefined}
+    >
       {onOpenChange ? (
         <button
           type="button"

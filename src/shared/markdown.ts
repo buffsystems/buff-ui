@@ -2,6 +2,8 @@
   The subset of Markdown the native screens render (#629): headings, paragraphs, lists, fenced
   code, quotes and tables — what a report, an answer or a knowledge entry is made of. Pure: no React.
 */
+import { mathBlockAt, splitMath } from './math.ts'
+
 export type Block =
   | { kind: 'heading'; level: 1 | 2 | 3; text: string }
   | { kind: 'paragraph'; text: string }
@@ -13,6 +15,11 @@ export type Block =
   | { kind: 'table'; header: string[]; rows: string[][] }
   /** A thematic break (#948): `---`, `***`, `___`, spaced or not. */
   | { kind: 'rule' }
+  /**
+   * A formula set apart (#1029): its LaTeX and the source it was written as. `open` — the text
+   * ended before the formula did (an answer still being written): it is shown as its source.
+   */
+  | { kind: 'math'; tex: string; source: string; open?: true }
 
 /** The lengths of a cell's lines as they read: no marks, a link by its words (#977). */
 const visibleLines = (cell: string): number[] =>
@@ -92,6 +99,18 @@ export function parseMarkdown(source: string): Block[] {
       })
       continue
     }
+    // A formula on lines of its own (#1029): whatever Markdown its lines resemble, they are its.
+    const math = mathBlockAt((n) => lines[n], i)
+    if (math) {
+      blocks.push({
+        kind: 'math',
+        tex: math.tex,
+        source: math.source,
+        ...(math.open ? { open: true as const } : {}),
+      })
+      i = math.next
+      continue
+    }
     // A GFM table: a pipe row, then the alignment row; rows run until a line without a pipe.
     if (line.includes('|') && isAlignRow(lines[i + 1], cells(line).length)) {
       const header = cells(line)
@@ -135,12 +154,33 @@ export function parseMarkdown(source: string): Block[] {
       i < lines.length &&
       lines[i].trim() !== '' &&
       !startsBlock(lines[i]) &&
-      !ITEM.test(lines[i])
+      !ITEM.test(lines[i]) &&
+      !mathBlockAt((n) => lines[n], i)
     )
       paragraph.push(lines[i++].trim())
-    blocks.push({ kind: 'paragraph', text: paragraph.join(' ') })
+    blocks.push(...paragraphBlocks(paragraph.join(' ')))
   }
   return blocks
+}
+
+/** A paragraph — cut at each formula set apart inside it (`\[ … \]`, `$$ … $$`), a block each. */
+function paragraphBlocks(text: string): Block[] {
+  const pieces = splitMath(text)
+  if (!pieces.some((p) => p.kind === 'math' && p.display)) return [{ kind: 'paragraph', text }]
+  const out: Block[] = []
+  let run = ''
+  const end = (): void => {
+    if (run.trim()) out.push({ kind: 'paragraph', text: run.trim() })
+    run = ''
+  }
+  for (const p of pieces) {
+    if (p.kind === 'math' && p.display) {
+      end()
+      out.push({ kind: 'math', tex: p.tex, source: p.source })
+    } else run += p.kind === 'math' ? p.source : p.text
+  }
+  end()
+  return out
 }
 
 const ITEM = /^(\s*)([-*]|\d+\.)\s+(.*)$/
@@ -200,10 +240,14 @@ function readList(lines: readonly string[], i: number): { block: Block; next: nu
   return { block: { kind: 'list', ordered, ...(start !== 1 ? { start } : {}), items }, next: i }
 }
 
-/** A piece of running text: plain, **bold**, *italic*, ~~struck~~, `code`, or a link. */
+/**
+ * A piece of running text: plain, **bold**, *italic*, ~~struck~~, `code`, a link, or a formula
+ * (#1029: `text` is its LaTeX, `source` what was written, delimiters and all).
+ */
 export type Inline =
   | { kind: 'text' | 'bold' | 'italic' | 'strike' | 'code'; text: string }
   | { kind: 'link'; text: string; url: string }
+  | { kind: 'math'; text: string; display: boolean; source: string }
 
 // A link is a web or mail address, or a heading of the same text (`#anchor`, #1001): what a model
 // wrote must never open another app's scheme.
@@ -266,9 +310,18 @@ function piece(part: string, before: string, after: string): Inline | null {
 
 /**
  * Running text as pieces: **bold**, *italic*, ~~struck~~, `code`, `[a link](https://…)` and a
- * bare address (#977: `_` and `*` emphasis as GFM writes it).
+ * bare address (#977: `_` and `*` emphasis as GFM writes it). Formulas are found first (#1029):
+ * a `_` or `*` inside one is LaTeX, never emphasis.
  */
 export function parseInline(text: string): Inline[] {
+  return splitMath(text).flatMap((p): Inline[] =>
+    p.kind === 'math'
+      ? [{ kind: 'math', text: p.tex, display: p.display, source: p.source }]
+      : parseMarkup(p.text),
+  )
+}
+
+function parseMarkup(text: string): Inline[] {
   const out: Inline[] = []
   const re = new RegExp(INLINE.source, 'g')
   let at = 0

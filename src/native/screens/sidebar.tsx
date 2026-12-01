@@ -139,6 +139,7 @@ export function SidebarDrawer({
   onSearch?: () => void
   /** The page of a project's sessions (#952): a second tap on an open project, or «all its sessions». */
   onOpenProject?: (projectId: string) => void
+  /** «Все чаты»: the machine's whole list; in the start drawer (#1036) — Buff's. */
   onAllSessions?: () => void
   /** The drawer's name: back to the start screen (#1009). Required, as the footer rows (#696). */
   onHome: () => void
@@ -226,6 +227,7 @@ export function SidebarDrawer({
                 onNewChat={onNewChat}
                 onSearch={onSearch}
                 onSelectRecent={onSelectRecent}
+                {...(onAllSessions ? { onAllChats: onAllSessions } : {})}
                 {...(onOpenProject ? { onOpenProject } : {})}
                 {...(onNewProject ? { onNewProject } : {})}
                 onRegister={onRegister}

@@ -7,9 +7,9 @@ import {
   FileCard,
   PlanCard,
   PlanDock,
-  ImageCard,
   MemoryChip,
   NoticeRow,
+  PictureTiles,
   QueueChips,
   ScrollToEnd,
   StatusRow,
@@ -91,18 +91,11 @@ function LongStrings() {
           <Summary state="done" label={t.thought} />
           <Reply>
             <FileCard name={t.fileName} missing={t.fileGone} />
-            <ImageCard
-              alt={t.image}
-              name={t.imageName}
-              problem={t.imageProblem}
+            {/* A picture still on its way holds its place. */}
+            <PictureTiles
+              label={t.pictures}
               openLabel={t.openImage}
-            />
-            <ImageCard
-              alt={t.image}
-              name={t.imageName}
-              meta={t.imageMeta}
-              loading
-              openLabel={t.openImage}
+              items={[{ id: 'coming', name: t.imageName, alt: t.image }]}
             />
             <Answer
               source={`${t.answerShort}\n\n\`${'/home/user/' + 'very-long-folder-name/'.repeat(6)}file.txt\``}

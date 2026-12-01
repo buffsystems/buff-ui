@@ -47,6 +47,7 @@ export function StartDrawerPart({
   onNewChat,
   onSearch,
   onSelectRecent,
+  onAllChats,
   onOpenProject,
   onNewProject,
   onRegister,
@@ -63,6 +64,8 @@ export function StartDrawerPart({
   onNewChat?: () => void
   onSearch?: () => void
   onSelectRecent?: (installId: string, projectId: string, sessionId: string) => void
+  /** «Все чаты» under the rows (#1036): Buff's whole list; absent — no Buff to open, no row. */
+  onAllChats?: () => void
   onRegister?: () => void
 }) {
   const t = useT()
@@ -116,7 +119,8 @@ export function StartDrawerPart({
           )}
         </>
       )}
-      {/* With projects above, these are the chats outside them (#1008), as on the web. */}
+      {/* Every chat of every place, in a project or outside (#1036): the drawer is the start
+          screen's only list of chats; the projects above are the way to their pages (#1008). */}
       <Heading>{t('start.chats')}</Heading>
       {recents.slice(0, SHOWN).map((r) => (
         <DrawerRow
@@ -129,6 +133,15 @@ export function StartDrawerPart({
       ))}
       {recents.length === 0 && signedIn && (
         <Note>{t(loading ? 'sidebar.loading' : 'sidebar.noSessions')}</Note>
+      )}
+      {/* The rows are a few of the newest of every place: Buff's whole list is one press away
+          (#1036), as in a machine's drawer. */}
+      {onAllChats && (
+        <View style={{ paddingHorizontal: theme.space(2), paddingTop: theme.space(2) }}>
+          <Button variant="ghost" size="sm" leadingIcon="history" onPress={onAllChats}>
+            {t('sidebar.allSessions')}
+          </Button>
+        </View>
       )}
       {!signedIn && (
         <View style={{ paddingHorizontal: theme.space(2), paddingTop: theme.space(2) }}>

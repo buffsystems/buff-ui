@@ -32,6 +32,7 @@ import {
   Toast,
   TopBar,
 } from '../../src/native/index.ts'
+import { FORMULA_ANSWER, FORMULA_ANSWER_OPEN } from '../formula-sample.ts'
 import { withPhone } from './PhoneFrame.tsx'
 
 const meta = {
@@ -202,6 +203,30 @@ export const ListParagraphs: Story = {
         <Prose
           markdown={`Риски:\n\n1. **OpenRouter — тоже получатель ПД.**\n\n   Цепочка: вы → OpenRouter (США) → провайдер модели → его субпроцессоры.\n\n2. **Динамический список ломает согласие.**\n\n   Если завтра OpenRouter добавил нового провайдера, старое согласие может не покрывать новую передачу.\n\n3. **Model ≠ provider.**\n\n   Пользователь выбирает модель, а OpenRouter может роутить запрос к разным провайдерам.\n\nЕщё:\n\n4. **DPA и zero-retention.**\n5. **Журнал передач.**`}
         />
+      </Screen>
+    </>
+  ),
+}
+
+/** An answer with formulas (#1029): drawn in the text's colour, a wide one scrolling by itself. */
+export const Formulas: Story = {
+  render: () => (
+    <>
+      <TopBar title="Формулы" onBack={() => {}} />
+      <Screen padded>
+        <Prose markdown={FORMULA_ANSWER} />
+      </Screen>
+    </>
+  ),
+}
+
+/** The same answer while a formula is still being written: its source so far. */
+export const FormulasWriting: Story = {
+  render: () => (
+    <>
+      <TopBar title="Формулы" onBack={() => {}} />
+      <Screen padded>
+        <Prose markdown={FORMULA_ANSWER_OPEN} streaming />
       </Screen>
     </>
   ),

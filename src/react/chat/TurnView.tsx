@@ -20,6 +20,7 @@ import type { NoteStatus } from '../../shared/chat/index.ts'
 import { opensByDefault, progressOf, type Density } from '../../shared/chat/index.ts'
 import { downloadBlob } from './host.tsx'
 import type { FileLinks } from '../../shared/chat/index.ts'
+import { PictureTiles } from '../PictureTiles.tsx'
 import { SentFiles } from './SentFiles.tsx'
 import { ShowWhole } from './ShowWhole.tsx'
 import {
@@ -31,7 +32,7 @@ import {
   type StepsState,
 } from './StepsView.tsx'
 import type { Turn } from '../../shared/chat/index.ts'
-import { summaryLine } from '../../shared/chat/index.ts'
+import { clock, headlineOf, summaryLine } from '../../shared/chat/index.ts'
 
 export interface TurnActions {
   /** Absent in a helper's chat (R13-04): it is a view of the helper's work, never changed. */
@@ -122,31 +123,45 @@ const isPicture = (file: SentFileRec): boolean =>
 const bytesOf = (data: string): Uint8Array<ArrayBuffer> =>
   Uint8Array.from(atob(data), (c) => c.charCodeAt(0))
 
-/** The files sent with a request: a picture shows itself and opens large, any other is saved. */
+/**
+ * The files sent with a request: pictures show themselves as tiles and open large (#1033), any
+ * other file is a chip that is saved. Their bytes came with the message — nothing is read.
+ */
 function SentWith({ files }: { files: SentFileRec[] }) {
   const { t, saveFile = downloadBlob } = useChatHost()
   const [shown, setShown] = useState<SentFileRec | null>(null)
+  const rows = files.map((file, i) => ({ file, id: String(i) }))
+  const pictures = rows.filter((row) => isPicture(row.file))
+  const others = rows.filter((row) => !isPicture(row.file))
   return (
     <>
+      <PictureTiles
+        align="end"
+        label={t('card.pictures')}
+        openLabel={t('card.openImage')}
+        items={pictures.map(({ file, id }) => ({
+          id,
+          name: file.name || t('msg.file'),
+          src: `data:${file.mime};base64,${file.data}`,
+          onOpen: () => setShown(file),
+        }))}
+      />
       <AttachmentChips
         label={t('msg.files')}
         removeLabel=""
         openLabel={t('msg.openFile')}
-        items={files.map((file, i) => ({
-          id: String(i),
+        items={others.map(({ file, id }) => ({
+          id,
           name: file.name || t('msg.file'),
           kind: file.mime?.startsWith('image/') ? 'image' : 'file',
-          ...(isPicture(file) ? { thumb: `data:${file.mime};base64,${file.data}` } : {}),
         }))}
         onOpen={(id) => {
           const file = files[Number(id)]
           if (!file?.data) return
-          if (isPicture(file)) setShown(file)
-          else
-            saveFile(
-              new Blob([bytesOf(file.data)], { type: file.mime ?? 'application/octet-stream' }),
-              file.name || t('msg.file'),
-            )
+          saveFile(
+            new Blob([bytesOf(file.data)], { type: file.mime ?? 'application/octet-stream' }),
+            file.name || t('msg.file'),
+          )
         }}
       />
       <Dialog
@@ -158,7 +173,7 @@ function SentWith({ files }: { files: SentFileRec[] }) {
         <DialogBody>
           {shown && (
             <img
-              className="mx-auto block max-h-[70dvh] max-w-full"
+              className="ui-picture-whole"
               src={`data:${shown.mime};base64,${shown.data}`}
               alt={shown.name || t('msg.file')}
             />
@@ -203,7 +218,9 @@ export const TurnView = memo(function TurnView({
   // The opened list's own state lives with the turn: closed and opened again, it is as it was.
   const [stepsState, setStepsState] = useState<StepsState>(STEPS_CLOSED)
   const open = toggled ?? opensByDefault(density, last)
-  const line = summaryLine(turn, now, t, locale)
+  const running = turn.status === 'running'
+  // Running, the line is the latest thing a person understands, and the clock beside it (#1024).
+  const line = running ? headlineOf(turn, t).text : summaryLine(turn, now, t, locale)
   const steps = turn.entries.some((e) => e.kind === 'step' || e.kind === 'note')
   const thoughts = turn.entries.filter((e) => e.kind === 'thought' && e.text.trim())
   // Steps open; a reasoning-only turn opens to its text in every view (#1016).
@@ -286,6 +303,7 @@ export const TurnView = memo(function TurnView({
           state={turn.status}
           icon={turn.status === 'waiting' ? Hourglass : steps ? Wrench : Brain}
           label={line}
+          {...(running ? { said: t('act.running'), meta: clock(now - turn.startedAt) } : {})}
           open={open}
           onOpenChange={opens ? setToggled : undefined}
           action={steps && expandAll}

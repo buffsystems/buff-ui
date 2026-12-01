@@ -271,6 +271,11 @@ export function CloudUsageScreen({
               ) : (
                 usage.windows.map((w) => <WindowCard key={w.id} window={w} />)
               )}
+              {usage.windows.length > 0 && (usage.carryPct ?? 0) > 0 && (
+                <Text variant="caption" tone="muted">
+                  {t('cloudusage.carry', { percent: usage.carryPct ?? 0 })}
+                </Text>
+              )}
             </View>
           </View>
         </Screen>

@@ -17,8 +17,12 @@ export function Row({
   leading,
   icon,
   title,
+  titleMarked,
   subtitle,
   marked,
+  titleEnd,
+  subtitleTone = 'muted',
+  top = false,
   trailing,
   actions,
   chevron = false,
@@ -30,13 +34,22 @@ export function Row({
   label,
   footnote,
   footnoteTone = 'muted',
+  footnoteLines = 2,
 }: {
   leading?: ReactNode
   icon?: IconName
   title: string
+  /** The title in pieces, some of them marked: the found part of a name (#1032). */
+  titleMarked?: { text: string; strong?: boolean }[]
   subtitle?: string
   /** The subtitle in pieces, some of them marked: a found word among the words around it. */
   marked?: { text: string; strong?: boolean }[]
+  /** At the end of the title's own line: a date (#1032). The lines under it keep the full width. */
+  titleEnd?: ReactNode
+  /** `fg2`: the subtitle is what the row is listed for (a found fragment), not a side note. */
+  subtitleTone?: 'muted' | 'fg2'
+  /** The icon stands by the first line, not the row's middle: a row of three lines. */
+  top?: boolean
   trailing?: ReactNode
   /** The row's own buttons, after the pressable part. */
   actions?: ReactNode
@@ -53,56 +66,95 @@ export function Row({
   /** One more line under the subtitle (#916): a fact of its own, not cut by the subtitle's two lines. */
   footnote?: string
   footnoteTone?: 'muted' | 'destructive'
+  footnoteLines?: number
 }) {
   const theme = useTheme()
   const titleTone = destructive ? 'destructive' : 'fg'
+  // A found part: heavier and on a tint, so colour is not its only sign.
+  const found = { fontWeight: '600', backgroundColor: `${theme.colors.primary}33` } as const
   const body = (
     <View
       style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: theme.space(3),
+        // The content stands in the row's middle as one piece; inside it `top` puts the icon by
+        // the first line — in the middle of a one-line row, by the title of a taller one.
+        justifyContent: 'center',
         minHeight: theme.touch + 8,
         paddingHorizontal: theme.space(4),
         paddingVertical: theme.space(2),
         opacity: disabled ? 0.5 : 1,
       }}
     >
-      {leading ?? (icon && <Icon name={icon} size={20} color={theme.colors.mutedForeground} />)}
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text tone={titleTone} numberOfLines={lines}>
-          {title}
-        </Text>
-        {subtitle && (
-          <Text variant="caption" tone="muted" numberOfLines={subtitleLines}>
-            {marked
-              ? marked.map((part, i) =>
-                  part.strong ? (
-                    <Text
-                      key={i}
-                      variant="caption"
-                      style={{ color: theme.colors.foreground, fontWeight: '600' }}
-                    >
-                      {part.text}
-                    </Text>
-                  ) : (
-                    part.text
-                  ),
-                )
-              : subtitle}
-          </Text>
-        )}
-        {footnote && (
-          <Text variant="caption" tone={footnoteTone} numberOfLines={2}>
-            {footnote}
-          </Text>
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: top ? 'flex-start' : 'center',
+          gap: theme.space(3),
+        }}
+      >
+        {leading ??
+          (icon && (
+            <View style={top ? { paddingTop: 1 } : null}>
+              <Icon name={icon} size={20} color={theme.colors.mutedForeground} />
+            </View>
+          ))}
+        <View style={{ flex: 1, gap: 2 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: theme.space(2) }}>
+            <Text tone={titleTone} numberOfLines={lines} style={{ flex: 1 }}>
+              {titleMarked
+                ? titleMarked.map((part, i) =>
+                    part.strong ? (
+                      <Text key={i} tone={titleTone} style={found}>
+                        {part.text}
+                      </Text>
+                    ) : (
+                      part.text
+                    ),
+                  )
+                : title}
+            </Text>
+            {titleEnd && <View style={{ paddingTop: 3 }}>{titleEnd}</View>}
+          </View>
+          {subtitle && (
+            <Text
+              variant="caption"
+              tone={subtitleTone}
+              numberOfLines={subtitleLines}
+              // What the row is listed for reads a size up from a side note.
+              style={subtitleTone === 'fg2' ? { fontSize: 14, lineHeight: 20 } : undefined}
+            >
+              {marked
+                ? marked.map((part, i) =>
+                    part.strong ? (
+                      <Text
+                        key={i}
+                        variant="caption"
+                        style={{
+                          color: theme.colors.foreground,
+                          ...found,
+                          ...(subtitleTone === 'fg2' ? { fontSize: 14, lineHeight: 20 } : null),
+                        }}
+                      >
+                        {part.text}
+                      </Text>
+                    ) : (
+                      part.text
+                    ),
+                  )
+                : subtitle}
+            </Text>
+          )}
+          {footnote && (
+            <Text variant="caption" tone={footnoteTone} numberOfLines={footnoteLines}>
+              {footnote}
+            </Text>
+          )}
+        </View>
+        {trailing}
+        {/* One row, one way on: with buttons of its own the row needs no chevron as well. */}
+        {chevron && !actions && (
+          <Icon name="chevronRight" size={18} color={theme.colors.mutedForeground} />
         )}
       </View>
-      {trailing}
-      {/* One row, one way on: with buttons of its own the row needs no chevron as well. */}
-      {chevron && !actions && (
-        <Icon name="chevronRight" size={18} color={theme.colors.mutedForeground} />
-      )}
     </View>
   )
   const action = actions && (

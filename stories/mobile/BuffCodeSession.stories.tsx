@@ -59,6 +59,93 @@ export const base: SessionScreenProps = {
 export const Running: Story = {
   render: () => <SessionScreen {...base} working={{ elapsed: '0:42' }} />,
 }
+/**
+ * A long turn under way (#1024): the line is the model's latest sentence — two lines at most —
+ * with the clock beside it; under it how far it got, the action now and the live reasoning.
+ */
+export const RunningSentence: Story = {
+  render: () => (
+    <SessionScreen
+      {...base}
+      working={{ elapsed: '3:42' }}
+      items={[
+        { kind: 'user', id: 'u', text: 'Разбери непрочитанную почту', when: '13:34' },
+        {
+          kind: 'activity',
+          id: 'u:activity',
+          state: 'running',
+          line: 'Работает',
+          doing:
+            'Партия 4 готова (назначенная задача NOC-29448, заявка на подбор, упоминание в RBCAI-625). Читаю 17–18 ноября.',
+          progress: { steps: '9 шагов', latest: 'Выполняет код' },
+          live: {
+            kind: 'thoughts',
+            id: 'm1:r4',
+            label: 'Размышляет',
+            markdown:
+              'Письма от 17 ноября в основном про тайминг первого квартала. Одно из них — отмена встречи, вложение не читается; пропущу его и вернусь отдельно.',
+            streaming: true,
+          },
+          rows: [
+            {
+              kind: 'step',
+              id: 't1',
+              icon: 'connection',
+              verb: 'Подключение «rbc-mail»: search messages',
+              target: 'INBOX',
+              status: 'done',
+            },
+            {
+              kind: 'step',
+              id: 'n1',
+              icon: 'note',
+              verb: 'Список получен — 71 непрочитанное письмо.',
+              status: 'done',
+            },
+            {
+              kind: 'step',
+              id: 't2',
+              icon: 'code',
+              verb: 'Выполняет код',
+              status: 'running',
+              statusLabel: 'выполняется',
+            },
+          ],
+        },
+      ]}
+    />
+  ),
+}
+/** Between two steps with no sentence yet (#1024): the step done last, not a bare «Думает». */
+export const RunningStep: Story = {
+  render: () => (
+    <SessionScreen
+      {...base}
+      working={{ elapsed: '0:12' }}
+      items={[
+        { kind: 'user', id: 'u', text: 'Разбери непрочитанную почту', when: '13:34' },
+        {
+          kind: 'activity',
+          id: 'u:activity',
+          state: 'running',
+          line: 'Работает',
+          doing: 'Подключение «rbc-mail»: search messages INBOX',
+          progress: { steps: '1 шаг' },
+          rows: [
+            {
+              kind: 'step',
+              id: 't1',
+              icon: 'connection',
+              verb: 'Подключение «rbc-mail»: search messages',
+              target: 'INBOX',
+              status: 'done',
+            },
+          ],
+        },
+      ]}
+    />
+  ),
+}
 /** The permission mode in the composer (#760): an icon of its own per mode; a tap opens the settings. */
 // #812: while the agent works the message waits for the end of the turn; what waits is above the composer.
 /** A cloud chat with a message waiting for the answer's end: the strip, no stand-in bubble. */
@@ -188,7 +275,7 @@ export const Activity: Story = {
             id: 'u3:activity',
             state: 'running',
             line: 'Работает',
-            doing: 'выполняет команду bun test',
+            doing: 'Выполняет bun test src/reports',
             rows: [
               step('t8', 'shell', 'Выполняет команду', 'bun test src/reports', {
                 status: 'running',
@@ -444,7 +531,7 @@ export const CallsWhole: Story = {
           id: 'u:activity',
           state: 'running',
           line: 'Работает',
-          doing: 'выполняет код',
+          doing: 'Выполняет код',
           rows: [
             {
               kind: 'thoughts',

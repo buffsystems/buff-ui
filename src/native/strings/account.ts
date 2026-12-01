@@ -219,6 +219,10 @@ export const S = defineStrings({
     ru: 'Окна использования появятся, когда подписка станет активной.',
     en: 'Usage windows appear once a subscription is active.',
   },
+  'cloudusage.carry': {
+    ru: 'Лимит увеличен на {percent} % — перенесён неизрасходованный остаток прошлых недель.',
+    en: 'Limit raised by {percent}% — the unspent remainder of past weeks is carried over.',
+  },
   'cloudusage.diskTitle': { ru: 'Диск почти заполнен', en: 'The disk is almost full' },
   'cloudusage.plans': { ru: 'Подробнее о подписке', en: 'About the subscription' },
   'cloudusage.diskText': {

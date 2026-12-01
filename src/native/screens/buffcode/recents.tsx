@@ -8,6 +8,7 @@ import { useT, useTheme } from '../../theme.tsx'
 import type { BcSession } from './model.ts'
 import { SessionGroups } from './sessions.tsx'
 import { SearchHits, searchShows, type RecentHit, type TextSearch } from './search-hits.tsx'
+import { SearchField } from './chat-search.tsx'
 import { Row, RowGroup } from '../../Row.tsx'
 import { Eyebrow, Gutter, skeletonRows } from './shell.tsx'
 
@@ -25,6 +26,7 @@ export function Recents({
   loading,
   query,
   onQuery,
+  onSearch,
   onOpen,
   onSessionMore,
   search,
@@ -38,6 +40,8 @@ export function Recents({
   loading: boolean
   query: string
   onQuery?: (text: string) => void
+  /** The field opens the chat search (#1032) instead of filtering this list in place. */
+  onSearch?: () => void
   onOpen?: (projectId: string, id: string) => void
   /** The search in the chats' text (IA-11); absent — nothing is searched. */
   search?: TextSearch
@@ -110,12 +114,16 @@ export function Recents({
   return (
     <View style={{ paddingTop: theme.space(3), gap: theme.space(3) }}>
       <Gutter>
-        <Input
-          icon="search"
-          placeholder={t('buffcode.searchRecent')}
-          value={query}
-          onChangeText={onQuery}
-        />
+        {onSearch ? (
+          <SearchField onPress={onSearch} />
+        ) : (
+          <Input
+            icon="search"
+            placeholder={t('buffcode.searchRecent')}
+            value={query}
+            onChangeText={onQuery}
+          />
+        )}
       </Gutter>
       {loading ? (
         skeletonRows(theme, 5)

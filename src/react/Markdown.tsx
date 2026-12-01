@@ -1,9 +1,11 @@
 /** @jsxRuntime automatic */
-import { useEffect, useRef, useState, type MouseEvent } from 'react'
+import { useEffect, useRef, useState, type ClipboardEvent, type MouseEvent } from 'react'
 import { createPortal } from 'react-dom'
 import morphdom from 'morphdom'
 import { cx } from './cx.ts'
 import { markdownHtml, pluginBlocks, type PluginBlockSource } from './markdown-html.ts'
+import { selectedSource } from './math-copy.ts'
+import { loadedMath, loadMath } from './math-katex.ts'
 import { useChatPlugins } from './plugin/host.tsx'
 import { PluginFrame } from './plugin/PluginFrame.tsx'
 import { useWords } from './words.ts'
@@ -47,7 +49,8 @@ async function copyText(text: string): Promise<boolean> {
  * Markdown of an answer (#969). A code block carries a header — its language, a line-wrap
  * toggle and «copy»; a wide table scrolls inside its own box; a path the app knows is a link.
  * A streamed text is morphed in place, so a selection, a wrapped block or the scroll inside a
- * table survive the next chunk.
+ * table survive the next chunk. A formula (#1029) is drawn by KaTeX, fetched with the first one;
+ * until then, and when it cannot be read, its source stands whole — and a copy takes the source.
  */
 export function Markdown({
   source,
@@ -66,6 +69,7 @@ export function Markdown({
   hrefOf.current = pathHref
   const plugins = useChatPlugins()
   const [slots, setSlots] = useState<PluginSlot[]>([])
+  const [math, setMath] = useState(loadedMath)
   // Which blocks plugins draw: a change of this set, not of the app's object, redraws the text.
   const drawn = plugins ? Object.keys(plugins.blocks).sort().join(' ') : ''
 
@@ -77,7 +81,14 @@ export function Markdown({
       words: { copy: words.copy, wrap: words.wrap, table: words.table, code: words.code },
       ...(hrefOf.current ? { pathHref: hrefOf.current } : {}),
       ...(drawn ? { plugins: isPlugin } : {}),
+      ...(math ? { math } : {}),
     })
+    // The first formula brings the renderer; the text is drawn again once it is here.
+    if (!math && html.includes('data-md-math'))
+      void loadMath().then(
+        (loaded) => setMath(() => loaded),
+        () => undefined,
+      )
     // The slots as they stand in the page after this render, each with its block.
     const place = () => {
       if (!drawn) return setSlots((before) => (before.length ? [] : before))
@@ -120,7 +131,14 @@ export function Markdown({
     })
     place()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `drawn` stands for `plugins`
-  }, [source, drawn, words.copy, words.wrap, words.table, words.code])
+  }, [source, drawn, math, words.copy, words.wrap, words.table, words.code])
+
+  const copyOut = (e: ClipboardEvent<HTMLDivElement>) => {
+    const text = ref.current ? selectedSource(ref.current) : null
+    if (text === null) return
+    e.clipboardData.setData('text/plain', text)
+    e.preventDefault()
+  }
 
   const click = (e: MouseEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement
@@ -173,6 +191,7 @@ export function Markdown({
           className,
         )}
         onClick={click}
+        onCopy={copyOut}
       />
       {plugins &&
         slots.map(({ el, n, block }) => {

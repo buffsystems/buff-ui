@@ -323,6 +323,35 @@ test('the start drawer: chats say where they run; a guest is offered an account'
   expect(screen.queryByText('Установки')).toBeNull()
 })
 
+// #1036: Buff's whole list is one press from the start drawer — under the few newest chats.
+test('the start drawer leads to all chats of Buff — with rows above it or none', () => {
+  const onAllSessions = vi.fn()
+  render(
+    wrap(
+      <SidebarDrawer
+        installs={[mac]}
+        content={{ kind: 'start', signedIn: true, recents: [] }}
+        onAllSessions={onAllSessions}
+        {...footer}
+      />,
+    ),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Все чаты' }))
+  expect(onAllSessions).toHaveBeenCalledOnce()
+  cleanup()
+  // No Buff to open (a guest, a build with no account): no row.
+  render(
+    wrap(
+      <SidebarDrawer
+        installs={[mac]}
+        content={{ kind: 'start', signedIn: true, recents: [] }}
+        {...footer}
+      />,
+    ),
+  )
+  expect(screen.queryByRole('button', { name: 'Все чаты' })).toBeNull()
+})
+
 // #1008: Buff's projects in the start drawer, as on the web: a row opens its page, «+» makes one.
 test('the start drawer lists Buff’s projects; while Buff starts it says so', () => {
   const onOpenProject = vi.fn()

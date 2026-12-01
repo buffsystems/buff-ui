@@ -17,6 +17,22 @@ export const DEVICES = {
 
 export type Device = keyof typeof DEVICES
 
+/** Stands for the app's `SvgXml` (#1029): the picture of a formula, drawn by the browser. */
+function StorySvg({
+  xml,
+  width,
+  height,
+  color,
+}: {
+  xml: string
+  width: number
+  height: number
+  color: string
+}) {
+  const sized = xml.replace(/^<svg[^>]*?(?= viewBox)/, `<svg width="${width}" height="${height}"`)
+  return <div style={{ width, height, color }} dangerouslySetInnerHTML={{ __html: sized }} />
+}
+
 function useHtmlScheme(): Scheme {
   const read = () => (document.documentElement.classList.contains('dark') ? 'dark' : 'light')
   const [scheme, setScheme] = useState<Scheme>(read)
@@ -86,7 +102,13 @@ export function PhoneFrame({
   const scheme = useHtmlScheme()
   const { width, height } = DEVICES[device]
   return (
-    <NativeProvider scheme={scheme} locale={locale} icons={storyIcons} width={width}>
+    <NativeProvider
+      scheme={scheme}
+      locale={locale}
+      icons={storyIcons}
+      width={width}
+      host={{ svg: StorySvg }}
+    >
       <View
         style={{
           width,

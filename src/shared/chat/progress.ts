@@ -1,13 +1,14 @@
-// What a running turn shows while its line is closed (#1016): how many steps it has taken, the
-// latest of them, and the model's words while it thinks — as claude.ai shows its thinking. Pure.
-import { plural, stepWords, type StepWords } from './words.ts'
+// What a running turn shows under its closed line (#1016, #1024): how many steps it has taken,
+// the action now — unless the line itself already names it — and the model's words while it
+// thinks, as claude.ai shows its thinking. Pure.
+import { headlineOf, plural, stepWords, type StepWords } from './words.ts'
 import type { Locale, Translate } from './dictionary.ts'
 import type { StepFamily, Thought, Turn } from './turns.ts'
 
 export interface TurnProgress {
   /** «5 шагов»; null before the first. */
   steps: string | null
-  /** The step under way, else the one done last. */
+  /** The step under way, else the one done last; null when the turn's line is that very step. */
   latest: (StepWords & { family: StepFamily; running: boolean }) | null
   /** The model thinks right now: its words so far. */
   thinking: Pick<Thought, 'id' | 'text'> | null
@@ -25,11 +26,15 @@ export function progressOf(turn: Turn, t: Translate, locale: Locale): TurnProgre
       ? { id: tail.id, text: tail.text }
       : null
   if (!last && !thinking) return null
+  // The line says the model's sentence: the action goes under it. A line that is the step
+  // itself is not said twice.
+  const named = headlineOf(turn, t).kind === 'step'
   return {
     steps: steps.length ? plural('act.steps', steps.length, t, locale) : null,
-    latest: last
-      ? { ...stepWords(last, t, false), family: last.family, running: last.status === 'running' }
-      : null,
+    latest:
+      last && !named
+        ? { ...stepWords(last, t, false), family: last.family, running: last.status === 'running' }
+        : null,
     thinking,
   }
 }

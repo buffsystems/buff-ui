@@ -216,6 +216,9 @@ function Row({
   return <ThoughtPeek thought={row} whole={open} onWhole={onToggle} />
 }
 
+/** The waiting mark's side (Spinner, small): where a line of several rows puts it. */
+const SPINNER = 20
+
 /** Three lines of the reasoning's window: what a person reads at a glance. */
 const PEEK_HEIGHT = 60
 
@@ -298,8 +301,9 @@ export function ThoughtPeek({
 }
 
 /**
- * What the agent did in one turn (#972), as ONE line: «Работает · 0:42 · читает a.txt» with a
- * spinner while it runs, «Работал 21 с · 9 шагов» after. Where there are rows the line is a
+ * What the agent did in one turn (#972), as ONE line: while it runs — a spinner, the latest thing
+ * a person understands (#1024: the model's own sentence, else the step in words) and the clock;
+ * «Работал 21 с · 9 шагов» after. Where there are rows the line is a
  * button that opens them under itself: steps in words, alike ones folded, a long list bounded to
  * its start and its end, the reasoning as one block. Errors the agent recovered from never
  * colour the line. What the person opened stays open by id while the list changes under it.
@@ -325,7 +329,9 @@ export function Activity({
   // What the person opens here changes the list's height: the list is told to stay put (R2-06).
   const own = useOwnChange()
   const running = item.state === 'running'
-  const line = running ? [item.line, elapsed, item.doing].filter(Boolean).join(' · ') : item.line
+  // Running, the line is what is being done; «Работает» is the spinner's word, said aloud only.
+  const line = running ? (item.doing ?? item.line) : item.line
+  const said = running ? [item.line, item.doing].filter(Boolean).join(': ') : line
   const toggle = (id: string) => {
     own()
     setOpened((was) => {
@@ -345,22 +351,47 @@ export function Activity({
   )
   const fold = !whole && item.fold ? item.fold : null
   const opens = item.rows.length > 0
+  const lineHeight = theme.text.label.lineHeight
   const head = (
     <>
-      {running ? <Spinner /> : <Icon name="listChecks" size={14} color={c.mutedForeground} />}
-      <Text variant="label" tone="muted" numberOfLines={2} style={{ flexShrink: 1 }}>
+      {running ? (
+        <View style={{ marginTop: (lineHeight - SPINNER) / 2 }}>
+          <Spinner />
+        </View>
+      ) : (
+        <Icon name="listChecks" size={14} color={c.mutedForeground} />
+      )}
+      <Text
+        variant="label"
+        tone="muted"
+        numberOfLines={running ? (open ? 1 : 4) : 2}
+        style={{ flexShrink: 1 }}
+      >
         {line}
       </Text>
+      {running && elapsed && (
+        // The clock is never cut with the words beside it.
+        <Text variant="label" tone="muted" style={{ fontVariant: ['tabular-nums'] }}>
+          {elapsed}
+        </Text>
+      )}
       {opens && (
-        <Icon name={open ? 'chevronDown' : 'chevronRight'} size={14} color={c.mutedForeground} />
+        <View style={running ? { marginTop: (lineHeight - 14) / 2 } : null}>
+          <Icon name={open ? 'chevronDown' : 'chevronRight'} size={14} color={c.mutedForeground} />
+        </View>
       )}
     </>
   )
+  // A running line may take four lines — a whole sentence of the model (#1024); opened, one:
+  // the rows under it carry the sentence. The mark, the
+  // clock and the chevron stay at its first one; a line of one row stands in the middle of the
+  // touch target, as before.
   const headStyle = {
     flexDirection: 'row' as const,
-    alignItems: 'center' as const,
+    alignItems: running ? ('flex-start' as const) : ('center' as const),
     gap: theme.space(2),
     minHeight: 44,
+    ...(running ? { paddingVertical: (44 - lineHeight) / 2 } : {}),
   }
   return (
     <View>
@@ -369,7 +400,7 @@ export function Activity({
         {opens ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={running ? [item.line, item.doing].filter(Boolean).join(', ') : line}
+            accessibilityLabel={said}
             accessibilityState={{ expanded: open }}
             onPress={() => (own(), setOpen((v) => !v))}
             style={({ pressed }) => ({ ...headStyle, opacity: pressed ? 0.7 : 1 })}
@@ -378,11 +409,7 @@ export function Activity({
           </Pressable>
         ) : (
           // Not a button, but said the same way: without the clock, which ticks each second.
-          <View
-            accessible
-            accessibilityLabel={running ? [item.line, item.doing].filter(Boolean).join(', ') : line}
-            style={headStyle}
-          >
+          <View accessible accessibilityLabel={said} style={headStyle}>
             {head}
           </View>
         )}

@@ -3,6 +3,7 @@ import { useContext } from 'react'
 import { ScrollView, View } from 'react-native'
 import { CodeBlock } from './Code.tsx'
 import { columnWidths, headingAnchors, parseMarkdown, type Block } from './markdown.ts'
+import { BlockMath } from './Math.tsx'
 import { useNativePlugins } from './plugin/host.tsx'
 import { NativePluginFrame } from './plugin/PluginFrame.tsx'
 import { ProseAnchorsContext } from './prose-anchors.tsx'
@@ -84,10 +85,10 @@ export function Prose({
             const anchor = anchors ? names.get(block.blocks[0]!) : undefined
             return anchor ? (
               <View key={i} onLayout={(e) => anchors!.at(anchor, e.nativeEvent.layout.y)}>
-                <SelectableFlow blocks={block.blocks} />
+                <SelectableFlow blocks={block.blocks} streaming={streaming} />
               </View>
             ) : (
-              <SelectableFlow key={i} blocks={block.blocks} />
+              <SelectableFlow key={i} blocks={block.blocks} streaming={streaming} />
             )
           }
           case 'rule':
@@ -104,6 +105,8 @@ export function Prose({
                 }}
               />
             )
+          case 'math':
+            return <BlockMath key={i} tex={block.tex} source={block.source} open={block.open} />
           case 'code': {
             const plugin = block.language ? plugins?.blocks[block.language] : undefined
             if (!plugins || !plugin || !block.language)

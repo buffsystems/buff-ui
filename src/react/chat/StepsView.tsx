@@ -47,7 +47,14 @@ import {
   type Thought as ThoughtEntry,
   type Turn,
 } from '../../shared/chat/index.ts'
-import { groupLabel, plural, span, stepsNote, stepWords } from '../../shared/chat/index.ts'
+import {
+  groupLabel,
+  noteLine,
+  plural,
+  span,
+  stepsNote,
+  stepWords,
+} from '../../shared/chat/index.ts'
 
 export const FAMILY_ICON: Record<StepFamily, LucideIcon> = {
   read: FileText,
@@ -105,7 +112,7 @@ function EntryRow({
 }) {
   if (entry.kind === 'step') return <StepRow step={entry} density={density} detailed={detailed} />
   if (entry.kind === 'note')
-    return <ActivityStep icon={MessageSquareText} verb={entry.text.trim().split('\n')[0]!} />
+    return <ActivityStep icon={MessageSquareText} verb={noteLine(entry.text)} wrap />
   return <Thought thought={entry} density={density} as="li" />
 }
 

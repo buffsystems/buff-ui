@@ -86,30 +86,30 @@ describe('the summary line', () => {
   it('done with neither steps nor reasoning: no line at all', () => {
     assert.equal(summaryLine(turn({ steps: 0 }), 0, ru, 'ru'), null)
   })
-  it('running: a clock and what is being done now', () => {
+  it('running: what is being done now and a clock', () => {
     const running = turn({
       status: 'running',
       endedAt: undefined,
       steps: 1,
       entries: [step({ status: 'running', target: '/home/user/site/a.txt' })],
     })
-    assert.equal(summaryLine(running, 42_000, ru, 'ru'), 'Работает · 0:42 · читает a.txt')
-    assert.equal(summaryLine(running, 42_000, en, 'en'), 'Working · 0:42 · reading a.txt')
+    assert.equal(summaryLine(running, 42_000, ru, 'ru'), 'Читает a.txt · 0:42')
+    assert.equal(summaryLine(running, 42_000, en, 'en'), 'Reading a.txt · 0:42')
   })
-  it('running always says what is happening: thinking before and between steps, writing', () => {
+  it('running always says what is happening: thinking, the step done last, writing', () => {
     const base = { status: 'running' as const, endedAt: undefined, steps: 0 }
-    assert.equal(summaryLine(turn(base), 9_000, ru, 'ru'), 'Работает · 0:09 · думает')
+    assert.equal(summaryLine(turn(base), 9_000, ru, 'ru'), 'Думает · 0:09')
     const between = turn({ ...base, steps: 1, entries: [step({ status: 'done' })] })
-    assert.equal(summaryLine(between, 9_000, ru, 'ru'), 'Работает · 0:09 · думает')
+    assert.equal(summaryLine(between, 9_000, ru, 'ru'), 'Прочитал файл · 0:09')
     const drawing = turn({ ...base, entries: [step({ family: 'draw', status: 'running' })] })
-    assert.equal(summaryLine(drawing, 9_000, ru, 'ru'), 'Работает · 0:09 · рисует картинку')
+    assert.equal(summaryLine(drawing, 9_000, ru, 'ru'), 'Рисует картинку · 0:09')
     const thinking = turn({ ...base, entries: [{ kind: 'thought', id: 'r', text: '…' }] })
-    assert.equal(summaryLine(thinking, 9_000, ru, 'ru'), 'Работает · 0:09 · думает')
+    assert.equal(summaryLine(thinking, 9_000, ru, 'ru'), 'Думает · 0:09')
     const writing = turn({
       ...base,
       answer: { id: 'a', text: 'Пишу', streaming: true, clipped: false, at: 0 },
     })
-    assert.equal(summaryLine(writing, 9_000, en, 'en'), 'Working · 0:09 · writing the answer')
+    assert.equal(summaryLine(writing, 9_000, en, 'en'), 'Writing the answer · 0:09')
   })
   it('a long command is cut in the running line', () => {
     const running = turn({
@@ -121,7 +121,7 @@ describe('the summary line', () => {
     })
     const line = summaryLine(running, 1_000, ru, 'ru')!
     assert.ok(line.length < 80)
-    assert.equal(line.endsWith('…'), true)
+    assert.equal(line.endsWith('… · 0:01'), true)
   })
   it('waiting, stopped and failed', () => {
     assert.equal(

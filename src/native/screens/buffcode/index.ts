@@ -113,6 +113,20 @@ export {
   type ProjectForm,
 } from './project-form.tsx'
 export type { RecentHit, TextSearch } from './search-hits.tsx'
+export { ChatSearchScreen, SearchField } from './chat-search.tsx'
+export { useChatSearch } from '../../../shared/search/index.ts'
+export type {
+  ChatSearch,
+  ChatSearchInput,
+  SearchAction,
+  SearchChat,
+  SearchGroup,
+  SearchGroupId,
+  SearchHit,
+  SearchPage,
+  SearchProject,
+  SearchRow,
+} from '../../../shared/search/index.ts'
 export { ProjectFilesScreen, type ProjectEntry } from './project-files.tsx'
 export { PluginsScreen, type PluginRow } from './plugins.tsx'
 export { ImportScreen } from './imports.tsx'

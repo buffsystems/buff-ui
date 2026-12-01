@@ -22,6 +22,11 @@ export interface CloudWindow {
 export interface CloudUsage {
   subscription: CloudSubscription
   windows: CloudWindow[]
+  /**
+   * By how many percent both windows are larger than the plan's (#1014): the unspent part of the
+   * weekly limit, carried over from the weeks before. Absent — the plan's own limits.
+   */
+  carryPct?: number
   /** The machine's disk, when it is close to full. */
   diskWarning?: number
 }

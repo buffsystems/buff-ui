@@ -31,25 +31,39 @@ const thought = (id: string, text: string): Entry => ({
   streaming: true,
 })
 
+const note = (id: string, text: string): Entry => ({ kind: 'note', id, text })
+
 describe('the progress of a running turn', () => {
-  it('counts the steps and names the one under way', () => {
+  it('counts the steps; the step the line itself names is not said twice (#1024)', () => {
     const p = progressOf(
       turn([step('s1', 'done', 'npm ci'), step('s2', 'running', 'npm test')]),
       t,
       'ru',
     )
     expect(p?.steps).toBe('2 шага')
-    expect(p?.latest).toMatchObject({ family: 'shell', running: true, target: 'npm test' })
+    expect(p?.latest).toBeNull()
     expect(p?.thinking).toBeNull()
   })
-  it('while the model thinks after a step: its words and the step done last', () => {
+  it('under the model’s sentence: the step under way, else the one done last (#1024)', () => {
+    const said = [note('n1', 'Зависимости стоят. Запускаю тесты.')]
+    const now = progressOf(
+      turn([step('s1', 'done', 'npm ci'), ...said, step('s2', 'running', 'npm test')]),
+      t,
+      'ru',
+    )
+    expect(now?.steps).toBe('2 шага')
+    expect(now?.latest).toMatchObject({ family: 'shell', running: true, target: 'npm test' })
+    const between = progressOf(turn([...said, step('s1', 'done', 'npm ci')]), t, 'ru')
+    expect(between?.latest).toMatchObject({ running: false, target: 'npm ci' })
+  })
+  it('while the model thinks after a step: its words', () => {
     const p = progressOf(
       turn([step('s1', 'done', 'npm ci'), thought('r1', 'Тесты упали, смотрю лог')]),
       t,
       'ru',
     )
     expect(p?.thinking).toEqual({ id: 'r1', text: 'Тесты упали, смотрю лог' })
-    expect(p?.latest).toMatchObject({ running: false, target: 'npm ci' })
+    expect(p?.steps).toBe('1 шаг')
   })
   it('thinking before any step: no count yet', () => {
     const p = progressOf(turn([thought('r1', 'Сначала прочитаю задачу')]), t, 'ru')

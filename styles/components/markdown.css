@@ -4,6 +4,8 @@
     div.ui-codeblock[data-wrap] > div.__bar (span.__lang + button.__btn…) + pre.hljs
     div.ui-table-scroll > table               a table that scrolls inside its own box
     a.ui-path > code                          a file path the app can open
+    .ui-math[data-md-math]                    a formula (#1029); --display: set apart, scrolls in
+                                              its own box; --source: its LaTeX as written
 */
 @layer components {
   .ui-prose--message {
@@ -169,6 +171,36 @@
   }
   .ui-prose .ui-table-scroll td {
     max-width: 22rem;
+  }
+
+  /* A formula takes the text's colour, so both themes are right; a wide one scrolls by itself. */
+  .ui-math--display {
+    display: block;
+    max-width: 100%;
+    margin: 0.75rem 0;
+    padding: 0.125rem 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    text-align: center;
+  }
+  .ui-math--display:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  .ui-math--display > .katex-display {
+    margin: 0;
+  }
+  .ui-math--source {
+    font-family: var(--font-mono);
+    font-size: 0.875em;
+    color: var(--fg-2);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .ui-math--display.ui-math--source {
+    text-align: start;
+    white-space: pre;
+    overflow-wrap: normal;
   }
 
   .ui-prose a.ui-path {

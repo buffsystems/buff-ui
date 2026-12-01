@@ -88,6 +88,40 @@ describe('a chat folded into turns', () => {
       ['u1', 'u2'],
     )
   })
+
+  // #1022: a goal goes on after the turn's end with a service message, not the person's: the
+  // work that follows is the same turn, and it is running again — not «done» with failed steps.
+  it('work after the turn ended keeps the turn going', () => {
+    const [turn, ...rest] = turns(
+      [
+        user('u1', 'цель', 0),
+        {
+          type: 'assistant',
+          id: 'a1',
+          content: [{ type: 'text', text: 'первая итерация' }],
+          time: { created: 1, completed: 2 },
+        },
+        { type: 'idle', id: 'i1', outcome: 'succeeded', time: { created: 2 } },
+        {
+          type: 'synthetic',
+          id: 's1',
+          metadata: { source: 'buff-goal' },
+          time: { created: 3 },
+        },
+        {
+          type: 'assistant',
+          id: 'a2',
+          content: [tool('t1', 'shell', 'running')],
+          time: { created: 4 },
+        },
+      ],
+      true,
+    )
+    assert.equal(rest.length, 0)
+    assert.equal(turn!.status, 'running')
+    assert.equal(turn!.failedSteps, 0)
+    assert.equal(turn!.endedAt, undefined)
+  })
 })
 
 // #1003: the card of a subagent showed the wrapper its parent model reads the result in.

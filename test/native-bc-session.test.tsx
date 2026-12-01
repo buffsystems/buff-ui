@@ -301,12 +301,15 @@ test("the running turn's line says what is being done and carries the screen's c
     wrap(
       <SessionScreen
         {...props}
-        items={[{ ...turn, state: 'running', doing: 'читает a.txt' }]}
+        items={[{ ...turn, state: 'running', doing: 'Читает a.txt' }]}
         working={{ elapsed: '0:42' }}
       />,
     ),
   )
-  expect(screen.getByText('Работает · 0:42 · читает a.txt')).toBeTruthy()
+  // Running, the line is what is being done and the clock beside it (#1024); «Работает» is said.
+  expect(screen.getByText('Читает a.txt')).toBeTruthy()
+  expect(screen.getByText('0:42')).toBeTruthy()
+  expect(screen.getByLabelText('Работает: Читает a.txt')).toBeTruthy()
   // Once the turn is over the line is the host's words alone: the clock is not appended.
   rerender(
     wrap(
@@ -348,7 +351,7 @@ test('an error card says what to do and keeps the raw words under the details', 
   expect(screen.getByText(/ConnectionRefused/)).toBeTruthy()
 })
 
-// #972 (CH-03): a picture the agent made is shown in the chat over its card.
+// #972 (CH-03), #1033: a picture the agent made is shown in the chat — a tile, with no card under it.
 test('a sent picture that has been read is shown; pressing it opens the file', () => {
   const opened: string[] = []
   render(
@@ -367,10 +370,8 @@ test('a sent picture that has been read is shown; pressing it opens the file', (
       />,
     ),
   )
-  // The picture and its card both open the file.
-  const ways = screen.getAllByLabelText('Файл для вас: logo.png')
-  expect(ways.length).toBe(2)
-  fireEvent.click(ways[0]!)
+  expect(screen.queryByLabelText('Файл для вас: logo.png')).toBeNull()
+  fireEvent.click(screen.getByLabelText('Открыть картинку: logo.png'))
   expect(opened).toEqual(['out/logo.png'])
 })
 

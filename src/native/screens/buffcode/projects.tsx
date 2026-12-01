@@ -80,6 +80,7 @@ export function ProjectsScreen({
   recentsLoading = false,
   query = '',
   onQuery,
+  onSearch,
   onOpen,
   onOpenSession,
   onMoreRecents,
@@ -107,6 +108,8 @@ export function ProjectsScreen({
   recentsLoading?: boolean
   query?: string
   onQuery?: (text: string) => void
+  /** The «Recent» view's field opens the chat search (#1032). */
+  onSearch?: () => void
   onOpen?: (id: string) => void
   onOpenSession?: (projectId: string, id: string) => void
   /** The «…» of a recent session's row: rename, delete (IA-10). */
@@ -197,6 +200,7 @@ export function ProjectsScreen({
                 loading={loading || recentsLoading}
                 query={query}
                 onQuery={onQuery}
+                {...(onSearch ? { onSearch } : {})}
                 onOpen={onOpenSession}
                 {...(live && onSessionMore ? { onSessionMore } : {})}
                 {...(search ? { search } : {})}

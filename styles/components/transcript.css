@@ -4,13 +4,13 @@
     section.ui-turn(.ui-turn--last)
     .ui-msg.ui-msg--user > .__bubble (> p.__text(--folded) + button.__more) + .ui-msg-actions
     .ui-msg.ui-msg--assistant > .__body + .ui-msg-actions(--always) > .__bar[role=toolbar] + .__aside
-    .ui-activity.ui-activity--running|done|waiting|stopped|failed[data-open] > .__head (> .__line (> __icon + __label + __chevron) + .__action) + .__steps
-    .ui-steps > .__header (> __note) + ol.__list(--nested) > li.ui-step.ui-step--running|done|error|group[data-open]
+    .ui-activity.ui-activity--running|done|waiting|stopped|failed[data-open] > .__head (> .__line (> __icon + __label + __meta? + __chevron) + .__action) + .__steps
+    .ui-steps > .__header (> __note) + ol.__list(--nested) > li.ui-step.ui-step--running|done|error|group(.ui-step--wrap)[data-open]
       > .__row (> __icon + __text (> __verb + __target > __target-head + __target-tail) + code.__code + __duration + __status + __chevron) + .__panel
       li.ui-step.ui-step--more > button.__row       the rows left out of a long list
     .ui-step-detail > p.__label + pre.__text;   .ui-thought > __head(__icon + __title + __toggle) + __text(--peek);   .ui-activity__live > p.ui-activity__progress + .ui-thought
     .ui-file-card(--missing) > .__main (> __icon + __text > __name + __meta + __note) + .__actions
-    figure.ui-image-card > .__frame (> img.__img | .__blank) + figcaption.__caption (> __name + __meta + __actions)
+    ul.ui-pictures(--end) > li.ui-picture > (a|button).__open (> img.__img(--small) | .__blank) + .__bar (> __name + __actions);   img.ui-picture-whole
     section.ui-todo > header.__header (> h3.__title + __progress) + ul.__list > li.__item.__item--pending|in_progress|completed
     .ui-memory-chip > __icon + p.__text (> __label);   .ui-notice-row > __icon + p.__text
     .ui-turn-status.ui-turn-status--stopped|failed > .__row > __icon + p.__label + .__actions
@@ -351,6 +351,34 @@
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
   }
+  /* A running turn's line is what the model said on its way (#1024): up to three lines of it —
+     four on a narrow screen — with the icon, the clock and the chevron at its first line. */
+  .ui-activity--running .ui-activity__line {
+    align-items: flex-start;
+    padding-block: calc((var(--control-h) - 1.25rem) / 2);
+  }
+  .ui-activity--running .ui-activity__label {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+  /* Opened, the chain under the line carries the sentence whole: the line keeps one row of it. */
+  .ui-activity--running[data-open] .ui-activity__label {
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+  }
+  .ui-activity--running .ui-activity__icon,
+  .ui-activity--running .ui-activity__chevron {
+    margin-top: 0.125rem;
+  }
+  /* The running turn's clock: beside the line's words, never cut with them. */
+  .ui-activity__meta {
+    flex: none;
+    font-variant-numeric: tabular-nums;
+  }
   .ui-activity--failed .ui-activity__icon {
     color: var(--destructive);
   }
@@ -455,6 +483,20 @@
     overflow: hidden;
     text-overflow: ellipsis;
     color: var(--fg-2);
+  }
+  /* What the model said on its way (#1024): a sentence among the steps, whole on its lines. */
+  .ui-step--wrap > .ui-step__row {
+    align-items: flex-start;
+  }
+  .ui-step--wrap > .ui-step__row > .ui-step__icon {
+    margin-top: 0.125rem;
+  }
+  .ui-step--wrap > .ui-step__row > .ui-step__text {
+    white-space: normal;
+  }
+  .ui-step--wrap > .ui-step__row .ui-step__verb {
+    overflow: visible;
+    overflow-wrap: anywhere;
   }
   /* With a target beside it the verb is whole; the target gives way. */
   .ui-step__verb:not(:only-child) {
@@ -715,85 +757,112 @@
     padding-right: 0.375rem;
   }
 
-  .ui-image-card {
+  /* Pictures as small previews of themselves (#1033): tiles of one height, each as wide as its
+     proportions make it, wrapping onto the next row. */
+  .ui-pictures {
+    --ui-picture-height: 10rem;
     display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.375rem;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-self: stretch;
     max-width: 100%;
     margin: 0;
+    padding: 0;
+    list-style: none;
   }
-  .ui-image-card__frame {
-    display: block;
-    max-width: min(100%, 24rem);
+  .ui-pictures--end {
+    justify-content: flex-end;
+  }
+  .ui-picture {
+    position: relative;
+    flex: none;
+    box-sizing: border-box;
+    height: var(--ui-picture-height);
+    aspect-ratio: var(--ui-picture-ratio, 4 / 3);
+    max-width: 100%;
     overflow: hidden;
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
     background-color: var(--muted);
+  }
+  .ui-picture__open {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: inherit;
+    background: none;
     padding: 0;
     color: inherit;
     font: inherit;
     cursor: zoom-in;
   }
-  .ui-image-card__frame:focus-visible {
+  .ui-picture__open:disabled {
+    cursor: default;
+  }
+  .ui-picture__open:focus-visible {
     outline: 2px solid var(--ring);
-    outline-offset: 2px;
+    outline-offset: -2px;
   }
-  .ui-image-card__img {
+  .ui-picture__img,
+  .ui-picture__blank {
     display: block;
-    width: auto;
-    max-width: 100%;
-    height: auto;
-    max-height: 24rem;
-    /* A tiny picture is still something to press. */
-    min-width: 2.75rem;
-    min-height: 2.75rem;
-    object-fit: contain;
-  }
-  .ui-image-card__blank {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 0.375rem;
-    width: 16rem;
-    max-width: 100%;
-    aspect-ratio: 4 / 3;
+    width: 100%;
+    height: 100%;
     border-radius: 0;
-    padding: 0.75rem;
-    box-sizing: border-box;
-    font-size: 0.8125rem;
-    line-height: 1.125rem;
-    color: var(--muted-foreground);
-    text-align: center;
   }
-  .ui-image-card__blank svg {
-    width: 1.25rem;
-    height: 1.25rem;
+  .ui-picture__img {
+    /* A strip longer than a tile may be is cut to it; the whole picture is one press away. */
+    object-fit: cover;
   }
-  .ui-image-card__caption {
+  /* An icon keeps its own size in the middle of the tile: stretched, it would be a blur. */
+  .ui-picture__img--small {
+    object-fit: none;
+  }
+  .ui-picture__bar {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-    max-width: 100%;
-    min-width: 0;
-    font-size: 0.8125rem;
-    line-height: 1.25rem;
-    color: var(--muted-foreground);
+    gap: 0.25rem;
+    min-height: 2rem;
+    box-sizing: border-box;
+    padding: 0.125rem 0.25rem 0.125rem 0.5rem;
+    background-color: color-mix(in srgb, var(--card) 92%, transparent);
+    border-top: 1px solid var(--border);
+    font-size: 0.75rem;
+    line-height: 1rem;
+    color: var(--fg-2);
+    opacity: 0;
+    /* The bar is not in the way of the press that opens the picture — only its buttons are. */
+    pointer-events: none;
+    transition: opacity 120ms ease;
   }
-  .ui-image-card__name {
+  .ui-picture:hover .ui-picture__bar,
+  .ui-picture:focus-within .ui-picture__bar {
+    opacity: 1;
+  }
+  .ui-picture__name {
+    flex: 1;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    color: var(--fg-2);
   }
-  .ui-image-card__meta {
-    flex: none;
-  }
-  .ui-image-card__actions {
+  .ui-picture__actions {
     display: inline-flex;
     flex: none;
+    pointer-events: auto;
+  }
+  /* The whole picture in a dialog: as large as fits, never cut. */
+  .ui-picture-whole {
+    display: block;
+    margin: 0 auto;
+    max-width: 100%;
+    max-height: 70dvh;
+    object-fit: contain;
   }
 
   .ui-todo {
@@ -1107,6 +1176,21 @@
   .ui-msg-actions {
     opacity: 1;
   }
+  /* A tile under a finger is only its picture: the name and the actions are where it opens. */
+  .ui-picture__bar {
+    display: none;
+  }
+}
+/* On a phone's width three upright pictures still stand in one row. */
+@media (max-width: 40rem) {
+  .ui-pictures {
+    --ui-picture-height: 8rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-picture__bar {
+    transition: none;
+  }
 }
 @media (pointer: coarse) {
   button.ui-step__row {
@@ -1131,6 +1215,11 @@
   }
 }
 @media (max-width: 47.99rem) {
+  /* A phone's line is about 35 characters: four of them hold a whole sentence of the model. */
+  .ui-activity--running:not([data-open]) .ui-activity__label {
+    -webkit-line-clamp: 4;
+    line-clamp: 4;
+  }
   .ui-chat__transcript {
     padding-top: 1rem;
   }

@@ -82,6 +82,9 @@ export interface SentFile {
   mime: string
   bytes: number
   note?: string
+  /** A picture's size in pixels, when the machine named it: its tile's place before it comes. */
+  width?: number
+  height?: number
 }
 
 export interface TodoItem {
@@ -237,6 +240,9 @@ function sentOf(holder: unknown, id: string): SentFile | undefined {
     mime: typeof sent.mime === 'string' ? sent.mime : 'application/octet-stream',
     bytes: typeof sent.bytes === 'number' ? sent.bytes : 0,
     ...(str(sent.note) ? { note: str(sent.note)! } : {}),
+    ...(typeof sent.width === 'number' && typeof sent.height === 'number'
+      ? { width: sent.width, height: sent.height }
+      : {}),
   }
 }
 
@@ -467,6 +473,12 @@ export function foldChat(
       rows.push({ kind: 'open', open })
     } else if (m.type === 'assistant') {
       const o = ensure(m.id, m.time.created)
+      // Work after the turn's end (a goal's next round, #1022): the turn goes on.
+      if (o.idle) {
+        delete o.idle
+        delete o.completed
+        o.aborted = false
+      }
       o.lastAssistant = m
       m.content.forEach((part, n) => addPart(o, m, part, n))
       if (m.model?.id) o.turn.tier = m.model.id
