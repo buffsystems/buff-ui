@@ -46,7 +46,8 @@ export function UserMessage({
               long && !whole && 'ui-msg__text--folded',
             )}
           >
-            <Markdown source={text} />
+            {/* Formulas are for answers: the person's own LaTeX is shown as typed (#1038). */}
+            <Markdown source={text} math={false} />
           </div>
         )}
         {long && (

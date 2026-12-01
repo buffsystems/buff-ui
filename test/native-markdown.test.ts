@@ -280,4 +280,20 @@ describe('formulas (#1029)', () => {
     ])
     expect(columnWidths([['\\(x\\)'], ['abcdefghijkl']])).toEqual([12 * 9 + 24])
   })
+
+  // #1038: the person's own message is shown as typed — formulas are for answers only.
+  it('with formulas off, every delimiter is ordinary text', () => {
+    const typed = 'Найди \\(x_1\\) и $y$:\n\n\\[ \\binom{15}{3} = 455 \\]\n\n$$x_1+x_2 \\le 5$$'
+    expect(parseMarkdown(typed, { math: false })).toEqual([
+      { kind: 'paragraph', text: 'Найди \\(x_1\\) и $y$:' },
+      { kind: 'paragraph', text: '\\[ \\binom{15}{3} = 455 \\]' },
+      { kind: 'paragraph', text: '$$x_1+x_2 \\le 5$$' },
+    ])
+    expect(parseInline('Найди \\(x_1\\) и $y$', { math: false })).toEqual([
+      { kind: 'text', text: 'Найди \\(x_1\\) и $y$' },
+    ])
+    expect(parseMarkdown('\\[\nx_1 +', { math: false })).toEqual([
+      { kind: 'paragraph', text: '\\[ x_1 +' },
+    ])
+  })
 })

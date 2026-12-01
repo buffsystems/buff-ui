@@ -148,6 +148,37 @@ test('the app may show its own card for a failed turn', () => {
   expect(screen.getByText('Войдите в Buff')).toBeTruthy()
 })
 
+// v0.30.0 acceptance: the machine explains a failure in words and may name an action by its id
+// («connect-provider», «replace-key») for an app that has such a button. The id is not for reading.
+test('a failed turn shows the machine’s words, never the id of an action', () => {
+  const failed: MessageRec[] = [
+    { type: 'user', id: 'u1', text: 'Сделай', time: { created: 0 } },
+    {
+      type: 'assistant',
+      id: 'a1',
+      content: [],
+      error: { type: 'provider.no-route', message: 'Модель сейчас недоступна', status: 200 },
+      failure: {
+        ru: {
+          text: 'Модель сейчас недоступна. Повторите позже.',
+          action: 'connect-provider',
+          details: 'd',
+        },
+        en: {
+          text: 'The model is unavailable now. Retry later.',
+          action: 'connect-provider',
+          details: 'd',
+        },
+      },
+      time: { created: 1, completed: 2 },
+    },
+    { type: 'idle', id: 'i1', outcome: 'failed', time: { created: 2 } },
+  ]
+  const { container } = render(wrap(view(turnOf(failed))))
+  expect(screen.getByText('Модель сейчас недоступна. Повторите позже.')).toBeTruthy()
+  expect(container.textContent).not.toContain('connect-provider')
+})
+
 test("the app's addition shows under a finished turn's answer only", () => {
   const done: MessageRec[] = [
     { type: 'user', id: 'u1', text: 'Сделай', time: { created: 0 } },

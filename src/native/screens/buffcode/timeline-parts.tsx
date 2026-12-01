@@ -51,8 +51,9 @@ export function UserTurn({
           gap: theme.space(2),
         }}
       >
-        {/* The person's words read as Markdown, like an answer (#1002). */}
-        <Prose markdown={text} />
+        {/* The person's words read as Markdown, like an answer (#1002) — but formulas are for
+            answers: their own LaTeX is shown as typed (#1038). */}
+        <Prose markdown={text} math={false} />
         {/* A sent picture is shown, not named (R2-12) — a tile like the agent's pictures (#1033). */}
         {pictures.length > 0 && (
           <SentPictures

@@ -81,6 +81,11 @@ export function InlineMath({
 /**
  * A formula set apart. A phone is narrower than many formulas: it scrolls sideways in its own
  * box, the page does not.
+ *
+ * `flexGrow: 0` (#1038): React Native's sideways scroll box grows into any spare height of its
+ * column. A box that hugs its content inside a screen of a known height — the person's bubble —
+ * is laid out with that screen's height to spare, so each formula took ~800 px of empty bubble
+ * and the chat could not reach its end. The box is as tall as the formula, wherever it stands.
  */
 export function BlockMath({ tex, source, open }: { tex: string; source: string; open?: boolean }) {
   const theme = useTheme()
@@ -90,6 +95,7 @@ export function BlockMath({ tex, source, open }: { tex: string; source: string; 
       horizontal
       showsHorizontalScrollIndicator
       testID="prose-math"
+      style={{ flexGrow: 0 }}
       contentContainerStyle={{
         flexGrow: 1,
         justifyContent: picture ? 'center' : 'flex-start',

@@ -71,7 +71,13 @@ const isAlignRow = (line: string | undefined, columns: number): boolean =>
 /** Three or more of one of - * _ alone on a line, spaces between allowed. */
 const RULE = /^ {0,3}([-*_])( *\1){2,} *$/
 
-export function parseMarkdown(source: string): Block[] {
+/** `math: false` — formulas are not looked for (#1038): the person's own text is shown as typed. */
+export interface MarkdownRead {
+  math?: boolean
+}
+
+export function parseMarkdown(source: string, { math = true }: MarkdownRead = {}): Block[] {
+  const mathAt = (i: number) => (math ? mathBlockAt((n) => lines[n], i) : null)
   const blocks: Block[] = []
   const lines = source.replace(/\r\n/g, '\n').split('\n')
   let i = 0
@@ -100,15 +106,15 @@ export function parseMarkdown(source: string): Block[] {
       continue
     }
     // A formula on lines of its own (#1029): whatever Markdown its lines resemble, they are its.
-    const math = mathBlockAt((n) => lines[n], i)
-    if (math) {
+    const formula = mathAt(i)
+    if (formula) {
       blocks.push({
         kind: 'math',
-        tex: math.tex,
-        source: math.source,
-        ...(math.open ? { open: true as const } : {}),
+        tex: formula.tex,
+        source: formula.source,
+        ...(formula.open ? { open: true as const } : {}),
       })
-      i = math.next
+      i = formula.next
       continue
     }
     // A GFM table: a pipe row, then the alignment row; rows run until a line without a pipe.
@@ -155,10 +161,11 @@ export function parseMarkdown(source: string): Block[] {
       lines[i].trim() !== '' &&
       !startsBlock(lines[i]) &&
       !ITEM.test(lines[i]) &&
-      !mathBlockAt((n) => lines[n], i)
+      !mathAt(i)
     )
       paragraph.push(lines[i++].trim())
-    blocks.push(...paragraphBlocks(paragraph.join(' ')))
+    const text = paragraph.join(' ')
+    blocks.push(...(math ? paragraphBlocks(text) : [{ kind: 'paragraph' as const, text }]))
   }
   return blocks
 }
@@ -313,7 +320,8 @@ function piece(part: string, before: string, after: string): Inline | null {
  * bare address (#977: `_` and `*` emphasis as GFM writes it). Formulas are found first (#1029):
  * a `_` or `*` inside one is LaTeX, never emphasis.
  */
-export function parseInline(text: string): Inline[] {
+export function parseInline(text: string, { math = true }: MarkdownRead = {}): Inline[] {
+  if (!math) return parseMarkup(text)
   return splitMath(text).flatMap((p): Inline[] =>
     p.kind === 'math'
       ? [{ kind: 'math', text: p.tex, display: p.display, source: p.source }]

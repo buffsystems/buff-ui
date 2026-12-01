@@ -15,8 +15,15 @@ export type MathRenderer = (tex: string, display: boolean) => string | null
 const BACKSLASH = 0x5c
 const DOLLAR = 0x24
 
-/** `mathOf(env)` — the renderer of this render, if it has one. */
-export function mathRules(md: MarkdownIt, mathOf: (env: unknown) => MathRenderer | undefined) {
+/**
+ * `mathOf(env)` — the renderer of this render, if it has one; `'typed'` — the text is shown as
+ * typed (#1038, the person's own message): a formula is found all the same, or Markdown would eat
+ * its backslashes, and comes out as its source — plain text, nothing drawn or marked.
+ */
+export function mathRules(
+  md: MarkdownIt,
+  mathOf: (env: unknown) => MathRenderer | 'typed' | undefined,
+) {
   const esc = (text: string): string => md.utils.escapeHtml(text)
   const html = (
     tag: 'div' | 'span',
@@ -80,16 +87,24 @@ export function mathRules(md: MarkdownIt, mathOf: (env: unknown) => MathRenderer
     return true
   })
 
+  const typed = (source: string): string => esc(source).replace(/\n/g, '<br>\n')
   md.renderer.rules.math_block = (tokens, idx, _options, env) => {
     const token = tokens[idx]!
+    const math = mathOf(env)
+    if (math === 'typed') return `<p>${typed(token.markup)}</p>\n`
     const open = (token.meta as { open: boolean }).open
-    const drawn = open ? null : (mathOf(env)?.(token.content, true) ?? null)
+    const drawn = open ? null : (math?.(token.content, true) ?? null)
     return `${html('div', token.markup, drawn, true)}\n`
   }
   md.renderer.rules.math_inline = (tokens, idx, _options, env) => {
     const token = tokens[idx]!
+    const math = mathOf(env)
+    if (math === 'typed') return typed(token.markup)
     const display = (token.meta as { display: boolean }).display
-    return html('span', token.markup, mathOf(env)?.(token.content, display) ?? null, display)
+    return html('span', token.markup, math?.(token.content, display) ?? null, display)
   }
-  md.renderer.rules.math_source = (tokens, idx) => html('span', tokens[idx]!.content, null, false)
+  md.renderer.rules.math_source = (tokens, idx, _options, env) =>
+    mathOf(env) === 'typed'
+      ? typed(tokens[idx]!.content)
+      : html('span', tokens[idx]!.content, null, false)
 }

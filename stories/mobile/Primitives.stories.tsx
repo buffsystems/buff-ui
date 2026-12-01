@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { View } from 'react-native'
 import {
+  AssistantTurn,
   Avatar,
   Badge,
   Button,
@@ -31,6 +32,7 @@ import {
   Text,
   Toast,
   TopBar,
+  UserTurn,
 } from '../../src/native/index.ts'
 import { FORMULA_ANSWER, FORMULA_ANSWER_OPEN } from '../formula-sample.ts'
 import { withPhone } from './PhoneFrame.tsx'
@@ -218,6 +220,69 @@ export const Formulas: Story = {
       </Screen>
     </>
   ),
+}
+
+const FORMULA_PLACES = String.raw`Формула в пункте списка, в цитате и в таблице:
+
+1. Число сочетаний \[ \binom{15}{3} = 455 \] для двенадцати шаров.
+2. Ограничение $$x_1+x_2+x_3 \le 5$$ на первые три коробки.
+
+> По теореме Пифагора \[ a^2+b^2=c^2 \] для любого прямоугольного треугольника.
+
+| Случай | Формула |
+|---|---|
+| без ограничений | $\binom{15}{3}$ |
+| с ограничением | \(x_1 \le 5\) |
+
+И отдельной строкой:
+
+\[
+(a+b)^{8}=a^{8}+8a^{7}b+28a^{6}b^{2}+56a^{5}b^{3}+70a^{4}b^{4}+56a^{3}b^{5}+28a^{2}b^{6}+8ab^{7}+b^{8}
+\]
+
+Конец ответа.`
+
+/**
+ * Formulas where the text is not the screen's full width (#1038): in a list item, a quote, a
+ * table, a narrow column and a box that hugs its content. Each box is as tall as its formula.
+ */
+export const FormulaPlaces: Story = {
+  render: () => (
+    <>
+      <TopBar title="Формулы в разных местах" onBack={() => {}} />
+      <Screen padded>
+        <Prose markdown={FORMULA_PLACES} />
+        <View style={{ width: 180 }}>
+          <Prose markdown={'Узкая колонка:\n\n$$\\sum_{i=1}^{4} x_i = 12$$\n\nи текст после.'} />
+        </View>
+        <View style={{ alignItems: 'flex-end' }}>
+          <Card>
+            <Prose markdown={'По содержимому:\n\n$$\\binom{15}{3} = 455$$\n\nи текст после.'} />
+          </Card>
+        </View>
+      </Screen>
+    </>
+  ),
+}
+
+/**
+ * The person's own message is shown as typed (#1038): formulas are for answers. The same text
+ * as an answer under it is drawn.
+ */
+export const FormulasTyped: Story = {
+  render: () => {
+    const typed =
+      'Без инструментов. Первый абзац — блочная формула\n\n\\[ \\binom{15}{3} = 455 \\]\n\n; второй — блочная формула\n\n$$x_1+x_2+x_3 \\le 5$$\n\n; третий — \\(a^2+b^2=c^2\\) и $x$ в строке.'
+    return (
+      <>
+        <TopBar title="Своё сообщение" onBack={() => {}} />
+        <Screen padded>
+          <UserTurn text={typed} when="только что" />
+          <AssistantTurn markdown={typed} />
+        </Screen>
+      </>
+    )
+  },
 }
 
 /** The same answer while a formula is still being written: its source so far. */

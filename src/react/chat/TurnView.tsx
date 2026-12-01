@@ -248,7 +248,6 @@ export const TurnView = memo(function TurnView({
     turn.failure?.words?.[locale]?.text ??
     turn.failure?.words?.ru?.text ??
     turn.failure?.words?.en?.text
-  const failureAction = turn.failure?.words?.[locale]?.action
   const stepsOf = { state: stepsState, onState: setStepsState }
   // The steps' line carries what acts on them: «Развернуть всё» and «open in the panel».
   const expandAll = (
@@ -457,10 +456,7 @@ export const TurnView = memo(function TurnView({
         >
           {turn.status === 'failed' &&
             (actions.failure?.(turn) ?? (
-              <Callout tone="crit">
-                {failure ?? t('turn.failed')}
-                {failureAction ? ` ${failureAction}` : ''}
-              </Callout>
+              <Callout tone="crit">{failure ?? t('turn.failed')}</Callout>
             ))}
         </TurnStatus>
       )}

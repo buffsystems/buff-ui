@@ -32,6 +32,8 @@ export interface MarkdownOptions {
   plugins?: (block: string) => boolean
   /** Draws a formula (#1029); without it, and for one it cannot read, the source is shown. */
   math?: MathRenderer
+  /** The text is shown as typed (#1038, the person's own message): formulas stay their source. */
+  typed?: boolean
 }
 
 interface Env {
@@ -50,7 +52,7 @@ export interface PluginBlockSource {
 
 const md: MarkdownIt = new MarkdownIt({ html: false, linkify: true, breaks: true })
 const esc = (text: string): string => md.utils.escapeHtml(text)
-mathRules(md, (env) => (env as Env).options?.math)
+mathRules(md, (env) => ((env as Env).options?.typed ? 'typed' : (env as Env).options?.math))
 
 const readable = (href: string): string => {
   try {

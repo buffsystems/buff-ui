@@ -26,6 +26,8 @@ export interface MarkdownProps {
    * frame goes by it.
    */
   textKey?: string
+  /** `false` — formulas are not drawn (#1038): the person's own message is shown as typed. */
+  math?: boolean
   className?: string
 }
 
@@ -59,6 +61,7 @@ export function Markdown({
   onPath,
   streaming = false,
   textKey,
+  math: draws = true,
   className,
 }: MarkdownProps) {
   const ref = useRef<HTMLDivElement>(null)
@@ -81,7 +84,7 @@ export function Markdown({
       words: { copy: words.copy, wrap: words.wrap, table: words.table, code: words.code },
       ...(hrefOf.current ? { pathHref: hrefOf.current } : {}),
       ...(drawn ? { plugins: isPlugin } : {}),
-      ...(math ? { math } : {}),
+      ...(draws ? (math ? { math } : {}) : { typed: true }),
     })
     // The first formula brings the renderer; the text is drawn again once it is here.
     if (!math && html.includes('data-md-math'))
@@ -131,7 +134,7 @@ export function Markdown({
     })
     place()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `drawn` stands for `plugins`
-  }, [source, drawn, math, words.copy, words.wrap, words.table, words.code])
+  }, [source, drawn, math, draws, words.copy, words.wrap, words.table, words.code])
 
   const copyOut = (e: ClipboardEvent<HTMLDivElement>) => {
     const text = ref.current ? selectedSource(ref.current) : null

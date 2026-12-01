@@ -3,7 +3,7 @@
 // stands whole until then; a copy of the text takes each formula as its LaTeX.
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { afterEach, expect, test } from 'vitest'
-import { Markdown } from '../src/react/index.ts'
+import { Markdown, UserMessage } from '../src/react/index.ts'
 import { selectedSource } from '../src/react/math-copy.ts'
 
 afterEach(cleanup)
@@ -60,4 +60,22 @@ test('a copy takes the LaTeX of each formula in the selection', async () => {
   // A selection without a formula is the browser's own business.
   selection.selectAllChildren(prose.querySelector('p:last-child')!)
   expect(selectedSource(prose)).toBeNull()
+})
+
+// #1038: formulas are for answers. The person's own message is shown as typed.
+test("the person's message keeps its formulas as typed; the answer beside it draws them", async () => {
+  const typed = 'Реши \\(x_1\\), $y$:\n\n\\[ \\binom{15}{3} = 455 \\]\n\n$$x_1+x_2 \\le 5$$'
+  const view = render(
+    <>
+      <UserMessage text={typed} />
+      <div data-testid="answer">
+        <Markdown source={typed} />
+      </div>
+    </>,
+  )
+  await waitFor(() => expect(view.getByTestId('answer').querySelectorAll('.katex').length).toBe(4))
+  const bubble = view.container.querySelector<HTMLElement>('.ui-msg__bubble')!
+  expect(bubble.querySelector('.katex, .ui-math, [data-md-math]')).toBeNull()
+  for (const source of ['\\(x_1\\)', '$y$', '\\[ \\binom{15}{3} = 455 \\]', '$$x_1+x_2 \\le 5$$'])
+    expect(bubble.textContent).toContain(source)
 })

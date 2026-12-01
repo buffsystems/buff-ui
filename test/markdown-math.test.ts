@@ -158,3 +158,28 @@ test('a whole answer through KaTeX: formulas drawn, prices and paths left alone'
   expect(out).toContain('при $5 and $10 в $HOME:')
   expect(out).toContain('data-md-math="$$\\frac{a}{b}$$"')
 })
+
+// #1038: the person's own message is shown as typed — formulas are for answers only. The rules
+// still find them, or Markdown would eat their backslashes; they come out as their source.
+describe('a text shown as typed', () => {
+  const typed = (src: string) => markdownHtml(src, { words, math, typed: true })
+  it('every delimiter stays as written, nothing is drawn or marked', () => {
+    const out = typed(
+      'Найди \\(x_1\\) и $y*z*w$:\n\n\\[ \\binom{15}{3} = 455 \\]\n\n$$\nx_1+x_2 \\le 5\n$$\n\nи \\[ a<b \\] тут',
+    )
+    expect(out).toBe(
+      '<p>Найди \\(x_1\\) и $y*z*w$:</p>\n' +
+        '<p>\\[ \\binom{15}{3} = 455 \\]</p>\n' +
+        '<p>$$<br>\nx_1+x_2 \\le 5<br>\n$$</p>\n' +
+        '<p>и \\[ a&lt;b \\] тут</p>\n',
+    )
+    expect(out).not.toMatch(/ui-math|data-md-math|<i>|<em>/)
+  })
+  it('one left open is text too', () => {
+    expect(typed('так \\(x_1 *a* +')).toBe('<p>так \\(x_1 *a* +</p>\n')
+    expect(typed('\\[\nx_1 +')).toBe('<p>\\[<br>\nx_1 +</p>\n')
+  })
+  it('the rest of Markdown still reads', () => {
+    expect(typed('**важно** и `$x$`')).toBe('<p><strong>важно</strong> и <code>$x$</code></p>\n')
+  })
+})

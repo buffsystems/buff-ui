@@ -26,6 +26,12 @@ export interface ProseFiles {
 }
 export const ProseFilesContext = createContext<ProseFiles | null>(null)
 
+/**
+ * Whether formulas are read in this text (#1038): in an answer they are; the person's own message
+ * is shown as typed.
+ */
+export const ProseMathContext = createContext(true)
+
 /** A link of running text: where it leads and what opens it. */
 interface FlowLink {
   key: string
@@ -45,8 +51,9 @@ function useLinks(): (text: string) => FlowLink[] {
       : openUrl
         ? openUrl(url)
         : void Linking.openURL(url).catch(() => undefined)
+  const math = useContext(ProseMathContext)
   return (text) =>
-    parseInline(text).flatMap((part): FlowLink[] => {
+    parseInline(text, { math }).flatMap((part): FlowLink[] => {
       if (part.kind === 'link')
         return [{ key: part.url, label: part.text, file: false, open: web(part.url) }]
       const path = part.kind === 'code' && files ? files.fileOf(part.text) : null
@@ -74,7 +81,8 @@ export function InlineSpans({ text, pressable = true }: { text: string; pressabl
   const links = useLinks()(text)
   const open = (key: string) => (pressable ? links.find((l) => l.key === key)?.open : undefined)
   const files = useContext(ProseFilesContext)
-  return parseInline(text).map((part, i) => {
+  const math = useContext(ProseMathContext)
+  return parseInline(text, { math }).map((part, i) => {
     if (part.kind === 'bold' || part.kind === 'italic' || part.kind === 'strike')
       return (
         <Text key={i} style={MARKED[part.kind]}>
@@ -184,7 +192,9 @@ export function SelectableFlow({
   // (by its text) whenever that changes.
   // A drawn formula is a picture, and a text field holds text only (#1029): a flow with one is
   // a text on iOS too.
-  const pictures = useDrawsMath() && blocks.some((b) => b.kind !== 'heading' && hasMath(textOf(b)))
+  const math = useContext(ProseMathContext)
+  const pictures =
+    useDrawsMath() && math && blocks.some((b) => b.kind !== 'heading' && hasMath(textOf(b)))
   const field = Platform.OS === 'ios' && !streaming && !pictures
   const pressable = !field
   const gap = (key: string, height: number): ReactNode => (

@@ -7,7 +7,13 @@ import { BlockMath } from './Math.tsx'
 import { useNativePlugins } from './plugin/host.tsx'
 import { NativePluginFrame } from './plugin/PluginFrame.tsx'
 import { ProseAnchorsContext } from './prose-anchors.tsx'
-import { InlineSpans, isFlow, SelectableFlow, type FlowBlock } from './SelectableFlow.tsx'
+import {
+  InlineSpans,
+  isFlow,
+  ProseMathContext,
+  SelectableFlow,
+  type FlowBlock,
+} from './SelectableFlow.tsx'
 import { Text } from './Text.tsx'
 import { useTheme } from './theme.tsx'
 
@@ -43,29 +49,42 @@ function pieces(blocks: Block[], sections = false): Piece[] {
 const same = (a: string, b: string): boolean =>
   a.trim().toLowerCase().replace(/\s+/g, ' ') === b.trim().toLowerCase().replace(/\s+/g, ' ')
 
-/**
-  Rendered Markdown for a report, an answer, a knowledge entry. Its headings sit under the
-  screen's title, never level with it (#692), and a leading heading that only repeats
-  `title` is dropped.
-*/
-export function Prose({
-  markdown,
-  title,
-  streaming = false,
-  textKey,
-}: {
+export interface ProseProps {
   markdown: string
   title?: string
   /** The text is still being written: a code block left open at its end is not whole yet. */
   streaming?: boolean
   /** Names this text among the chat's texts (a message's id): a chat plugin's frame goes by it. */
   textKey?: string
-}) {
+  /** `false` — formulas are not read (#1038): the person's own message is shown as typed. */
+  math?: boolean
+}
+
+/**
+  Rendered Markdown for a report, an answer, a knowledge entry. Its headings sit under the
+  screen's title, never level with it (#692), and a leading heading that only repeats
+  `title` is dropped.
+*/
+export function Prose({ math = true, ...props }: ProseProps) {
+  return (
+    <ProseMathContext.Provider value={math}>
+      <ProseBody {...props} math={math} />
+    </ProseMathContext.Provider>
+  )
+}
+
+function ProseBody({
+  markdown,
+  title,
+  streaming = false,
+  textKey,
+  math,
+}: ProseProps & { math: boolean }) {
   const theme = useTheme()
   const plugins = useNativePlugins()
   // The blocks plugins draw are numbered in their order, as on the web.
   let drawn = 0
-  const parsed = parseMarkdown(markdown)
+  const parsed = parseMarkdown(markdown, { math })
   const lead = parsed[0]
   const blocks =
     title && lead?.kind === 'heading' && same(lead.text, title) ? parsed.slice(1) : parsed
@@ -130,7 +149,14 @@ export function Prose({
             // A phone is narrower than most tables: the table scrolls sideways, the page does not.
             const widths = columnWidths([block.header, ...block.rows])
             return (
-              <ScrollView key={i} horizontal showsHorizontalScrollIndicator>
+              // `flexGrow: 0` — see BlockMath: a sideways scroll box must not grow into spare height.
+              <ScrollView
+                key={i}
+                horizontal
+                showsHorizontalScrollIndicator
+                testID="prose-table"
+                style={{ flexGrow: 0 }}
+              >
                 <View
                   style={{
                     borderWidth: 1,

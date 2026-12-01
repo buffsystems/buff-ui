@@ -4,7 +4,7 @@
 // and any formula in an app without that component are shown as their whole source.
 import { cleanup, render, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, test } from 'vitest'
-import { NativeProvider, Prose } from '../src/native/index.ts'
+import { AssistantTurn, NativeProvider, Prose, UserTurn } from '../src/native/index.ts'
 import { loadTypeset } from '../src/native/math-svg.ts'
 import { storyIcons } from '../stories/mobile/icons.ts'
 
@@ -95,4 +95,49 @@ test('an app that gave no SVG component shows every formula as its source', asyn
   expect(view.container.querySelector('[data-svg]')).toBeNull()
   expect(view.container.textContent).toContain('\\(x_1\\)')
   expect(view.getByTestId('prose-math').textContent).toBe('$$\\binom{15}{3}$$')
+})
+
+// #1038 (acceptance of v0.30.0, Android): a formula set apart in the person's bubble was followed
+// by ~800 px of empty bubble, and the chat could not be scrolled to its end.
+describe("the person's own message", () => {
+  const typed = 'Реши \\(x_1\\), $y$:\n\n\\[ \\binom{15}{3} = 455 \\]\n\n$$x_1+x_2 \\le 5$$'
+
+  it('is shown as typed — no formula is drawn; the answer in the same chat draws them', async () => {
+    const view = render(
+      <NativeProvider icons={storyIcons} host={{ svg: Svg }}>
+        <UserTurn text={typed} when="сейчас" />
+        <AssistantTurn markdown={typed} />
+      </NativeProvider>,
+    )
+    await waitFor(() => expect(view.container.querySelectorAll('[data-svg]')).toHaveLength(4))
+    const [mine] = view.getAllByTestId('prose-flow')
+    for (const source of ['\\(x_1\\)', '$y$', '\\[ \\binom{15}{3} = 455 \\]', '$$x_1+x_2 \\le 5$$'])
+      expect(mine!.textContent).toContain(source)
+    // Both drawn boxes are the answer's: the bubble holds none.
+    expect(view.getAllByTestId('prose-math')).toHaveLength(2)
+    expect(mine!.parentElement!.querySelector('[data-svg]')).toBeNull()
+  })
+
+  it('a text with formulas off draws nothing at all', async () => {
+    const view = render(
+      <NativeProvider icons={storyIcons} host={{ svg: Svg }}>
+        <Prose markdown={'- пункт $k$\n\n> цитата \\(q\\)\n\n| a |\n|---|\n| $c$ |'} math={false} />
+      </NativeProvider>,
+    )
+    await loadTypeset()
+    expect(view.container.querySelector('[data-svg]')).toBeNull()
+    expect(view.container.textContent).toContain('пункт $k$')
+    expect(view.container.textContent).toContain('цитата \\(q\\)')
+    expect(view.container.textContent).toContain('$c$')
+  })
+})
+
+// The cause of the gap: React Native's sideways scroll box grows (`flexGrow: 1`) into any spare
+// height its column has — and a box that hugs its content inside a screen of a known height (the
+// bubble) is laid out with the screen's height to spare. A formula's box and a table's never grow.
+test('the box of a formula and of a table takes its content height, never the spare height', async () => {
+  const view = show('Вот:\n\n$$\\binom{15}{3}$$\n\n| a | b |\n|---|---|\n| 1 | 2 |')
+  await waitFor(() => expect(view.container.querySelector('[data-svg]')).not.toBeNull())
+  expect(getComputedStyle(view.getByTestId('prose-math')).flexGrow).toBe('0')
+  expect(getComputedStyle(view.getByTestId('prose-table')).flexGrow).toBe('0')
 })
