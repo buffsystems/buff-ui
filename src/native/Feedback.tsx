@@ -2,7 +2,7 @@
 import type { ReactNode } from 'react'
 import { Animated, View } from 'react-native'
 import { toneColors, type Tone } from './Badge.tsx'
-import { Button } from './Button.tsx'
+import { Button, IconButton } from './Button.tsx'
 import { Icon } from './Icon.tsx'
 import { useAppear } from './motion.ts'
 import { Spinner } from './Spinner.tsx'
@@ -48,12 +48,18 @@ export function Callout({
   title,
   children,
   action,
+  onDismiss,
+  dismissLabel,
 }: {
   tone?: Tone
   icon?: IconName
   title?: string
   children?: string
   action?: ReactNode
+  /** A note the person may close (#1050): a × at its end. */
+  onDismiss?: () => void
+  /** What the × says to assistive tech. */
+  dismissLabel?: string
 }) {
   const theme = useTheme()
   const { bg, fg } = toneColors(theme, tone)
@@ -84,6 +90,11 @@ export function Callout({
         )}
         {action}
       </View>
+      {onDismiss && (
+        <View style={{ marginTop: -theme.space(1), marginRight: -theme.space(1) }}>
+          <IconButton icon="x" label={dismissLabel ?? ''} size="sm" onPress={onDismiss} />
+        </View>
+      )}
     </View>
   )
 }

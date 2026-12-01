@@ -180,6 +180,8 @@ export interface SessionScreenProps {
   limit?: { text: string; lead?: string; closed: boolean }
   /** «Использование» beside that line: the account's usage page. */
   onLimitUsage?: () => void
+  /** Closes the limit's warning (#1050); absent — it cannot be closed (a limit used up). */
+  onLimitDismiss?: () => void
   /** «Повторить» under a stopped or failed turn (#972); `id` — its activity item. */
   onRetry?: (id: string) => void
   /** A message is on its way to the machine: another is not sent until it is taken. */
@@ -583,6 +585,9 @@ export function SessionScreen(p: SessionScreenProps) {
                     tone="warn"
                     icon="zap"
                     title={p.limit.text}
+                    {...(p.onLimitDismiss && !p.limit.closed
+                      ? { onDismiss: p.onLimitDismiss, dismissLabel: tr('buffcode.limitHide') }
+                      : {})}
                     action={
                       p.onLimitUsage ? (
                         <Button size="sm" variant="outline" onPress={p.onLimitUsage}>

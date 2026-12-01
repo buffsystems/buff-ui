@@ -6,7 +6,7 @@ import { ResponsiveOverlay } from './ResponsiveOverlay.tsx'
 
 export interface TierOption {
   id: string
-  /** «Оптимальная» — the app's own word, never a model's name. */
+  /** «Продвинутая» — the tier's word as the operator set it (#1052), never a model's name. */
   name: string
   /** One line: what it is for. */
   hint: string
@@ -20,7 +20,7 @@ export interface ThinkingOption {
 }
 
 /**
- * The model chip of the composer (#969): «Оптимальная · обычные размышления ▾» opens the four
+ * The model chip of the composer (#969): «Продвинутая · обычные размышления ▾» opens the four
  * tiers, one line each, and under them the thinking levels the chosen tier offers. A popover
  * beside the chip; a sheet from the bottom edge on a phone. The choice applies at once and the
  * panel stays open, so the level can be picked after the tier.

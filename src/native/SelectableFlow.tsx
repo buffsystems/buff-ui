@@ -20,11 +20,44 @@ export const isFlow = (block: Block): block is FlowBlock =>
  * one of its files and opens it. Without it code is only code.
  */
 export interface ProseFiles {
-  /** The file a piece of inline code names; null — it is code (`react-dom/client`, `owner/repo`). */
+  /**
+   * The file a piece of inline code or a link without a scheme names — only one that is there
+   * (#1048): null — it is code (`react-dom/client`), or no such file; it is then plain text.
+   */
   fileOf: (code: string) => string | null
   open: (path: string) => void
+  /**
+   * A picture of the text (#1047) as the screen read it; undefined — being read; null — none to
+   * show (it is its name). A new value of the context draws what was read since.
+   */
+  picture?: (src: string) => { uri: string } | { svg: string } | null | undefined
 }
 export const ProseFilesContext = createContext<ProseFiles | null>(null)
+
+/** A name as a document at `file` writes it, read from that document's folder (#1047, #1048). */
+function beside(file: string, name: string): string {
+  if (name.startsWith('/') || name.startsWith('~') || /^[a-z][a-z\d+.-]*:/i.test(name)) return name
+  const parts = file.split('/').slice(0, -1)
+  for (const part of name.split('/')) {
+    if (!part || part === '.') continue
+    if (part !== '..') parts.push(part)
+    else if (parts.length) parts.pop()
+    else return name
+  }
+  return parts.join('/')
+}
+
+/**
+ * The files of a document shown on its own (a Markdown file's preview): the names in it are read
+ * from its folder, not from the chat's.
+ */
+export function besideFiles(files: ProseFiles, file: string): ProseFiles {
+  return {
+    fileOf: (text) => files.fileOf(beside(file, text)),
+    open: files.open,
+    ...(files.picture ? { picture: (src: string) => files.picture!(beside(file, src)) } : {}),
+  }
+}
 
 /**
  * Whether formulas are read in this text (#1038): in an answer they are; the person's own message
@@ -54,12 +87,17 @@ function useLinks(): (text: string) => FlowLink[] {
   const math = useContext(ProseMathContext)
   return (text) =>
     parseInline(text, { math }).flatMap((part): FlowLink[] => {
+      if (part.kind === 'link' && part.file) {
+        const file = files?.fileOf(part.url) ?? null
+        return file
+          ? [{ key: part.url, label: part.text, file: true, open: () => files!.open(file) }]
+          : []
+      }
       if (part.kind === 'link')
         return [{ key: part.url, label: part.text, file: false, open: web(part.url) }]
-      const path = part.kind === 'code' && files ? files.fileOf(part.text) : null
-      return path
-        ? [{ key: path, label: part.text, file: true, open: () => files!.open(path) }]
-        : []
+      if (part.kind !== 'code' || !files) return []
+      const path = files.fileOf(part.text)
+      return path ? [{ key: path, label: part.text, file: true, open: () => files.open(path) }] : []
     })
 }
 
@@ -98,6 +136,10 @@ export function InlineSpans({ text, pressable = true }: { text: string; pressabl
         </InlineCode>
       )
     }
+    if (part.kind === 'image') return <Fragment key={i}>{part.alt || part.src}</Fragment>
+    // A link to a file that is not there (#1048) is its words: nothing to press, nothing to fail.
+    if (part.kind === 'link' && part.file && !links.some((l) => l.key === part.url))
+      return <Fragment key={i}>{part.text}</Fragment>
     if (part.kind === 'link') {
       const press = open(part.url)
       return (
@@ -299,6 +341,8 @@ export function SelectableText({ text, color }: { text: string; color: string })
           >
             {part.text}
           </Text>
+        ) : part.kind === 'image' ? (
+          part.alt
         ) : (
           part.text
         ),

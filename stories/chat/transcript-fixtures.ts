@@ -102,7 +102,7 @@ const RU = {
   fileNote: 'Таблица по категориям, диаграмма и список подписок.',
   fileGone: 'Файл удалён',
   download: 'Скачать',
-  todo: 'План работы',
+  todo: 'Дела',
   todoProgress: '2 из 5',
   todos: [
     'Прочитать выписку и определить столбцы',
@@ -111,7 +111,7 @@ const RU = {
     'Нарисовать круговую диаграмму',
     'Собрать отчёт для печати',
   ],
-  todoStatus: { pending: 'ещё не начато', in_progress: 'выполняется', completed: 'сделано' },
+  todoStatus: { pending: 'ожидает', in_progress: 'в работе', completed: 'сделано' },
   memory: 'Сохранено в память',
   memoryText: 'Отчёты о расходах — таблицей, суммы в рублях без копеек.',
   undo: 'Отменить',
@@ -155,9 +155,9 @@ const RU = {
   model: 'Модель',
   thinkingLevels: 'Размышления',
   tiers: [
-    { id: 'fast', name: 'Быстрая', hint: 'Короткие ответы и простые задачи' },
-    { id: 'optimal', name: 'Оптимальная', hint: 'Повседневная работа с кодом и файлами' },
-    { id: 'strong', name: 'Сильная', hint: 'Сложные задачи и большие проекты' },
+    { id: 'fast', name: 'Сбалансированная', hint: 'Короткие ответы и простые задачи' },
+    { id: 'optimal', name: 'Продвинутая', hint: 'Повседневная работа' },
+    { id: 'strong', name: 'Сильная', hint: 'Сложный код и длинные задачи' },
     { id: 'genius', name: 'Гениальная', hint: 'Самые трудные задачи; лимит расходуется быстрее' },
   ],
   levels: [
@@ -271,7 +271,7 @@ const EN: typeof RU = {
   fileNote: 'A table by category, the chart and the list of subscriptions.',
   fileGone: 'File deleted',
   download: 'Download',
-  todo: 'Work plan',
+  todo: 'To-dos',
   todoProgress: '2 of 5',
   todos: [
     'Read the statement and work out its columns',
@@ -280,7 +280,7 @@ const EN: typeof RU = {
     'Draw the pie chart',
     'Put the printable report together',
   ],
-  todoStatus: { pending: 'not started', in_progress: 'in progress', completed: 'done' },
+  todoStatus: { pending: 'waiting', in_progress: 'in progress', completed: 'done' },
   memory: 'Saved to memory',
   memoryText: 'Spending reports go in a table, amounts in whole dollars.',
   undo: 'Undo',
@@ -324,9 +324,9 @@ const EN: typeof RU = {
   model: 'Model',
   thinkingLevels: 'Thinking',
   tiers: [
-    { id: 'fast', name: 'Fast', hint: 'Short answers and simple tasks' },
-    { id: 'optimal', name: 'Optimal', hint: 'Everyday work with code and files' },
-    { id: 'strong', name: 'Strong', hint: 'Hard tasks and large projects' },
+    { id: 'fast', name: 'Balanced', hint: 'Short answers and simple tasks' },
+    { id: 'optimal', name: 'Advanced', hint: 'Everyday work' },
+    { id: 'strong', name: 'Strong', hint: 'Complex code and long tasks' },
     { id: 'genius', name: 'Genius', hint: 'The hardest tasks; uses your limit faster' },
   ],
   levels: [

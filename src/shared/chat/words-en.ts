@@ -185,7 +185,7 @@ export const wordsEn: Record<keyof typeof wordsRu, string> = {
   'agent.planHint': 'Only reads and drafts a plan',
   // The turn as the web client and the desktop window draw it (#972): its components live
   // in the design system, and so do their words.
-  'card.plan': 'Work plan',
+  'card.plan': 'To-dos',
   'card.planOfMode': 'Plan',
   'card.planProgress': '{done} of {all}',
   'memory.undo': 'Undo',
@@ -208,7 +208,8 @@ export const wordsEn: Record<keyof typeof wordsRu, string> = {
   'msg.user': 'Message actions',
   'todo.completed': 'done',
   'todo.in_progress': 'in progress',
-  'todo.pending': 'not started',
+  'todo.pending': 'waiting',
+  'todo.allDone': 'all done',
   'turn.edit': 'Edit request',
   'turn.failed': 'No answer came.',
   'turn.retry': 'Retry',

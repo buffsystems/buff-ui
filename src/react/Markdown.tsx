@@ -8,6 +8,7 @@ import { selectedSource } from './math-copy.ts'
 import { loadedMath, loadMath } from './math-katex.ts'
 import { useChatPlugins } from './plugin/host.tsx'
 import { PluginFrame } from './plugin/PluginFrame.tsx'
+import { useFileFacts } from './markdown-files.ts'
 import { useWords } from './words.ts'
 
 export interface MarkdownProps {
@@ -28,6 +29,13 @@ export interface MarkdownProps {
   textKey?: string
   /** `false` — formulas are not drawn (#1038): the person's own message is shown as typed. */
   math?: boolean
+  /**
+   * Which of these paths are files that are there (#1048): only those are links — a path to no
+   * file is plain text, never a press that fails. Absent — every path `pathHref` knows is a link.
+   */
+  pathExists?: (paths: string[]) => Promise<ReadonlySet<string>>
+  /** Reads a picture the text names by path (#1047); absent — pictures are not drawn. */
+  readImage?: (path: string) => Promise<Blob>
   className?: string
 }
 
@@ -62,6 +70,8 @@ export function Markdown({
   streaming = false,
   textKey,
   math: draws = true,
+  pathExists,
+  readImage,
   className,
 }: MarkdownProps) {
   const ref = useRef<HTMLDivElement>(null)
@@ -70,6 +80,7 @@ export function Markdown({
   const copy = words.copy
   const hrefOf = useRef(pathHref)
   hrefOf.current = pathHref
+  const files = useFileFacts(pathExists, readImage)
   const plugins = useChatPlugins()
   const [slots, setSlots] = useState<PluginSlot[]>([])
   const [math, setMath] = useState(loadedMath)
@@ -80,9 +91,11 @@ export function Markdown({
     const el = ref.current
     if (!el) return
     const isPlugin = (name: string) => Boolean(plugins && Object.hasOwn(plugins.blocks, name))
+    const href = hrefOf.current
     const html = markdownHtml(source, {
       words: { copy: words.copy, wrap: words.wrap, table: words.table, code: words.code },
-      ...(hrefOf.current ? { pathHref: hrefOf.current } : {}),
+      ...(href ? { pathHref: files.gate(href) } : {}),
+      ...(files.reads ? { picture: files.picture } : {}),
       ...(drawn ? { plugins: isPlugin } : {}),
       ...(draws ? (math ? { math } : {}) : { typed: true }),
     })
@@ -106,6 +119,7 @@ export function Markdown({
     }
     if (!el.hasChildNodes()) {
       el.innerHTML = html
+      files.ask()
       return place()
     }
     const next = el.cloneNode(false) as HTMLDivElement
@@ -133,8 +147,9 @@ export function Markdown({
       },
     })
     place()
+    files.ask()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `drawn` stands for `plugins`
-  }, [source, drawn, math, draws, words.copy, words.wrap, words.table, words.code])
+  }, [source, drawn, math, draws, words.copy, words.wrap, words.table, words.code, files.version])
 
   const copyOut = (e: ClipboardEvent<HTMLDivElement>) => {
     const text = ref.current ? selectedSource(ref.current) : null

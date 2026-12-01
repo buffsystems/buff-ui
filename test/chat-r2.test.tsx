@@ -359,7 +359,7 @@ test('a chip with no room says the level in a word', () => {
   render(
     <TierPicker
       label="Model"
-      tiers={[{ id: 'o', name: 'Optimal', hint: '' }]}
+      tiers={[{ id: 'o', name: 'Advanced', hint: '' }]}
       value="o"
       onChange={() => {}}
       thinkingLabel="Thinking"
@@ -373,7 +373,7 @@ test('a chip with no room says the level in a word', () => {
   expect(short.textContent).toBe('· normal')
   expect(short.getAttribute('aria-hidden')).toBe('true')
   expect(screen.getByRole('button').getAttribute('aria-label')).toBe(
-    'Model: Optimal, normal thinking',
+    'Model: Advanced, normal thinking',
   )
 })
 

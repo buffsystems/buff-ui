@@ -185,7 +185,7 @@ export const wordsRu = {
   'agent.planHint': 'Только читает и составляет план',
   // The turn as the web client and the desktop window draw it (#972): its components live
   // in the design system, and so do their words.
-  'card.plan': 'План работы',
+  'card.plan': 'Дела',
   'card.planOfMode': 'План',
   'card.planProgress': '{done} из {all}',
   'memory.undo': 'Отменить',
@@ -207,8 +207,9 @@ export const wordsRu = {
   'msg.retry': 'Повторить — ответ будет заменён, файлы останутся как есть',
   'msg.user': 'Действия с сообщением',
   'todo.completed': 'сделано',
-  'todo.in_progress': 'выполняется',
-  'todo.pending': 'ещё не начато',
+  'todo.in_progress': 'в работе',
+  'todo.pending': 'ожидает',
+  'todo.allDone': 'всё сделано',
   'turn.edit': 'Изменить запрос',
   'turn.failed': 'Ответ не получен.',
   'turn.retry': 'Повторить',

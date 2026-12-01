@@ -213,7 +213,8 @@ export const TurnView = memo(function TurnView({
   /** Opens this turn's steps in the side panel (where there is room for one beside the chat). */
   onSteps?: (turn: Turn) => void
 }) {
-  const { t, locale, modelName } = useChatHost()
+  const host = useChatHost()
+  const { t, locale, modelName } = host
   const [toggled, setToggled] = useState<boolean | null>(null)
   // The opened list's own state lives with the turn: closed and opened again, it is as it was.
   const [stepsState, setStepsState] = useState<StepsState>(STEPS_CLOSED)
@@ -353,6 +354,12 @@ export const TurnView = memo(function TurnView({
             done: turn.todos.filter((item) => item.status === 'completed').length,
             all: turn.todos.length,
           })}
+          current={
+            (
+              turn.todos.find((item) => item.status === 'in_progress') ??
+              turn.todos.find((item) => item.status === 'pending')
+            )?.content ?? t('todo.allDone')
+          }
           items={turn.todos}
           statusLabels={{
             pending: t('todo.pending'),
@@ -416,6 +423,8 @@ export const TurnView = memo(function TurnView({
               streaming={turn.answer.streaming}
               textKey={turn.answer.id}
               {...(links ? { pathHref: links.textHref, onPath: links.textOpen } : {})}
+              {...(host.fileExists ? { pathExists: host.fileExists } : {})}
+              {...(host.readFile ? { readImage: host.readFile } : {})}
             />
           )}
           {turn.answer?.clipped && !turn.answer.streaming && (

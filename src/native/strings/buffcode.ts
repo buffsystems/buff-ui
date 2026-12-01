@@ -229,6 +229,7 @@ export const S = defineStrings({
   'buffcode.toolInput': { ru: 'Параметры', en: 'Parameters' },
   'buffcode.toolOutput': { ru: 'Результат', en: 'Result' },
   'buffcode.background': { ru: 'Фоновая работа', en: 'Background work' },
+  'buffcode.limitHide': { ru: 'Скрыть предупреждение', en: 'Hide the warning' },
   'buffcode.todos': { ru: 'Дела', en: 'To-dos' },
   'buffcode.todoProgress': { ru: '{done} из {total}', en: '{done} of {total}' },
   'buffcode.todoAllDone': { ru: 'всё сделано', en: 'all done' },

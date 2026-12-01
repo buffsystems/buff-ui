@@ -1,5 +1,5 @@
 /** @jsxRuntime automatic */
-import type { ReactNode } from 'react'
+import { useContext, useMemo, type ReactNode } from 'react'
 import { Image, Pressable, ScrollView, View } from 'react-native'
 import { Button, IconButton } from '../../Button.tsx'
 import { DownloadProgress } from '../../Download.tsx'
@@ -8,6 +8,7 @@ import { EmptyState, Spinner } from '../../Feedback.tsx'
 import { Icon } from '../../Icon.tsx'
 import { AnchoredScroll } from '../../prose-anchors.tsx'
 import { Prose } from '../../Prose.tsx'
+import { besideFiles, ProseFilesContext } from '../../SelectableFlow.tsx'
 import { Text } from '../../Text.tsx'
 import { useLocale, useT, useTheme } from '../../theme.tsx'
 import { isMarkdown, PageOrSource, Source } from './file-source.tsx'
@@ -78,6 +79,11 @@ export function FileViewer({
   const theme = useTheme()
   const c = theme.colors
   const name = path.split('/').pop() ?? path
+  const chatFiles = useContext(ProseFilesContext)
+  const documentFiles = useMemo(
+    () => (chatFiles ? besideFiles(chatFiles, path) : null),
+    [chatFiles, path],
+  )
   // What shows as text — a source, a page, a Markdown document — has a text to copy.
   const text = !notFound && !loading && !preview && !binary && !image
   const body = (): ReactNode => {
@@ -163,7 +169,10 @@ export function FileViewer({
         <PageOrSource
           page={
             <AnchoredScroll contentContainerStyle={{ padding: theme.space(4) }}>
-              <Prose markdown={content} />
+              {/* #1047, #1048: its pictures and links are read from its own folder. */}
+              <ProseFilesContext.Provider value={documentFiles}>
+                <Prose markdown={content} />
+              </ProseFilesContext.Provider>
             </AnchoredScroll>
           }
           content={content}

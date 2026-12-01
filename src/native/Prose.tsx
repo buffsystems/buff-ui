@@ -12,6 +12,7 @@ import {
 import { BlockMath } from './Math.tsx'
 import { useNativePlugins } from './plugin/host.tsx'
 import { NativePluginFrame } from './plugin/PluginFrame.tsx'
+import { Picture } from './Picture.tsx'
 import { ProseAnchorsContext } from './prose-anchors.tsx'
 import {
   InlineSpans,
@@ -144,6 +145,8 @@ function ProseBody({
               <SelectableFlow key={i} blocks={block.blocks} streaming={streaming} />
             )
           }
+          case 'image':
+            return <Picture key={i} src={block.src} alt={block.alt} />
           case 'rule':
             // A thematic break (#948): a hairline in the border's colour, the text's whole width.
             return (

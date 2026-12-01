@@ -1,12 +1,13 @@
 /** @jsxRuntime automatic */
-import { useId, type ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import {
   BookmarkCheck,
-  Check,
-  Circle,
-  CircleDot,
+  ChevronDown,
+  CircleCheck,
+  Clock,
   FileText,
   ListChecks,
+  Play,
   type LucideIcon,
 } from 'lucide-react'
 import { cx } from './cx.ts'
@@ -81,44 +82,68 @@ export interface TodoEntry {
   status: 'pending' | 'in_progress' | 'completed'
 }
 
-const TODO_ICON = { pending: Circle, in_progress: CircleDot, completed: Check } as const
+/** The phone's marks (#1043): done, in work, waiting. */
+const TODO_ICON = { pending: Clock, in_progress: Play, completed: CircleCheck } as const
 
-/** The agent's plan of work (#969): a titled list whose items say done, doing or still to do. */
+/**
+ * The agent's to-do list (#969, #1043): one card in every client, after the phone's — its line
+ * «Дела · 2 из 6 · the current item», then the items by the phone's marks. The line folds and
+ * opens it; open at first in the transcript, folded as the strip over the box.
+ */
 export function TodoCard({
   title,
   progress,
+  current,
   items,
   statusLabels,
+  defaultOpen = true,
+  className,
 }: {
-  /** «План работы» */
+  /** «Дела» */
   title: string
-  /** «2 из 5» */
+  /** «2 из 6» */
   progress?: string
+  /** The item in work, else the next one; «всё сделано» when none is left. */
+  current?: string
   items: TodoEntry[]
   /** Read aloud with each item: its status in words. */
   statusLabels: Record<TodoEntry['status'], string>
+  defaultOpen?: boolean
+  className?: string
 }) {
+  const [open, setOpen] = useState(defaultOpen)
+  const list = useId()
   return (
-    <section className="ui-todo">
-      <header className="ui-todo__header">
-        <ListChecks aria-hidden />
-        <h3 className="ui-todo__title">{title}</h3>
-        {progress && <span className="ui-todo__progress">{progress}</span>}
-      </header>
-      <ul className="ui-todo__list">
-        {items.map((item, i) => {
-          const Icon = TODO_ICON[item.status]
-          return (
-            <li key={i} className={cx('ui-todo__item', `ui-todo__item--${item.status}`)}>
-              <Icon aria-hidden />
-              <span>
-                {item.content}
-                <span className="ui-sr-only"> — {statusLabels[item.status]}</span>
-              </span>
-            </li>
-          )
-        })}
-      </ul>
+    <section className={cx('ui-todo', className)} data-open={open || undefined}>
+      <button
+        type="button"
+        className="ui-todo__toggle"
+        aria-expanded={open}
+        aria-controls={open ? list : undefined}
+        onClick={() => setOpen(!open)}
+      >
+        <ListChecks aria-hidden className="ui-todo__mark" />
+        <span className="ui-todo__line">
+          {[title, progress, current].filter(Boolean).join(' · ')}
+        </span>
+        <ChevronDown aria-hidden className="ui-todo__chevron" />
+      </button>
+      {open && (
+        <ul id={list} className="ui-todo__list">
+          {items.map((item, i) => {
+            const Icon = TODO_ICON[item.status]
+            return (
+              <li key={i} className={cx('ui-todo__item', `ui-todo__item--${item.status}`)}>
+                <Icon aria-hidden />
+                <span>
+                  {item.content}
+                  <span className="ui-sr-only"> — {statusLabels[item.status]}</span>
+                </span>
+              </li>
+            )
+          })}
+        </ul>
+      )}
     </section>
   )
 }

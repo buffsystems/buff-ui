@@ -203,6 +203,21 @@
     overflow-wrap: normal;
   }
 
+  /* A picture the text names (#1047): as wide as the column at most; a quiet place while read. */
+  .ui-md-picture {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin: 0.5rem 0;
+    border-radius: var(--radius-sm);
+  }
+  .ui-md-picture--wait {
+    width: 12rem;
+    max-width: 100%;
+    height: 6rem;
+    background-color: var(--muted);
+  }
+
   .ui-prose a.ui-path {
     text-decoration: none;
   }

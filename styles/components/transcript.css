@@ -11,7 +11,7 @@
     .ui-step-detail > p.__label + pre.__text;   .ui-thought > __head(__icon + __title + __toggle) + __text(--peek);   .ui-activity__live > p.ui-activity__progress + .ui-thought
     .ui-file-card(--missing) > .__main (> __icon + __text > __name + __meta + __note) + .__actions
     ul.ui-pictures(--end) > li.ui-picture > (a|button).__open (> img.__img(--small) | .__blank) + .__bar (> __name + __actions);   img.ui-picture-whole
-    section.ui-todo > header.__header (> h3.__title + __progress) + ul.__list > li.__item.__item--pending|in_progress|completed
+    section.ui-todo[data-open] > button.__toggle (> __mark + __line + __chevron) + ul.__list > li.__item.__item--pending|in_progress|completed
     .ui-memory-chip > __icon + p.__text (> __label);   .ui-notice-row > __icon + p.__text
     .ui-turn-status.ui-turn-status--stopped|failed > .__row > __icon + p.__label + .__actions
     form.ui-form-dock > .__body (> h2.__title + .__lead + fields) + .__footer (> p.__problem + buttons)
@@ -865,10 +865,59 @@
     object-fit: contain;
   }
 
+  /* The to-do card (#1043): the phone's — a muted card, its line, the items by the phone's marks. */
   .ui-todo {
     align-self: stretch;
-    max-width: 32rem;
     border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background-color: var(--muted);
+    padding: 0.75rem;
+  }
+  .ui-todo__toggle {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    border: 0;
+    border-radius: 0.25rem;
+    background: none;
+    padding: 0;
+    color: var(--fg-2);
+    font: inherit;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    font-weight: 500;
+    text-align: start;
+    cursor: pointer;
+  }
+  .ui-todo__toggle:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  .ui-todo__mark,
+  .ui-todo__chevron {
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+    color: var(--muted-foreground);
+  }
+  .ui-todo__line {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ui-todo__chevron {
+    transition: transform 150ms ease;
+  }
+  .ui-todo:not([data-open]) .ui-todo__chevron {
+    transform: rotate(-90deg);
+  }
+  /* The plan card keeps its own frame; it shares the header with the to-do card. */
+  .ui-plan-card {
     border-radius: var(--radius-lg);
     background-color: var(--card);
     padding: 0.75rem 1rem;
@@ -892,12 +941,6 @@
     line-height: 1.25rem;
     font-weight: 600;
     color: var(--foreground);
-  }
-  .ui-todo__progress {
-    flex: none;
-    font-size: 0.8125rem;
-    font-variant-numeric: tabular-nums;
-    color: var(--muted-foreground);
   }
   /* A plan is read whole: as wide as the column; a long one scrolls inside past half a window. */
   .ui-plan-card {
@@ -952,7 +995,7 @@
   .ui-todo__list {
     display: flex;
     flex-direction: column;
-    gap: 0.125rem;
+    gap: 0.5rem;
     margin: 0.5rem 0 0;
     padding: 0;
     list-style: none;
@@ -961,9 +1004,9 @@
     display: flex;
     align-items: flex-start;
     gap: 0.5rem;
-    padding: 0.1875rem 0;
     font-size: 0.875rem;
     line-height: 1.25rem;
+    color: var(--foreground);
     overflow-wrap: anywhere;
   }
   .ui-todo__item svg {
@@ -973,20 +1016,24 @@
     margin-top: 0.125rem;
     color: var(--muted-foreground);
   }
-  .ui-todo__item--pending {
-    color: var(--fg-2);
-  }
-  .ui-todo__item--in_progress {
-    font-weight: 500;
+  /* Waiting: the text as it reads, the clock muted. */
+  .ui-todo__item--pending svg {
+    color: var(--muted-foreground);
   }
   .ui-todo__item--in_progress svg {
     color: var(--primary);
   }
   .ui-todo__item--completed {
     color: var(--muted-foreground);
+    text-decoration: line-through;
   }
   .ui-todo__item--completed svg {
     color: var(--success);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ui-todo__chevron {
+      transition: none;
+    }
   }
 
   .ui-memory-chip {
@@ -1195,6 +1242,16 @@
 @media (pointer: coarse) {
   button.ui-step__row {
     min-height: 2.75rem;
+  }
+  /* A thought's head is a full target under a finger. */
+  .ui-thought__head {
+    min-height: 2.75rem;
+  }
+  /* The to-do line (#1043) is a full target; it reaches into the card's padding, so the card
+     keeps its size. */
+  .ui-todo__toggle {
+    min-height: 2.75rem;
+    margin-block: -0.75rem;
   }
   /* Small buttons among the messages («undo», «retry», «expand all») are full targets. */
   .ui-chat .ui-btn--sm:not(.ui-btn--icon) {

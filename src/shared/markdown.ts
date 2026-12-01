@@ -22,11 +22,13 @@ export type Block =
    */
   /** `indent` — it stands inside a list item (#1038). */
   | { kind: 'math'; tex: string; source: string; open?: true; indent?: true }
+  /** A picture on its own line (#1047): a file of the machine (`src` as written) or a web address. */
+  | { kind: 'image'; alt: string; src: string }
 
 /** The lengths of a cell's lines as they read: no marks, a link by its words (#977). */
 const visibleLines = (cell: string): number[] =>
   parseInline(cell)
-    .map((part) => part.text)
+    .map((part) => (part.kind === 'image' ? part.alt : part.text))
     .join('')
     .split('\n')
     .map((line) => line.length)
@@ -167,7 +169,11 @@ export function parseMarkdown(source: string, { math = true }: MarkdownRead = {}
     )
       paragraph.push(lines[i++].trim())
     const text = paragraph.join(' ')
-    blocks.push(...(math ? paragraphBlocks(text) : [{ kind: 'paragraph' as const, text }]))
+    const pictures = picturesOnly(text, (part) =>
+      math ? paragraphBlocks(part) : [{ kind: 'paragraph' as const, text: part }],
+    )
+    if (pictures) blocks.push(...pictures)
+    else blocks.push(...(math ? paragraphBlocks(text) : [{ kind: 'paragraph' as const, text }]))
   }
   return blocks
 }
@@ -312,12 +318,19 @@ function readList(lines: readonly string[], i: number): { block: Block; next: nu
  */
 export type Inline =
   | { kind: 'text' | 'bold' | 'italic' | 'strike' | 'code'; text: string }
-  | { kind: 'link'; text: string; url: string }
+  /** `file` — the address has no scheme (#1048): it names a file, opened only where it exists. */
+  | { kind: 'link'; text: string; url: string; file?: true }
+  /** A picture inside running text (#1047): shown by its name there; alone on a line, a block. */
+  | { kind: 'image'; alt: string; src: string }
   | { kind: 'math'; text: string; display: boolean; source: string }
 
 // A link is a web or mail address, or a heading of the same text (`#anchor`, #1001): what a model
 // wrote must never open another app's scheme.
 const URL = String.raw`(?:https?:\/\/|mailto:|#)[^\s<>()\]]+`
+/** An address with no scheme of its own (#1048): a file's path. */
+const PATH = String.raw`(?![a-zA-Z][a-zA-Z0-9+.-]*:)[^\s<>()]+`
+/** A picture's source (#1047): a web page or a file — never another app's scheme. */
+const SRC = String.raw`(?:https:\/\/[^\s<>()]+|${PATH})`
 /** Emphasis by `mark`: no space just inside the marks, no mark in the text. */
 const emphasis = (mark: string, one: string): string =>
   String.raw`${mark}[^\s${one}](?:[^${one}\n]*[^\s${one}])?${mark}`
@@ -329,12 +342,38 @@ const INLINE = new RegExp(
     emphasis('~~', '~'),
     emphasis(String.raw`\*`, '*'),
     emphasis('_', '_'),
-    String.raw`\[[^\]\n]+\]\(${URL}\)`,
+    String.raw`!\[[^\]\n]*\]\(${SRC}\)`,
+    String.raw`\[[^\]\n]+\]\((?:${URL}|${PATH})\)`,
     String.raw`https?:\/\/[^\s<>()\]]*[^\s<>()\].,;:!?'"»]`,
   ].join('|'),
   'g',
 )
 const NAMED = new RegExp(String.raw`^\[([^\]\n]+)\]\((${URL})\)$`)
+const FILE_LINK = new RegExp(String.raw`^\[([^\]\n]+)\]\((${PATH})\)$`)
+const PICTURE = new RegExp(String.raw`^!\[([^\]\n]*)\]\((${SRC})\)$`)
+
+/**
+ * A paragraph with pictures (#1047): its words and its pictures in order, a picture a block of its
+ * own; null — it has none.
+ */
+function picturesOnly(text: string, toBlocks: (part: string) => Block[]): Block[] | null {
+  const re = new RegExp(String.raw`!\[([^\]\n]*)\]\((${SRC})\)`, 'g')
+  const found = [...text.matchAll(re)]
+  if (!found.length) return null
+  const out: Block[] = []
+  let at = 0
+  const words = (to: number) => {
+    const part = text.slice(at, to).trim()
+    if (part) out.push(...toBlocks(part))
+  }
+  for (const m of found) {
+    words(m.index)
+    out.push({ kind: 'image', alt: m[1]!, src: m[2]! })
+    at = m.index + m[0].length
+  }
+  words(text.length)
+  return out
+}
 
 const BARE = new RegExp(String.raw`(https?:\/\/[^\s<>()\]]*[^\s<>()\].,;:!?'"»])`, 'g')
 
@@ -364,8 +403,12 @@ function piece(part: string, before: string, after: string): Inline | null {
   if (part.startsWith('**') && part.endsWith('**') && part.length > 4)
     return { kind: 'bold', text: part.slice(2, -2) }
   if (part.startsWith('`')) return { kind: 'code', text: part.slice(1, -1) }
+  const picture = PICTURE.exec(part)
+  if (picture) return { kind: 'image', alt: picture[1]!, src: picture[2]! }
   const named = NAMED.exec(part)
   if (named) return { kind: 'link', text: named[1]!, url: named[2]! }
+  const file = FILE_LINK.exec(part)
+  if (file) return { kind: 'link', text: file[1]!, url: file[2]!, file: true }
   if (/^https?:\/\//.test(part)) return { kind: 'link', text: part, url: part }
   if (part.startsWith('~~')) return { kind: 'strike', text: part.slice(2, -2) }
   const mark = part[0]!

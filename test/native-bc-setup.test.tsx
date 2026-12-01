@@ -158,11 +158,11 @@ test('a model without a provider to name — a cloud machine’s tier — shows 
         install={machine}
         status={online}
         project={project}
-        model={{ id: 'gw/fast', name: 'Быстрая' }}
+        model={{ id: 'gw/fast', name: 'Сбалансированная' }}
       />,
     ),
   )
-  expect(screen.getByText('Быстрая')).toBeTruthy()
+  expect(screen.getByText('Сбалансированная')).toBeTruthy()
   unmount()
   render(
     wrap(

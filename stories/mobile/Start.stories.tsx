@@ -102,7 +102,7 @@ const guest = (installs: Install[], value = '') => (
   <StartScreen guest installs={installs} value={value} target={BUFF} onSignIn={() => {}} />
 )
 const buffChoices = [
-  { id: 'model', label: 'Оптимальная', icon: 'brain' as const },
+  { id: 'model', label: 'Продвинутая', icon: 'brain' as const },
   { id: 'variant', label: 'Обычное мышление' },
   { id: 'work', label: 'Работа' },
 ]

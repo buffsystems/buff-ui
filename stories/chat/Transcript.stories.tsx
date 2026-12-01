@@ -56,6 +56,7 @@ function Conversation() {
           <TodoCard
             title={t.todo}
             progress={t.todoProgress}
+            current={t.todos[2]}
             statusLabels={t.todoStatus}
             items={t.todos.map((content, i) => ({
               content,

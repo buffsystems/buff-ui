@@ -250,7 +250,7 @@ export const MachineNewSession: Story = {
       install={live}
       status={live.status}
       project={projects[0]}
-      model={{ ...models[0]!, name: 'Оптимальная' }}
+      model={{ ...models[0]!, name: 'Продвинутая' }}
       work="work"
       onWork={() => {}}
     />

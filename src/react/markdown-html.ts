@@ -4,7 +4,8 @@
 //   - a table sits in `div.ui-table-scroll`, a box that scrolls by itself;
 //   - a path in backticks is `a.ui-path[data-md-path]` when `pathHref` knows where it leads;
 //   - a formula is `.ui-math[data-md-math]` (#1029, markdown-math.ts), drawn by `math`.
-// Pictures by address are not rendered: an answer must not make the browser call a stranger.
+// Pictures are drawn only where the app asks (`picture`, #1047): a file as the app read it, a
+// web picture by its https address; otherwise what a picture names is shown instead.
 import MarkdownIt from 'markdown-it'
 import hljs from 'highlight.js/lib/common'
 import { headingAnchors } from '../shared/markdown.ts'
@@ -34,6 +35,12 @@ export interface MarkdownOptions {
   math?: MathRenderer
   /** The text is shown as typed (#1038, the person's own message): formulas stay their source. */
   typed?: boolean
+  /**
+   * Pictures are drawn (#1047): a web one by its https address, a file by what this answers for
+   * its path — an address to load; undefined — still being read (a quiet place for it); null —
+   * not there (its path, as without this option).
+   */
+  picture?: (path: string) => string | null | undefined
 }
 
 interface Env {
@@ -72,6 +79,17 @@ md.renderer.rules.image = (tokens, idx, _options, env: Env) => {
   const token = tokens[idx]!
   const src = token.attrGet('src') ?? ''
   const alt = token.content
+  const picture = env.options!.picture
+  if (picture && /^https:\/\//i.test(src))
+    return `<img class="ui-md-picture" src="${esc(src)}" alt="${esc(alt)}" loading="lazy" referrerpolicy="no-referrer">`
+  if (picture && !/^[a-z][a-z0-9+.-]*:/i.test(src)) {
+    const path = readable(src)
+    const url = picture(path)
+    if (url === undefined)
+      return `<span class="ui-md-picture ui-md-picture--wait" role="img" aria-label="${esc(alt || path)}"></span>`
+    if (url !== null)
+      return `<img class="ui-md-picture" src="${esc(url)}" alt="${esc(alt)}" data-md-image="${esc(path)}">`
+  }
   if (/^https?:/i.test(src))
     return `<a href="${esc(src)}" target="_blank" rel="noopener noreferrer">${esc(alt || src)}</a>`
   const path = readable(src.replace(/^[a-z][a-z0-9+.-]*:(?=\/)/i, ''))

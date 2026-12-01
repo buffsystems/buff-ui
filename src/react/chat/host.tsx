@@ -12,6 +12,11 @@ export interface ChatHost {
   /** The bytes of a file of the chat; absent — files are named and not shown or saved. */
   readFile?: (path: string) => Promise<Blob>
   /**
+   * Which of these paths, as an answer writes them, are files of the chat's folder that are there
+   * (#1048): only those are links. Absent — every path the app knows is a link.
+   */
+  fileExists?: (paths: string[]) => Promise<ReadonlySet<string>>
+  /**
    * A picture of the chat made small (#1033): what its tile shows. Asked every time a tile comes
    * on screen and whenever `picturesStamp` changes, so the host answers with the file as it is
    * now — a picture rewritten since is never shown as it was. Rejects when there is nothing to

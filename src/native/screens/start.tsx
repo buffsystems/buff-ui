@@ -45,7 +45,7 @@ export interface StartChoice {
   id: string
   label: string
   icon?: IconName
-  /** What a screen reader says: the choice's name with its value («Модель: Оптимальная»). */
+  /** What a screen reader says: the choice's name with its value («Модель: Продвинутая»). */
   accessibilityLabel?: string
   /** Not to be picked now: the list has not come (a computer still connecting). */
   disabled?: boolean

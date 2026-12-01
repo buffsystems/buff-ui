@@ -77,7 +77,7 @@ export type {
   NativePluginsHost,
 } from './plugin/host.tsx'
 export { NativePluginFrame } from './plugin/PluginFrame.tsx'
-export { ProseFilesContext, type ProseFiles } from './SelectableFlow.tsx'
+export { besideFiles, ProseFilesContext, type ProseFiles } from './SelectableFlow.tsx'
 export { MessageActions } from './MessageActions.tsx'
 export { headingAnchors, headingSlug, parseMarkdown } from './markdown.ts'
 export { AnchoredScroll, ProseAnchorsContext, type ProseAnchors } from './prose-anchors.tsx'
