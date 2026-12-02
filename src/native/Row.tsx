@@ -2,6 +2,7 @@
 import type { ReactNode } from 'react'
 import { notePressed } from './opener.ts'
 import { Pressable, View } from 'react-native'
+import { StatusDot, toneColors, type Tone } from './Badge.tsx'
 import { Icon } from './Icon.tsx'
 import type { IconName } from './icons.ts'
 import { Text } from './Text.tsx'
@@ -22,6 +23,7 @@ export function Row({
   marked,
   titleEnd,
   subtitleTone = 'muted',
+  subtitleState,
   top = false,
   trailing,
   actions,
@@ -48,6 +50,11 @@ export function Row({
   titleEnd?: ReactNode
   /** `fg2`: the subtitle is what the row is listed for (a found fragment), not a side note. */
   subtitleTone?: 'muted' | 'fg2'
+  /**
+   * The subtitle is a state (#1066) — «на связи», «не в сети»: said in colour too, a dot of the
+   * state's tone before the words and the words in that tone.
+   */
+  subtitleState?: Tone
   /** The icon stands by the first line, not the row's middle: a row of three lines. */
   top?: boolean
   trailing?: ReactNode
@@ -114,7 +121,19 @@ export function Row({
             </Text>
             {titleEnd && <View style={{ paddingTop: 3 }}>{titleEnd}</View>}
           </View>
-          {subtitle && (
+          {subtitle && subtitleState && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <StatusDot tone={subtitleState} />
+              <Text
+                variant="caption"
+                numberOfLines={subtitleLines}
+                style={{ flexShrink: 1, color: toneColors(theme, subtitleState).dot }}
+              >
+                {subtitle}
+              </Text>
+            </View>
+          )}
+          {subtitle && !subtitleState && (
             <Text
               variant="caption"
               tone={subtitleTone}
@@ -172,6 +191,9 @@ export function Row({
   const said = [subtitle, footnote].filter(Boolean).join(', ')
   const press = (
     <Pressable
+      // A value that goes away takes a new element (#1055): Android keeps saying the old one —
+      // «Установки: 1, Установок нет» — when the value is only dropped from a mounted view.
+      key={said ? 'valued' : 'plain'}
       accessibilityRole="button"
       accessibilityLabel={label ?? title}
       // The press is one element to a screen reader, and what is drawn inside it is not read by

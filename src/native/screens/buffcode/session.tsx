@@ -1,11 +1,18 @@
 /** @jsxRuntime automatic */
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Animated, ScrollView, View, type LayoutChangeEvent } from 'react-native'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import {
+  Animated,
+  View,
+  type LayoutChangeEvent,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from 'react-native'
 import { Button, IconButton } from '../../Button.tsx'
 import { useKeyboardShown } from '../../keyboard.ts'
 import { OwnChange, useFollowEnd } from '../../follow-end.ts'
 import { NATIVE_DRIVER } from '../../motion.ts'
 import { useNearTop } from '../../near-top.ts'
+import { StickyScroll } from '../../sticky-scroll.ts'
 import { ConfirmSheet } from '../../Sheet.tsx'
 import type { Attachment, Install, InstallStatus } from '../../model.ts'
 import type { Download } from '../../download.ts'
@@ -267,6 +274,13 @@ export function SessionScreen(p: SessionScreenProps) {
   // The timeline opens at the latest message, keeps up with the agent while the reader is at the
   // bottom (#703) and offers a way back to it once scrolled up.
   const follow = useFollowEnd(p.initialScroll === 'top' || p.focusItem ? 'top' : 'end')
+  // Where the chat is scrolled to, for a helper card's head that sticks at its top (#1057).
+  const scrollY = useRef(new Animated.Value(0)).current
+  const [laidOut, setLaidOut] = useState(0)
+  const sticky = useMemo(
+    () => ({ y: scrollY, content: () => follow.ref.current?.getInnerViewRef?.(), laidOut }),
+    [scrollY, follow.ref, laidOut],
+  )
   // A chat opened from a found place (C2-04) shows that message, once it is in the list.
   const focusAt = p.focusItem
     ? p.items.findIndex((i) => i.id === p.focusItem || i.id.startsWith(`${p.focusItem}:`))
@@ -373,7 +387,7 @@ export function SessionScreen(p: SessionScreenProps) {
     return (
       <View style={{ flex: 1 }}>
         <View style={{ flex: 1 }}>
-          <ScrollView
+          <Animated.ScrollView
             ref={follow.ref}
             style={{ flex: 1 }}
             contentContainerStyle={{ padding: t.space(4), gap: t.space(4) }}
@@ -381,16 +395,28 @@ export function SessionScreen(p: SessionScreenProps) {
             // still acts at once.
             keyboardDismissMode="on-drag"
             keyboardShouldPersistTaps="handled"
-            scrollEventThrottle={100}
-            onScroll={(e) => {
-              follow.onScroll(e)
-              top.onScroll(e)
-            }}
+            // Every frame: a helper card's head follows the scroll without lagging (#1057).
+            scrollEventThrottle={16}
+            // The offset drives a helper card's sticky head on the native side (#1057); the
+            // handlers still read the scroll as they did.
+            onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
+              useNativeDriver: NATIVE_DRIVER,
+              listener: (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+                follow.onScroll(e)
+                top.onScroll(e)
+              },
+            })}
+            // The scroll's last place, which a throttled event may have left out.
+            onScrollEndDrag={(e) => scrollY.setValue(e.nativeEvent.contentOffset.y)}
+            onMomentumScrollEnd={(e) => scrollY.setValue(e.nativeEvent.contentOffset.y)}
             onScrollBeginDrag={() => {
               follow.onScrollBeginDrag()
               top.onScrollBeginDrag()
             }}
-            onContentSizeChange={follow.onContentSizeChange}
+            onContentSizeChange={(width, height) => {
+              follow.onContentSizeChange(width, height)
+              setLaidOut((n) => n + 1)
+            }}
             onLayout={follow.onLayout}
             // An earlier page lands above: the message being read stays where it was (#766).
             maintainVisibleContentPosition={{ minIndexForVisible: 1 }}
@@ -406,68 +432,70 @@ export function SessionScreen(p: SessionScreenProps) {
                 {tr('buffcode.older')}
               </Button>
             )}
-            <OwnChange.Provider value={follow.own}>
-              {/* Every row sits in a View of its own, so the row a found message is shown by is
+            <StickyScroll.Provider value={sticky}>
+              <OwnChange.Provider value={follow.own}>
+                {/* Every row sits in a View of its own, so the row a found message is shown by is
                   not re-created when it is found — what was opened in it stays open (C5-07). */}
-              {p.items.map((item, i) => (
-                <View
-                  key={item.id}
-                  {...(i === focusAt
-                    ? {
-                        onLayout: (e: LayoutChangeEvent) => {
-                          if (placed.current) return
-                          placed.current = true
-                          mark.setValue(1)
-                          // The reader already took the list in hand while pages were read
-                          // (C4-04): the place is theirs. The mark stays on the row, so coming
-                          // to it they see what was found.
-                          // …and the strip offers the way to it (C7-05): said in words, for a
-                          // screen reader too, not by colour alone.
-                          if (follow.inHand()) return setFoundAt(e.nativeEvent.layout.y)
-                          follow.goTo(e.nativeEvent.layout.y)
-                          Animated.timing(mark, {
-                            toValue: 0,
-                            duration: 1800,
-                            delay: 600,
-                            useNativeDriver: NATIVE_DRIVER,
-                          }).start()
-                        },
-                      }
-                    : {})}
-                >
-                  {i === focusAt && (
-                    <Animated.View
-                      pointerEvents="none"
-                      style={{
-                        position: 'absolute',
-                        top: -t.space(2),
-                        right: -t.space(2),
-                        bottom: -t.space(2),
-                        left: -t.space(2),
-                        borderRadius: t.radius.md,
-                        backgroundColor: t.colors.brandSoft,
-                        opacity: mark,
-                      }}
-                    />
-                  )}
-                  {part(item)}
-                </View>
-              ))}
-              {/* Under the turn, where the reading of a stopped answer ends — not over it. */}
-              {retried && (
-                <View style={{ alignItems: 'flex-start' }}>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    leadingIcon="refreshCw"
-                    onPress={() => (follow.sent(), p.onRetry?.(retried.id))}
+                {p.items.map((item, i) => (
+                  <View
+                    key={item.id}
+                    {...(i === focusAt
+                      ? {
+                          onLayout: (e: LayoutChangeEvent) => {
+                            if (placed.current) return
+                            placed.current = true
+                            mark.setValue(1)
+                            // The reader already took the list in hand while pages were read
+                            // (C4-04): the place is theirs. The mark stays on the row, so coming
+                            // to it they see what was found.
+                            // …and the strip offers the way to it (C7-05): said in words, for a
+                            // screen reader too, not by colour alone.
+                            if (follow.inHand()) return setFoundAt(e.nativeEvent.layout.y)
+                            follow.goTo(e.nativeEvent.layout.y)
+                            Animated.timing(mark, {
+                              toValue: 0,
+                              duration: 1800,
+                              delay: 600,
+                              useNativeDriver: NATIVE_DRIVER,
+                            }).start()
+                          },
+                        }
+                      : {})}
                   >
-                    {tr('common.retry')}
-                  </Button>
-                </View>
-              )}
-            </OwnChange.Provider>
-          </ScrollView>
+                    {i === focusAt && (
+                      <Animated.View
+                        pointerEvents="none"
+                        style={{
+                          position: 'absolute',
+                          top: -t.space(2),
+                          right: -t.space(2),
+                          bottom: -t.space(2),
+                          left: -t.space(2),
+                          borderRadius: t.radius.md,
+                          backgroundColor: t.colors.brandSoft,
+                          opacity: mark,
+                        }}
+                      />
+                    )}
+                    {part(item)}
+                  </View>
+                ))}
+                {/* Under the turn, where the reading of a stopped answer ends — not over it. */}
+                {retried && (
+                  <View style={{ alignItems: 'flex-start' }}>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      leadingIcon="refreshCw"
+                      onPress={() => (follow.sent(), p.onRetry?.(retried.id))}
+                    >
+                      {tr('common.retry')}
+                    </Button>
+                  </View>
+                )}
+              </OwnChange.Provider>
+            </StickyScroll.Provider>
+          </Animated.ScrollView>
           {foundAt !== null ? (
             <JumpToLatest
               found
@@ -644,12 +672,9 @@ export function SessionScreen(p: SessionScreenProps) {
       install={p.install}
       status={p.status}
       title={p.session.title}
-      // A cloud machine's folder goes by its Linux user's name: «user» says nothing (IA-08).
-      subtitle={
-        p.install.cloud || !p.project.name
-          ? p.install.name
-          : `${p.project.name} · ${p.install.name}`
-      }
+      // #1066: the chat's place is read over it on every client — its project, then the machine.
+      // A chat outside projects (the host gives no project name) names the machine alone.
+      subtitle={p.project.name ? `${p.project.name} · ${p.install.name}` : p.install.name}
       onBack={p.onBack}
       onMenu={p.onMenu}
       onRepair={p.onRepair}

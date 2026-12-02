@@ -1,6 +1,12 @@
 // The showcase's icon set: lucide-react under the names `@buff/ui/native` asks for. The app
 // builds the same map from lucide-react-native.
 import {
+  SquarePen,
+  Pin,
+  PanelLeftClose,
+  GalleryVerticalEnd,
+  CircleUser,
+  CalendarClock,
   AlertTriangle,
   AppWindow,
   Archive,
@@ -183,6 +189,12 @@ export const storyIcons: IconSet = {
   wifiOff: WifiOff,
   workflow: Workflow,
   wrench: Wrench,
+  squarePen: SquarePen,
+  pin: Pin,
+  panelLeftClose: PanelLeftClose,
+  galleryVerticalEnd: GalleryVerticalEnd,
+  circleUser: CircleUser,
+  calendarClock: CalendarClock,
   x: X,
   zap: Zap,
 }

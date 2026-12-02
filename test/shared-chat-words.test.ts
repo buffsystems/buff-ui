@@ -76,7 +76,7 @@ describe('the summary line', () => {
     assert.equal(summaryLine(turn({ steps: 1 }), 0, en, 'en'), 'Worked for 21s · 1 step')
   })
   it('done, reasoning only: the reasoning’s own time when the engine sent it', () => {
-    const thought = { kind: 'thought' as const, id: 'r', text: '…', ms: 6_000 }
+    const thought = { kind: 'thought' as const, id: 'r', message: 'm1', text: '…', ms: 6_000 }
     const only = turn({ steps: 0, entries: [thought], thoughtMs: 6_000 })
     assert.equal(summaryLine(only, 0, ru, 'ru'), 'Думал 6 с')
     assert.equal(summaryLine(only, 0, en, 'en'), 'Thought for 6s')
@@ -103,7 +103,10 @@ describe('the summary line', () => {
     assert.equal(summaryLine(between, 9_000, ru, 'ru'), 'Прочитал файл · 0:09')
     const drawing = turn({ ...base, entries: [step({ family: 'draw', status: 'running' })] })
     assert.equal(summaryLine(drawing, 9_000, ru, 'ru'), 'Рисует картинку · 0:09')
-    const thinking = turn({ ...base, entries: [{ kind: 'thought', id: 'r', text: '…' }] })
+    const thinking = turn({
+      ...base,
+      entries: [{ kind: 'thought', id: 'r', message: 'm1', text: '…' }],
+    })
     assert.equal(summaryLine(thinking, 9_000, ru, 'ru'), 'Думает · 0:09')
     const writing = turn({
       ...base,

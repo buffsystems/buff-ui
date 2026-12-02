@@ -32,6 +32,7 @@ import {
 } from '../Activity.tsx'
 import { Button } from '../Button.tsx'
 import { IconButton } from '../IconButton.tsx'
+import { Markdown } from '../Markdown.tsx'
 import { Tooltip } from '../Tooltip.tsx'
 import { useChatHost } from './host.tsx'
 import { ShowWhole } from './ShowWhole.tsx'
@@ -50,8 +51,10 @@ import {
 import {
   groupLabel,
   noteLine,
+  plainText,
   plural,
   span,
+  stepDetails,
   stepsNote,
   stepWords,
 } from '../../shared/chat/index.ts'
@@ -74,12 +77,14 @@ export const FAMILY_ICON: Record<StepFamily, LucideIcon> = {
   other: Wrench,
 }
 
-function StepRow({ step, density, detailed }: { step: Step; density: Density; detailed: boolean }) {
+/** One step as a row that opens to what it took and gave: the same row wherever steps are shown. */
+export function StepRow({ step, density }: { step: Step; density: Density }) {
   const { t } = useChatHost()
   const [open, setOpen] = useState(false)
   const verbose = showsDetails(density)
   const words = stepWords(step, t, verbose)
-  const details = (verbose || detailed) && Boolean(step.input || step.output || step.error)
+  // Every step opens to what it took and gave (#1064), in every view — as on the phone.
+  const details = stepDetails(step, t)
   const target = words.target ? targetParts(words.target) : undefined
   return (
     <ActivityStep
@@ -91,26 +96,20 @@ function StepRow({ step, density, detailed }: { step: Step; density: Density; de
       duration={step.ms !== undefined ? span(step.ms, t) : undefined}
       status={step.status}
       statusLabel={t(step.status === 'error' ? 'act.stepFailed' : 'act.stepRunning')}
-      {...(details ? { open, onOpenChange: setOpen } : {})}
+      {...(details.length > 0 || step.clipped ? { open, onOpenChange: setOpen } : {})}
     >
-      {step.input && <StepDetail label={t('act.input')}>{step.input}</StepDetail>}
-      {step.output && <StepDetail label={t('act.output')}>{step.output}</StepDetail>}
-      {step.error && <StepDetail label={t('act.error')}>{step.error}</StepDetail>}
+      {details.map((detail) => (
+        <StepDetail key={detail.label} label={detail.label}>
+          {detail.text}
+        </StepDetail>
+      ))}
       {step.clipped && <ShowWhole message={step.message} />}
     </ActivityStep>
   )
 }
 
-function EntryRow({
-  entry,
-  density,
-  detailed,
-}: {
-  entry: Entry
-  density: Density
-  detailed: boolean
-}) {
-  if (entry.kind === 'step') return <StepRow step={entry} density={density} detailed={detailed} />
+function EntryRow({ entry, density }: { entry: Entry; density: Density }) {
+  if (entry.kind === 'step') return <StepRow step={entry} density={density} />
   if (entry.kind === 'note')
     return <ActivityStep icon={MessageSquareText} verb={noteLine(entry.text)} wrap />
   return <Thought thought={entry} density={density} as="li" />
@@ -119,13 +118,11 @@ function EntryRow({
 function GroupRow({
   group,
   density,
-  detailed,
   open,
   onOpenChange,
 }: {
   group: StepGroup
   density: Density
-  detailed: boolean
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
@@ -139,7 +136,7 @@ function GroupRow({
       onOpenChange={onOpenChange}
     >
       {group.steps.map((step) => (
-        <StepRow key={step.id} step={step} density={density} detailed={detailed} />
+        <StepRow key={step.id} step={step} density={density} />
       ))}
     </ActivityGroup>
   )
@@ -231,7 +228,6 @@ export function StepsView({
         key={entry.id}
         group={entry}
         density={density}
-        detailed={detailed}
         open={state.opened.has(entry.id)}
         onOpenChange={(open) =>
           setState((have) => {
@@ -243,7 +239,7 @@ export function StepsView({
         }
       />
     ) : (
-      <EntryRow key={entry.id} entry={entry} density={density} detailed={detailed} />
+      <EntryRow key={entry.id} entry={entry} density={density} />
     )
   return (
     <ActivityList label={t('act.list')} note={note}>
@@ -285,12 +281,15 @@ export function Thought({
   return (
     <ThoughtPeek
       title={title}
-      text={thought.text}
+      // The window shows plain words (#1064); opened whole, the text is as the model formatted it.
+      text={plainText(thought.text)}
       streaming={!!thought.streaming}
       expandLabel={t('act.thoughtExpand')}
       collapseLabel={t('act.thoughtCollapse')}
       defaultOpen={showsReasoning(density)}
       {...(as ? { as } : {})}
-    />
+    >
+      <Markdown source={thought.text} streaming={!!thought.streaming} />
+    </ThoughtPeek>
   )
 }

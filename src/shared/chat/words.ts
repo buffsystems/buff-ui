@@ -228,6 +228,54 @@ export function summaryLine(turn: Turn, now: number, t: Translate, locale: Local
   }
 }
 
+/**
+ * What a part of the work amounts to (#1064), as the window counts it: how many rounds the model
+ * took («3 шага»), how many actions it made in them («5 действий»), and of which kinds, each
+ * named once in the order it first came («Чтение, Поиск»). Every client shows the same badges
+ * from here; a part with no actions has none.
+ */
+export interface WorkBadges {
+  /** «3 шага» — the model's rounds. */
+  rounds: string
+  /** «5 действий» — the calls it made. */
+  actions: string
+  /** «Чтение, Поиск» */
+  kinds: string
+}
+
+export function workBadges(turn: Turn, t: Translate, locale: Locale): WorkBadges | null {
+  const steps = turn.entries.filter((e): e is Step => e.kind === 'step')
+  if (steps.length === 0) return null
+  const rounds = new Set(
+    turn.entries.flatMap((e) => (e.kind === 'step' || e.kind === 'thought' ? [e.message] : [])),
+  ).size
+  const kinds = [...new Set(steps.map((s) => s.family))].map((family) => t(`kind.${family}`))
+  return {
+    rounds: plural('act.rounds', rounds, t, locale),
+    actions: plural('act.actions', steps.length, t, locale),
+    kinds: kinds.join(', '),
+  }
+}
+
+/**
+ * The words of a finished part's line, beside its badges: «Работал 50 с» — the time alone, the
+ * counts are the badges'. null where `summaryLine` is the whole line (nothing to count).
+ */
+export function workedLine(turn: Turn, now: number, t: Translate): string | null {
+  if (turn.steps === 0) return null
+  const took = span((turn.endedAt ?? now) - turn.startedAt, t)
+  switch (turn.status) {
+    case 'done':
+      return t('act.worked', { time: took })
+    case 'stopped':
+      return `${t('act.stopped')} · ${took}`
+    case 'failed':
+      return `${t('act.failed')} · ${took}`
+    default:
+      return null
+  }
+}
+
 /** «2 шага не удались» — for the opened list's header; null when every step went through. */
 export function failedNote(turn: Turn, t: Translate, locale: Locale): string | null {
   return turn.failedSteps ? plural('act.stepsFailed', turn.failedSteps, t, locale) : null
@@ -288,6 +336,32 @@ export function stepWords(step: Step, t: Translate, verbose: boolean): StepWords
     ...(step.target ? { target: step.target } : {}),
     ...code,
   }
+}
+
+/** One block of what a step opens to: its title and the text under it, as code. */
+export interface StepDetailWords {
+  label: string
+  text: string
+}
+
+/**
+ * What a step opens to (#1064), the same on every client: a command — as a console shows it,
+ * the line that was run and what it printed; any other step — what it was given and what it
+ * gave back; and what went wrong, where it did.
+ */
+export function stepDetails(step: Step, t: Translate): StepDetailWords[] {
+  const blocks: StepDetailWords[] = []
+  if (step.family === 'shell' && step.target)
+    blocks.push({
+      label: t('act.console'),
+      text: [`$ ${step.target}`, step.output].filter(Boolean).join('\n'),
+    })
+  else {
+    if (step.input) blocks.push({ label: t('act.input'), text: step.input })
+    if (step.output) blocks.push({ label: t('act.output'), text: step.output })
+  }
+  if (step.error) blocks.push({ label: t('act.error'), text: step.error })
+  return blocks
 }
 
 /** «Прочитал 12 файлов» — a folded run of alike steps. */

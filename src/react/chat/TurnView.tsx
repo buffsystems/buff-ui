@@ -3,12 +3,13 @@
 // (its steps open under it), the plan, what it handed over, the answer with its actions, and —
 // when the turn did not end with an answer — how it ended and what to do next.
 import { memo, useState, type ReactNode } from 'react'
-import { Brain, Copy, GitBranch, Hourglass, Pencil, RotateCcw, Wrench } from 'lucide-react'
+import { Brain, Copy, GitBranch, Hourglass, ListChecks, Pencil, RotateCcw } from 'lucide-react'
 import { ActivityProgress, ActivitySummary } from '../Activity.tsx'
 import { AttachmentChips } from '../AttachmentChips.tsx'
 import { Button } from '../Button.tsx'
 import { Callout } from '../Callout.tsx'
 import { MemoryChip, PlanCard, TodoCard } from '../ChatCards.tsx'
+import { HelperCard } from '../HelperCard.tsx'
 import { Turn as TurnBox, TurnStatus } from '../ChatParts.tsx'
 import { Dialog, DialogBody } from '../Dialog.tsx'
 import { Markdown } from '../Markdown.tsx'
@@ -17,7 +18,14 @@ import { toast } from '../toast.ts'
 import type { MemorySavedRec, SentFileRec } from '../../shared/chat/index.ts'
 import { useChatHost } from './host.tsx'
 import type { NoteStatus } from '../../shared/chat/index.ts'
-import { opensByDefault, progressOf, type Density } from '../../shared/chat/index.ts'
+import {
+  opensByDefault,
+  piecesOf,
+  progressOf,
+  type Density,
+  type HelperCard as HelperCardRec,
+  type SaidPiece,
+} from '../../shared/chat/index.ts'
 import { downloadBlob } from './host.tsx'
 import type { FileLinks } from '../../shared/chat/index.ts'
 import { PictureTiles } from '../PictureTiles.tsx'
@@ -32,7 +40,7 @@ import {
   type StepsState,
 } from './StepsView.tsx'
 import type { Turn } from '../../shared/chat/index.ts'
-import { clock, headlineOf, summaryLine } from '../../shared/chat/index.ts'
+import { clock, headlineOf, summaryLine, workBadges, workedLine } from '../../shared/chat/index.ts'
 
 export interface TurnActions {
   /** Absent in a helper's chat (R13-04): it is a view of the helper's work, never changed. */
@@ -63,6 +71,9 @@ export interface TurnActions {
    */
   canRetry?: (turn: Turn) => boolean
   canEdit?: (turn: Turn) => boolean
+  /** A helper's chat (#1057): its address, where the app has one, and the way to open it. */
+  helperHref?: (session: string) => string
+  openHelper?: (session: string) => void
 }
 
 async function copy(text: string, done: string, failed: string): Promise<void> {
@@ -184,6 +195,192 @@ function SentWith({ files }: { files: SentFileRec[] }) {
   )
 }
 
+/**
+ * One part of a turn's work (#1056): ONE line of what the agent did, its steps open under it.
+ * A turn that handed work to a helper has a part before the helper's card and one after it.
+ */
+function Work({
+  turn,
+  whole,
+  last,
+  now,
+  density,
+  onSteps,
+}: {
+  turn: Turn
+  /** The whole turn: the side panel shows all of its steps. */
+  whole: Turn
+  last: boolean
+  now: number
+  density: Density
+  onSteps?: (turn: Turn) => void
+}) {
+  const { t, locale } = useChatHost()
+  const [toggled, setToggled] = useState<boolean | null>(null)
+  // The opened list's own state lives with the part: closed and opened again, it is as it was.
+  const [stepsState, setStepsState] = useState<StepsState>(STEPS_CLOSED)
+  const open = toggled ?? opensByDefault(density, last)
+  const running = turn.status === 'running'
+  // Running, the line is the latest thing a person understands, and the clock beside it (#1024).
+  const line = running ? headlineOf(turn, t).text : summaryLine(turn, now, t, locale)
+  const steps = turn.entries.some((e) => e.kind === 'step' || e.kind === 'note')
+  // The counts are pills beside the line (#1064): with them the line says the time alone.
+  const counted = workBadges(turn, t, locale)
+  const badges = counted ? { badges: [counted.rounds, counted.actions], kinds: counted.kinds } : {}
+  const label = (counted && !running && workedLine(turn, now, t)) || line
+  const thoughts = turn.entries.filter((e) => e.kind === 'thought' && e.text.trim())
+  // Steps open; a reasoning-only turn opens to its text in every view (#1016).
+  const opens = steps || thoughts.length > 0
+  // Closed, a running turn still says how far it got and what the model thinks (#1016).
+  const progress = !open ? progressOf(turn, t, locale) : null
+  const live = progress?.thinking
+    ? turn.entries.find((e) => e.kind === 'thought' && e.id === progress.thinking!.id)
+    : undefined
+  const ended = turn.status === 'stopped' || turn.status === 'failed'
+  const stepsOf = { state: stepsState, onState: setStepsState }
+  // The steps' line carries what acts on them: «Развернуть всё» and «open in the panel».
+  const expandAll = (
+    <>
+      <ExpandAll turn={turn} state={stepsState} onState={setStepsState} />
+      {onSteps && <StepsToPanel onPanel={() => onSteps(whole)} />}
+    </>
+  )
+  return (
+    <>
+      {line && !ended && (
+        <ActivitySummary
+          state={turn.status}
+          icon={turn.status === 'waiting' ? Hourglass : steps ? ListChecks : Brain}
+          label={label ?? line}
+          {...badges}
+          {...(running ? { said: t('act.running'), meta: clock(now - whole.startedAt) } : {})}
+          open={open}
+          onOpenChange={opens ? setToggled : undefined}
+          action={steps && expandAll}
+        >
+          {steps ? (
+            <StepsView turn={turn} density={density} {...stepsOf} />
+          ) : (
+            thoughts.map(
+              (thought) =>
+                thought.kind === 'thought' && (
+                  <Thought key={thought.id} thought={thought} density={density} />
+                ),
+            )
+          )}
+        </ActivitySummary>
+      )}
+      {progress && (
+        <div className="ui-activity__live">
+          <ActivityProgress
+            label={t('act.progress')}
+            // The line's own pills count the steps (#1064): not said twice.
+            steps={counted ? null : progress.steps}
+            latest={progress.latest}
+          />
+          {live?.kind === 'thought' && <Thought thought={live} density="normal" />}
+        </div>
+      )}
+      {ended && steps && (
+        <ActivitySummary
+          state={turn.status}
+          icon={ListChecks}
+          label={label ?? ''}
+          {...badges}
+          open={open}
+          onOpenChange={setToggled}
+          action={expandAll}
+        >
+          <StepsView turn={turn} density={density} {...stepsOf} />
+        </ActivitySummary>
+      )}
+    </>
+  )
+}
+
+const HELPER_STATUS = {
+  running: 'helper.running',
+  done: 'helper.done',
+  error: 'helper.failed',
+} as const
+
+/** A helper's card between the turn's work (#1057): folded at first, its result inside. */
+function Helper({
+  card,
+  actions,
+  links,
+}: {
+  card: HelperCardRec
+  actions: TurnActions
+  links: FileLinks | null
+}) {
+  const host = useChatHost()
+  const { t } = host
+  const session = card.session
+  const href = session ? actions.helperHref?.(session) : undefined
+  const open = session && actions.openHelper ? () => actions.openHelper?.(session) : undefined
+  return (
+    <HelperCard
+      agent={card.agent ?? t('helper.default')}
+      title={card.title}
+      status={card.status}
+      statusLabel={t(HELPER_STATUS[card.status])}
+      {...(href || open
+        ? {
+            more: {
+              label: t('helper.more'),
+              ...(href ? { href } : {}),
+              ...(open ? { onOpen: open } : {}),
+            },
+          }
+        : {})}
+    >
+      {card.output && (
+        <>
+          <Markdown
+            source={card.output}
+            textKey={card.id}
+            {...(links ? { pathHref: links.textHref, onPath: links.textOpen } : {})}
+            {...(host.fileExists ? { pathExists: host.fileExists } : {})}
+            {...(host.readFile ? { readImage: host.readFile } : {})}
+          />
+          {card.clipped && card.status !== 'running' && (
+            <ShowWhole message={card.message} whole={actions.whole} />
+          )}
+        </>
+      )}
+    </HelperCard>
+  )
+}
+
+/**
+ * What the agent said on its way (#1064): its own text between the parts of its work, read as
+ * the answer is — without the answer's actions, which belong to the turn's last text.
+ */
+function Said({
+  said,
+  actions,
+  links,
+}: {
+  said: SaidPiece
+  actions: TurnActions
+  links: FileLinks | null
+}) {
+  const host = useChatHost()
+  return (
+    <AssistantMessage>
+      <Markdown
+        source={said.text}
+        textKey={said.id}
+        {...(links ? { pathHref: links.textHref, onPath: links.textOpen } : {})}
+        {...(host.fileExists ? { pathExists: host.fileExists } : {})}
+        {...(host.readFile ? { readImage: host.readFile } : {})}
+      />
+      {said.clipped && <ShowWhole message={said.message} whole={actions.whole} />}
+    </AssistantMessage>
+  )
+}
+
 export const TurnView = memo(function TurnView({
   turn,
   last,
@@ -215,22 +412,11 @@ export const TurnView = memo(function TurnView({
 }) {
   const host = useChatHost()
   const { t, locale, modelName } = host
-  const [toggled, setToggled] = useState<boolean | null>(null)
-  // The opened list's own state lives with the turn: closed and opened again, it is as it was.
-  const [stepsState, setStepsState] = useState<StepsState>(STEPS_CLOSED)
-  const open = toggled ?? opensByDefault(density, last)
   const running = turn.status === 'running'
-  // Running, the line is the latest thing a person understands, and the clock beside it (#1024).
   const line = running ? headlineOf(turn, t).text : summaryLine(turn, now, t, locale)
   const steps = turn.entries.some((e) => e.kind === 'step' || e.kind === 'note')
-  const thoughts = turn.entries.filter((e) => e.kind === 'thought' && e.text.trim())
-  // Steps open; a reasoning-only turn opens to its text in every view (#1016).
-  const opens = steps || thoughts.length > 0
-  // Closed, a running turn still says how far it got and what the model thinks (#1016).
-  const progress = !open ? progressOf(turn, t, locale) : null
-  const live = progress?.thinking
-    ? turn.entries.find((e) => e.kind === 'thought' && e.id === progress.thinking!.id)
-    : undefined
+  // The work before a helper, its card, the work after it (#1056).
+  const pieces = piecesOf(turn)
   const ended = turn.status === 'stopped' || turn.status === 'failed'
   const number = (n: number) => new Intl.NumberFormat(locale).format(n)
   const time = (at: number) =>
@@ -249,14 +435,6 @@ export const TurnView = memo(function TurnView({
     turn.failure?.words?.[locale]?.text ??
     turn.failure?.words?.ru?.text ??
     turn.failure?.words?.en?.text
-  const stepsOf = { state: stepsState, onState: setStepsState }
-  // The steps' line carries what acts on them: «Развернуть всё» and «open in the panel».
-  const expandAll = (
-    <>
-      <ExpandAll turn={turn} state={stepsState} onState={setStepsState} />
-      {onSteps && <StepsToPanel onPanel={() => onSteps(turn)} />}
-    </>
-  )
   // A used-up limit fails again at once: no «retry» until it resets.
   const retry = actions.canRetry?.(turn) === false ? undefined : actions.retry
   const edit = actions.canEdit?.(turn) === false ? undefined : actions.edit
@@ -298,49 +476,22 @@ export const TurnView = memo(function TurnView({
           }
         />
       )}
-      {line && !ended && (
-        <ActivitySummary
-          state={turn.status}
-          icon={turn.status === 'waiting' ? Hourglass : steps ? Wrench : Brain}
-          label={line}
-          {...(running ? { said: t('act.running'), meta: clock(now - turn.startedAt) } : {})}
-          open={open}
-          onOpenChange={opens ? setToggled : undefined}
-          action={steps && expandAll}
-        >
-          {steps ? (
-            <StepsView turn={turn} density={density} {...stepsOf} />
-          ) : (
-            thoughts.map(
-              (thought) =>
-                thought.kind === 'thought' && (
-                  <Thought key={thought.id} thought={thought} density={density} />
-                ),
-            )
-          )}
-        </ActivitySummary>
-      )}
-      {progress && (
-        <div className="ui-activity__live">
-          <ActivityProgress
-            label={t('act.progress')}
-            steps={progress.steps}
-            latest={progress.latest}
+      {pieces.map((piece) =>
+        piece.kind === 'work' ? (
+          <Work
+            key={piece.turn.id}
+            turn={piece.turn}
+            whole={turn}
+            last={last}
+            now={now}
+            density={density}
+            {...(onSteps ? { onSteps } : {})}
           />
-          {live?.kind === 'thought' && <Thought thought={live} density="normal" />}
-        </div>
-      )}
-      {ended && steps && (
-        <ActivitySummary
-          state={turn.status}
-          icon={Wrench}
-          label={line ?? ''}
-          open={open}
-          onOpenChange={setToggled}
-          action={expandAll}
-        >
-          <StepsView turn={turn} density={density} {...stepsOf} />
-        </ActivitySummary>
+        ) : piece.kind === 'said' ? (
+          <Said key={piece.said.id} said={piece.said} actions={actions} links={links} />
+        ) : (
+          <Helper key={piece.helper.id} card={piece.helper} actions={actions} links={links} />
+        ),
       )}
       {turn.plan && (
         <PlanCard title={t('card.planOfMode')}>

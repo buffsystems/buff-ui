@@ -12,6 +12,7 @@
     .ui-file-card(--missing) > .__main (> __icon + __text > __name + __meta + __note) + .__actions
     ul.ui-pictures(--end) > li.ui-picture > (a|button).__open (> img.__img(--small) | .__blank) + .__bar (> __name + __actions);   img.ui-picture-whole
     section.ui-todo[data-open] > button.__toggle (> __mark + __line + __chevron) + ul.__list > li.__item.__item--pending|in_progress|completed
+    .ui-helper[data-open] > section.__card (> button.__head (> .ui-dot + __icon + __text (> __agent + __title) + __chevron) + .__body) + (a|button).__more
     .ui-memory-chip > __icon + p.__text (> __label);   .ui-notice-row > __icon + p.__text
     .ui-turn-status.ui-turn-status--stopped|failed > .__row > __icon + p.__label + .__actions
     form.ui-form-dock > .__body (> h2.__title + .__lead + fields) + .__footer (> p.__problem + buttons)
@@ -374,6 +375,45 @@
   .ui-activity--running .ui-activity__chevron {
     margin-top: 0.125rem;
   }
+  /* What the part amounts to (#1064): pills that are never cut, then the kinds of its actions,
+     which give way first where the line is narrow. On a phone's width they are the line's
+     second row, under its words — as the phone app lays them out. */
+  .ui-activity__counts {
+    display: inline-flex;
+    flex: 0 1 auto;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+  .ui-activity__counts > .ui-badge {
+    flex: none;
+  }
+  /* A finished part's words are short and never cut: where the line is narrow, the kinds of its
+     actions give way, not «Работал 21 с». */
+  .ui-activity:not(.ui-activity--running) .ui-activity__label {
+    flex: none;
+  }
+  .ui-activity__kinds {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--foreground);
+  }
+  @media (max-width: 40rem) {
+    .ui-activity__line {
+      flex-wrap: wrap;
+      row-gap: 0.25rem;
+    }
+    .ui-activity__label {
+      flex: 1 1 0;
+    }
+    .ui-activity__counts {
+      order: 10;
+      flex-basis: 100%;
+      padding: 0 0 0.375rem 1.5rem;
+    }
+  }
   /* The running turn's clock: beside the line's words, never cut with them. */
   .ui-activity__meta {
     flex: none;
@@ -627,6 +667,14 @@
     color: var(--muted-foreground);
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+  }
+  /* Opened whole, the reasoning is formatted (#1064): quiet and small as its window was, with
+     the text's own breaks — not the source's. */
+  .ui-thought__text > .ui-prose {
+    white-space: normal;
+    font-size: inherit;
+    line-height: inherit;
+    color: inherit;
   }
   /* Three lines that follow the newest words and scroll back; the older ones fade at the top. */
   .ui-thought__text--peek {
@@ -916,6 +964,125 @@
   .ui-todo:not([data-open]) .ui-todo__chevron {
     transform: rotate(-90deg);
   }
+  /* A helper's card (#1057): the to-do card's muted frame; folded, its head is all of it. Open,
+     the head stays at the top of the view while the result scrolls past (no clipping frame
+     around it, or it would not stick). */
+  .ui-helper {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    align-self: stretch;
+    gap: 0.25rem;
+  }
+  .ui-helper__card {
+    align-self: stretch;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background-color: var(--muted);
+  }
+  .ui-helper__head {
+    position: sticky;
+    top: var(--ui-helper-top, 0px);
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    min-width: 0;
+    min-height: 2.75rem;
+    margin: 0;
+    border: 0;
+    border-radius: var(--radius-md);
+    background-color: var(--muted);
+    padding: 0.5rem 0.75rem;
+    color: var(--foreground);
+    font: inherit;
+    text-align: start;
+  }
+  button.ui-helper__head {
+    cursor: pointer;
+  }
+  .ui-helper[data-open] .ui-helper__head {
+    border-bottom: 1px solid var(--border);
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
+  }
+  .ui-helper__head:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+  }
+  .ui-helper__icon,
+  .ui-helper__chevron {
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+    color: var(--muted-foreground);
+  }
+  .ui-helper__text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .ui-helper__agent {
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    font-weight: 600;
+  }
+  .ui-helper__title {
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+    color: var(--muted-foreground);
+  }
+  .ui-helper__chevron {
+    transition: transform 150ms ease;
+  }
+  .ui-helper:not([data-open]) .ui-helper__chevron {
+    transform: rotate(-90deg);
+  }
+  .ui-helper__body {
+    padding: 0.5rem 0.75rem 0.75rem;
+    overflow-wrap: anywhere;
+  }
+  /* «Подробнее»: a quiet link under the card, a full target under a finger. */
+  .ui-helper__more {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2rem;
+    margin: 0;
+    border: 0;
+    border-radius: 0.25rem;
+    background: none;
+    padding: 0 0.25rem;
+    color: var(--primary);
+    font: inherit;
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .ui-helper__more:hover {
+    text-decoration: underline;
+  }
+  .ui-helper__more:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  @media (pointer: coarse) {
+    .ui-helper__more {
+      min-height: 2.75rem;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ui-helper__chevron {
+      transition: none;
+    }
+  }
+
   /* The plan card keeps its own frame; it shares the header with the to-do card. */
   .ui-plan-card {
     border-radius: var(--radius-lg);

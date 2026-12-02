@@ -267,6 +267,8 @@ export function InstallSwitcherSheet({
             leading={<Avatar name={install.name} icon={installIcon(install)} size={32} />}
             title={install.name}
             subtitle={statusLabel(t, install.status)}
+            // Each computer's state in words and in colour (#1066).
+            subtitleState={statusTone(install.status)}
             trailing={
               install.id === currentId ? (
                 <Icon name="check" size={18} />

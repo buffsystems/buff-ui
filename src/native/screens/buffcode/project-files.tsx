@@ -34,6 +34,8 @@ export function ProjectFilesScreen({
   onOpen,
   onUp,
   onBack,
+  onMenu,
+  title,
   onRetry,
   onCloseFile,
   onShareFile,
@@ -55,6 +57,10 @@ export function ProjectFilesScreen({
   /** One folder up; absent at the project's root. */
   onUp?: () => void
   onBack?: () => void
+  /** The page of the menu (#1066: the cloud's «Файлы»): the hamburger instead of «back». */
+  onMenu?: () => void
+  /** The page's name; absent — «Файлы проекта». */
+  title?: string
   onRetry?: () => void
   onCloseFile?: () => void
   onShareFile?: () => void
@@ -68,9 +74,10 @@ export function ProjectFilesScreen({
     <MachineShell
       install={install}
       status={status}
-      title={t('buffcode.projectFiles')}
-      subtitle={folder ? `${project} · ${folder}` : project}
+      title={title ?? t('buffcode.projectFiles')}
+      {...(folder || project ? { subtitle: [project, folder].filter(Boolean).join(' · ') } : {})}
       onBack={onBack}
+      onMenu={onMenu}
       scroll={!openFile}
     >
       {openFile ? (

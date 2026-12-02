@@ -46,22 +46,29 @@ const session = (id: string, title: string, extra: Partial<BcSession> = {}): BcS
 })
 const footer = { onHome() {}, onNotifications() {}, onSettings() {}, onAddInstall() {} }
 
-test('the drawer has Setup among the machine places and opens it', () => {
+// #1066: the drawer is the one menu of every client — self-setup is reached through «Настройки».
+test('the drawer has no Setup row; «Настройки» of its menu is the way to the machine’s pages', () => {
   const picked: string[] = []
   render(
     wrap(
       <SidebarDrawer
         installs={[machine]}
         currentId="m"
-        content={{ kind: 'machine', projects: [], totalSessions: 0, place: 'projects' }}
+        content={{
+          kind: 'machine',
+          surface: 'phone-window',
+          view: 'projects',
+          projects: [],
+          chats: [],
+        }}
         onSelectSection={(id) => picked.push(id)}
         {...footer}
       />,
     ),
   )
-  fireEvent.click(screen.getByText('Самонастройка'))
-  expect(picked).toEqual(['setup'])
-  expect(screen.getByText('Настройки')).toBeTruthy()
+  expect(screen.queryByText('Самонастройка')).toBeNull()
+  fireEvent.click(screen.getByText('Настройки'))
+  expect(picked).toEqual(['settings'])
 })
 
 test("a project's session list has no Setup group and no way into the mode", () => {

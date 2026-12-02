@@ -417,3 +417,41 @@ test('a helper’s read-only chat still answers what the helper waits for (#1018
   rerender(helper())
   expect(screen.getByText(/Отвечает чат, который его вызвал/)).toBeTruthy()
 })
+
+// #1066: the chat's place is read over it on every client — the project, then the machine; a
+// chat outside projects names the machine alone. The cloud names its projects too.
+test('the chat names its project over it, on a computer and in the cloud', () => {
+  const chat = {
+    id: 's',
+    projectId: 'p',
+    title: 'S',
+    origin: 'phone',
+    when: '',
+    group: 'today',
+  } as const
+  const cloud = { ...install, name: 'Облако Buff', cloud: true }
+  const view = render(
+    wrap(
+      <SessionScreen
+        install={cloud}
+        status={cloud.status}
+        session={chat}
+        project={{ id: 'p', name: 'Сайт кофейни', path: '/w', sessions: 1 }}
+        items={[]}
+      />,
+    ),
+  )
+  expect(screen.getByText('Сайт кофейни · Облако Buff')).toBeTruthy()
+  view.rerender(
+    wrap(
+      <SessionScreen
+        install={cloud}
+        status={cloud.status}
+        session={chat}
+        project={{ id: 'p', name: '', path: '', sessions: 0 }}
+        items={[]}
+      />,
+    ),
+  )
+  expect(screen.getByText('Облако Buff')).toBeTruthy()
+})

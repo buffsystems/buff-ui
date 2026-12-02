@@ -226,8 +226,8 @@ test('the app decides which turns can be asked again or changed', () => {
   expect(screen.queryByRole('button', { name: 'Изменить запрос' })).toBeNull()
 })
 
-// #1024: the plate of a running turn carries the latest thing a person understands.
-test('a running turn’s line is the model’s latest sentence and the clock; the action now is under it', () => {
+// #1064: what the model said on its way is read as text; the work after it has its own line.
+test('a running turn is drawn in its order: the work done, the model’s sentence, the step at work', () => {
   const messages: MessageRec[] = [
     { type: 'user', id: 'u1', text: 'Разбери почту', time: { created: 0 } },
     {
@@ -249,28 +249,40 @@ test('a running turn’s line is the model’s latest sentence and the clock; th
   const row = foldChat(messages, { running: true, waiting: false })[0]!
   if (row.kind !== 'turn') throw new Error('no turn')
   const { container } = render(wrap(view(row.turn, { now: 42_000, busy: true })))
+  // The work before the sentence is over: its own line, closed.
+  const lines = [...container.querySelectorAll('.ui-activity__line')]
+  expect(lines.length).toBe(2)
+  // …its line says its time, and beside it what it amounts to (#1064): the same pills everywhere.
+  expect(lines[0]!.querySelector('.ui-activity__label')!.textContent).toBe('Работал 3 с')
+  expect([...lines[0]!.querySelectorAll('.ui-badge')].map((b) => b.textContent)).toEqual([
+    '1 шаг',
+    '1 действие',
+  ])
+  expect(lines[0]!.querySelector('.ui-activity__kinds')!.textContent).toBe('Чтение')
+  // The sentence is text between them, with its Markdown — not a row of the steps.
+  const said = container.querySelector('.ui-msg--assistant')!
+  expect(said.textContent!.trim()).toBe('Партия 4 готова. Читаю 17–18 ноября.')
+  expect(said.querySelector('strong')!.textContent).toBe('Читаю')
+  expect(lines[0]!.compareDocumentPosition(said) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(said.compareDocumentPosition(lines[1]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  // The line at work is the step now, with the clock beside it; «Работает» is said, not drawn.
   const line = container.querySelector('.ui-activity--running .ui-activity__line')!
-  expect(line.querySelector('.ui-activity__label')!.textContent).toBe(
-    'Партия 4 готова. Читаю 17–18 ноября.',
-  )
-  // The clock stands beside the words and is not cut with them; «Работает» is said, not drawn.
+  expect(line).toBe(lines[1])
+  // #1065: the line at work carries the breathing brain; the part that is over does not.
+  expect(line.querySelector('.ui-working-mark')).toBeTruthy()
+  expect(lines[0]!.querySelector('.ui-working-mark')).toBeNull()
+  expect(line.querySelector('.ui-activity__label')!.textContent).toBe('Выполняет python3 read.py')
+  // The clock is the whole turn's, not this part's (which began 3 s in).
   expect(line.querySelector('.ui-activity__meta')!.textContent).toBe('0:42')
-  expect(
-    screen.getByRole('button', { name: 'Работает: Партия 4 готова. Читаю 17–18 ноября.' }),
-  ).toBeTruthy()
-  const live = container.querySelector('.ui-activity__live')!
-  expect(live.textContent).toBe('2 шагаВыполняет командуpython3 read.py')
+  expect(screen.getByRole('button', { name: /^Работает: Выполняет python3 read.py/ })).toBeTruthy()
   expect(container.textContent).not.toMatch(/думает/i)
-  // Opened, the chain is in sight: the row under the line is not repeated.
+  // Opened, the part shows its own steps only.
   fireEvent.click(line)
   expect(container.querySelector('.ui-activity__live')).toBeNull()
-  // The sentence is a row of the chain too, as plain as the line says it.
-  expect(container.querySelector('.ui-step__verb')!.textContent).toBe('Прочитал файл')
-  expect(screen.getAllByText('Партия 4 готова. Читаю 17–18 ноября.').length).toBe(2)
-  // …whole on its lines, not cut as a step's verb is.
-  expect(container.querySelector('.ui-step--wrap .ui-step__verb')!.textContent).toBe(
-    'Партия 4 готова. Читаю 17–18 ноября.',
-  )
+  expect(container.querySelectorAll('.ui-step__verb').length).toBe(1)
+  // …and so does the step that still runs.
+  expect(container.querySelector('.ui-step--running .ui-working-mark')).toBeTruthy()
+  expect(container.querySelectorAll('.ui-step--wrap').length).toBe(0)
 })
 
 test('the person’s own pictures are tiles by the message that open large; a document stays a chip (#1033)', () => {
@@ -300,4 +312,75 @@ test('the person’s own pictures are tiles by the message that open large; a do
   expect(screen.getByRole('list', { name: 'Файлы сообщения' }).textContent).toBe('notes.pdf')
   fireEvent.click(screen.getByRole('button', { name: 'Открыть картинку: photo.png' }))
   expect(screen.getByRole('dialog', { name: 'photo.png' }).querySelector('img')).toBeTruthy()
+})
+
+// #1056/#1057: a helper's call is a card between the work before it and the work after it;
+// folded at first, its head folds and opens it, «Подробнее» under it leads to its chat.
+test("a helper's card: in its place, folded, opened by its head, «Подробнее» to its chat", () => {
+  const helper = {
+    type: 'tool' as const,
+    id: 'h1',
+    name: 'subagent',
+    state: {
+      status: 'completed' as const,
+      input: { agent: 'general', description: 'Структура листов' },
+      content: [
+        {
+          type: 'text' as const,
+          text: '<subagent sessionID="ses_c">\nВсе 11 страниц\n</subagent>',
+        },
+      ],
+      metadata: { sessionID: 'ses_c', status: 'completed' },
+    },
+    time: { created: 3_000, ran: 3_000, completed: 43_000 },
+  }
+  const step = (
+    id: string,
+    part: ReturnType<typeof tool> | typeof helper,
+    at: number,
+  ): MessageRec => ({
+    type: 'assistant',
+    id,
+    content: [part],
+    time: { created: at, completed: at + 1_000 },
+  })
+  const turn = turnOf([
+    { type: 'user', id: 'u1', text: 'Собери форму', time: { created: 0 } },
+    step('a1', tool('t1', 'read'), 1_000),
+    step('a2', helper, 3_000),
+    step('a3', tool('t2', 'read'), 45_000),
+    step('a4', tool('t3', 'grep'), 47_000),
+    {
+      type: 'assistant',
+      id: 'a5',
+      content: [{ type: 'text', text: 'Готово.' }],
+      time: { created: 49_000, completed: 50_000 },
+    },
+    { type: 'idle', id: 'i1', outcome: 'succeeded', time: { created: 50_000 } },
+  ])
+  const openHelper = vi.fn()
+  const { container } = render(
+    wrap(view(turn, { actions: { helperHref: (s) => `#/c/${s}`, openHelper } })),
+  )
+  // In order: the work before (1 step), the card, the work after (2 steps).
+  const order = [...container.querySelectorAll('.ui-activity, .ui-helper')].map((el) =>
+    el.classList.contains('ui-helper')
+      ? 'helper'
+      : [...el.querySelectorAll('.ui-badge')].map((b) => b.textContent).join(' · '),
+  )
+  expect(order).toEqual(['1 шаг · 1 действие', 'helper', '2 шага · 2 действия'])
+  const head = screen.getByRole('button', { name: /general.*Структура листов/ })
+  expect(head.getAttribute('aria-expanded')).toBe('false')
+  expect(screen.queryByText('Все 11 страниц')).toBeNull()
+  fireEvent.click(head)
+  expect(head.getAttribute('aria-expanded')).toBe('true')
+  expect(screen.getByText('Все 11 страниц')).toBeTruthy()
+  // The head only folds: the chat opens by «Подробнее».
+  expect(openHelper).not.toHaveBeenCalled()
+  fireEvent.click(head)
+  expect(screen.queryByText('Все 11 страниц')).toBeNull()
+  const more = screen.getByRole('link', { name: 'Подробнее' })
+  expect(more.getAttribute('href')).toBe('#/c/ses_c')
+  fireEvent.click(more)
+  expect(openHelper).toHaveBeenCalledWith('ses_c')
 })

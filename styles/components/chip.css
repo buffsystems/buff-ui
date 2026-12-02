@@ -112,6 +112,32 @@
   }
 }
 
+/* A view switch (#1066): a quiet track with the chosen view as a light chip on it — the look the
+   phone's switch has, so a sidebar's «Проекты / Недавние» reads the same on every client. */
+@layer components {
+  .ui-segmented.ui-segmented--track {
+    gap: 2px;
+    border: 0;
+    padding: 3px;
+    background-color: var(--muted-2);
+  }
+  .ui-segmented--track > .ui-segmented__item {
+    min-height: 2rem;
+    border-radius: 7px;
+    background-color: transparent;
+    box-shadow: none;
+    color: var(--muted-foreground);
+  }
+  .ui-segmented--track > .ui-segmented__item:hover {
+    color: var(--foreground);
+  }
+  .ui-segmented--track > .ui-segmented__item[aria-pressed='true'] {
+    background-color: var(--card);
+    box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.08);
+    color: var(--foreground);
+  }
+}
+
 /* A compact segmented control: every option on one row, 28px high, sized by its text. */
 @layer components {
   .ui-segmented.ui-segmented--sm {

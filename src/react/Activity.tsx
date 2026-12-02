@@ -1,14 +1,8 @@
 /** @jsxRuntime automatic */
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import {
-  Brain,
-  ChevronRight,
-  CircleAlert,
-  Ellipsis,
-  LoaderCircle,
-  type LucideIcon,
-} from 'lucide-react'
+import { Brain, ChevronRight, TriangleAlert, Ellipsis, type LucideIcon } from 'lucide-react'
 import { cx } from './cx.ts'
+import { WorkingMark } from './WorkingMark.tsx'
 
 export type ActivityState = 'running' | 'done' | 'waiting' | 'stopped' | 'failed'
 
@@ -25,6 +19,8 @@ export function ActivitySummary({
   icon: Icon,
   label,
   said,
+  badges,
+  kinds,
   meta,
   open = false,
   onOpenChange,
@@ -38,6 +34,10 @@ export function ActivitySummary({
   label: string
   /** Said before the label, not shown: «Работает» — what the sweeping light says to the eye. */
   said?: string
+  /** What the part amounts to (#1064), as pills after the label: «3 шага», «5 действий». */
+  badges?: string[]
+  /** The kinds of its actions, after the pills, cut where they do not fit: «Чтение, Поиск». */
+  kinds?: string
   /** After the label, never cut: the running turn's clock. */
   meta?: string
   open?: boolean
@@ -50,9 +50,18 @@ export function ActivitySummary({
   className?: string
 }) {
   const region = useId()
+  // With pills the line is several pieces: it is named as one phrase, its words first.
+  const counts = [...(badges ?? []), ...(kinds ? [kinds] : [])]
+  const named =
+    counts.length > 0 ? [`${said ? `${said}: ` : ''}${label}`, ...counts].join(' · ') : undefined
   const line = (
     <>
-      <Icon aria-hidden className="ui-activity__icon" />
+      {/* At work, the mark is the same everywhere (#1065): the breathing brain. */}
+      {state === 'running' ? (
+        <WorkingMark className="ui-activity__icon" />
+      ) : (
+        <Icon aria-hidden className="ui-activity__icon" />
+      )}
       {said && <span className="ui-sr-only">{said}: </span>}
       <span
         className="ui-activity__label ui-shimmer"
@@ -60,6 +69,16 @@ export function ActivitySummary({
       >
         {label}
       </span>
+      {(badges?.length || kinds) && (
+        <span className="ui-activity__counts">
+          {badges?.map((badge) => (
+            <span key={badge} className="ui-badge ui-badge--neutral ui-badge--sm">
+              {badge}
+            </span>
+          ))}
+          {kinds && <span className="ui-activity__kinds">{kinds}</span>}
+        </span>
+      )}
       {/* The clock ticks each second: it is seen, not said. */}
       {meta && (
         <span className="ui-activity__meta" aria-hidden>
@@ -81,6 +100,7 @@ export function ActivitySummary({
             className="ui-activity__line"
             aria-expanded={open}
             aria-controls={open ? region : undefined}
+            {...(named ? { 'aria-label': named } : {})}
             onClick={() => onOpenChange(!open)}
           >
             {line}
@@ -186,8 +206,8 @@ export function ActivityStep({
       </span>
       {code && <code className="ui-step__code">{code}</code>}
       {duration && <span className="ui-step__duration">{duration}</span>}
-      {status === 'running' && <LoaderCircle aria-hidden className="ui-spinner ui-step__status" />}
-      {status === 'error' && <CircleAlert aria-hidden className="ui-step__status" />}
+      {status === 'running' && <WorkingMark className="ui-step__status" />}
+      {status === 'error' && <TriangleAlert aria-hidden className="ui-step__status" />}
       {status !== 'done' && statusLabel && <span className="ui-sr-only">{statusLabel}</span>}
       {onOpenChange && <ChevronRight aria-hidden className="ui-step__chevron" />}
     </>
@@ -304,6 +324,7 @@ export function ThoughtPeek({
   expandLabel,
   collapseLabel,
   defaultOpen = false,
+  children,
   as: Tag = 'div',
 }: {
   /** «Размышляет» while it comes, «Думал 12 с» after. */
@@ -316,6 +337,8 @@ export function ThoughtPeek({
   collapseLabel: string
   /** The view that shows the reasoning opens it whole at once. */
   defaultOpen?: boolean
+  /** Opened whole, the reasoning as the model formatted it (a `Markdown`); absent — `text`. */
+  children?: ReactNode
   as?: 'div' | 'li'
 }) {
   const [whole, setWhole] = useState(defaultOpen)
@@ -336,7 +359,12 @@ export function ThoughtPeek({
         aria-controls={region}
         onClick={() => setWhole(!whole)}
       >
-        <Brain aria-hidden className="ui-thought__icon" />
+        {/* Reasoning that still comes carries the mark of work (#1065), as on the phone. */}
+        {streaming ? (
+          <WorkingMark className="ui-thought__icon" />
+        ) : (
+          <Brain aria-hidden className="ui-thought__icon" />
+        )}
         <span className="ui-thought__title ui-shimmer" data-active={streaming || undefined}>
           {title}
         </span>
@@ -352,7 +380,7 @@ export function ThoughtPeek({
           ? {}
           : { role: 'group', 'aria-label': title, tabIndex: 0, onClick: () => setWhole(true) })}
       >
-        {text}
+        {whole && children ? children : text}
       </div>
     </Tag>
   )

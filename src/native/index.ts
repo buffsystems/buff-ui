@@ -106,6 +106,13 @@ export { S as incomingStrings } from './strings/incoming.ts'
 export { InstallBanner, RevokedScreen, statusLabel, statusTone } from './screens/status.tsx'
 export { SidebarDrawer } from './screens/sidebar.tsx'
 export type {
+  DrawerChat,
+  DrawerPage,
+  DrawerProject,
+  DrawerScheduled,
+  MachineDrawerContent,
+} from './screens/sidebar-machine.tsx'
+export type {
   SidebarContent,
   SidebarProject,
   SidebarRecent,

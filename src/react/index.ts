@@ -20,6 +20,7 @@ export {
 } from './Field.tsx'
 export { Kbd } from './Kbd.tsx'
 export { Spinner } from './Spinner.tsx'
+export { WorkingMark } from './WorkingMark.tsx'
 export { Skeleton, SkeletonBlock } from './Skeleton.tsx'
 export { StatusDot } from './StatusDot.tsx'
 export type { StatusTone } from './StatusDot.tsx'
@@ -142,6 +143,8 @@ export { AppShell } from './AppShell.tsx'
 export type { AppShellProps } from './AppShell.tsx'
 export { SidebarBrand, SidebarFrame, SidebarNote, SidebarRail, SidebarSection } from './Sidebar.tsx'
 export { ChatRow, SidebarDate, SidebarGroup } from './ChatRow.tsx'
+export { ChatStateIcon } from './ChatStateIcon.tsx'
+export { Crumbs } from './Crumbs.tsx'
 export type { ChatRowProps, ChatRowStatus } from './ChatRow.tsx'
 export { Meter, UsageMeter, UsageWindows } from './Usage.tsx'
 export type { MeterTone, UsageMeterProps, UsageWindowView } from './Usage.tsx'
@@ -284,6 +287,7 @@ export {
 } from './Activity.tsx'
 export type { ActivityState, StepStatus } from './Activity.tsx'
 export { FileCard, MemoryChip, PlanCard, TodoCard } from './ChatCards.tsx'
+export { HelperCard } from './HelperCard.tsx'
 export {
   ColorSwatches,
   Facts,
@@ -315,7 +319,9 @@ export {
   FAMILY_ICON,
   STEPS_CLOSED,
   StepsToPanel,
+  StepRow,
   StepsView,
+  Thought,
   shownRows,
   type StepsState,
 } from './chat/StepsView.tsx'

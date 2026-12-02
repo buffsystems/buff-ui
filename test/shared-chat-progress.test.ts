@@ -27,11 +27,12 @@ const step = (id: string, status: 'running' | 'done', target: string): Entry => 
 const thought = (id: string, text: string): Entry => ({
   kind: 'thought',
   id,
+  message: 'm1',
   text,
   streaming: true,
 })
 
-const note = (id: string, text: string): Entry => ({ kind: 'note', id, text })
+const note = (id: string, text: string): Entry => ({ kind: 'note', id, message: 'm1', text })
 
 describe('the progress of a running turn', () => {
   it('counts the steps; the step the line itself names is not said twice (#1024)', () => {

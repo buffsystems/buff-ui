@@ -2,11 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { HomeScreen, SidebarDrawer, type SidebarContent } from '../../src/native/index.ts'
 import { CabinetShell } from '../../src/native/screens/cabinet/index.ts'
 import { SECTION_ICON, type SectionId } from '../../src/native/screens/cabinet/model.ts'
-import { SessionScreen } from '../../src/native/screens/buffcode/index.ts'
 import { attention, installs } from './fixtures.ts'
 import { shell } from './fixtures-cabinet.ts'
-import { machine, projects, sessions } from './fixtures-buffcode.ts'
-import { base } from './BuffCodeSession.stories.tsx'
 import { withPhone } from './PhoneFrame.tsx'
 
 /**
@@ -45,40 +42,7 @@ const cabinet: SidebarContent = {
   })),
 }
 
-const machineContent: SidebarContent = {
-  kind: 'machine',
-  selectedSession: sessions[0].id,
-  totalSessions: 12,
-  // #952: the project the drawer was opened from is open; the other opens by a tap.
-  expanded: projects[0].id,
-  projects: projects.slice(0, 2).map((p, i) => ({
-    id: p.id,
-    name: p.name,
-    total: i === 0 ? 8 : 2,
-    sessions: (i === 0 ? sessions.slice(0, 3) : sessions.slice(3, 5)).map((s) => ({
-      id: s.id,
-      title: s.title,
-      running: s.running,
-      attention: (s.attention ?? 0) > 0,
-    })),
-  })),
-}
-
-/** Recents (#922): the machine's sessions in one list, the running and the waiting first, each dated. */
-const recentsContent: SidebarContent = {
-  kind: 'machine',
-  selectedSession: sessions[1].id,
-  totalSessions: 12,
-  projects: projects.slice(0, 2).map((p) => ({ id: p.id, name: p.name, sessions: [] })),
-  recents: sessions.slice(0, 5).map((s, i) => ({
-    id: s.id,
-    projectId: projects[i % 2].id,
-    title: s.title,
-    when: ['17:32', '16:05', '12 нояб.', '3 нояб.', '12 окт. 2025 г.'][i],
-    running: i === 0,
-    attention: i === 1,
-  })),
-}
+// A machine's drawer — the one sidebar of #1066 — has stories of its own: «Sidebar 1066».
 
 /** The drawer's name (to the start screen) and footer rows (settings, add an install). */
 const footer = { onHome() {}, onSettings() {}, onAddInstall() {} }
@@ -101,82 +65,6 @@ export const OverCabinet: Story = {
   ),
 }
 
-/** Over a Buff Code session: the machine's projects with their recent sessions. */
-export const OverBuffCode: Story = {
-  render: () => (
-    <>
-      <SessionScreen {...base} />
-      <SidebarDrawer
-        installs={installs}
-        currentId={machine.id}
-        content={machineContent}
-        user="Анна Громова"
-        {...footer}
-      />
-    </>
-  ),
-}
-
-/**
- * Projects as a tree (#952): all closed until tapped — a tap opens a project's latest sessions,
- * a second tap goes to the page of its sessions; a project may have none, or still be loading.
- */
-export const ProjectsClosed: Story = {
-  render: () => (
-    <>
-      <SessionScreen {...base} />
-      <SidebarDrawer
-        installs={installs}
-        currentId={machine.id}
-        content={{
-          ...machineContent,
-          expanded: undefined,
-          selectedSession: undefined,
-          projects: [
-            ...machineContent.projects,
-            { id: 'empty', name: 'landing', total: 0, sessions: [] },
-            { id: 'coming', name: 'docs', total: 3, sessions: [], loading: true },
-          ],
-        }}
-        user="Анна Громова"
-        {...footer}
-      />
-    </>
-  ),
-}
-
-/** Recents (#922): under the projects, the machine's sessions newest first — no projects, a date each. */
-export const Recents: Story = {
-  render: () => (
-    <>
-      <SessionScreen {...base} />
-      <SidebarDrawer
-        installs={installs}
-        currentId={machine.id}
-        content={recentsContent}
-        user="Анна Громова"
-        {...footer}
-      />
-    </>
-  ),
-}
-
-/** The current install is unavailable: the drawer says so under its content. */
-/** The machine's Setup place is open (#891): one entry into the mode for the whole machine. */
-export const OverSetup: Story = {
-  render: () => (
-    <>
-      <SessionScreen {...base} />
-      <SidebarDrawer
-        installs={installs}
-        currentId={machine.id}
-        content={{ ...machineContent, selectedSession: undefined, place: 'setup' }}
-        user="Анна Громова"
-        {...footer}
-      />
-    </>
-  ),
-}
 export const CurrentOffline: Story = {
   render: () => (
     <>

@@ -17,7 +17,8 @@ import { Activity } from './activity.tsx'
 import { MemorySaved } from './memory.tsx'
 import { CompactionNote } from './compaction.tsx'
 import { SentFile, SentPictures } from './sent-file.tsx'
-import { BackgroundWork, SubagentCard, TodoCard } from './tool-parts.tsx'
+import { SubagentCard } from './subagent-card.tsx'
+import { BackgroundWork, TodoCard } from './tool-parts.tsx'
 
 /** What the person said; attachments as chips under the text, its time and actions (#947) under the bubble. */
 export function UserTurn({
@@ -103,6 +104,7 @@ export function AssistantTurn({
   markdown,
   model,
   streaming = false,
+  said = false,
   textKey,
   onCopy,
   onShare,
@@ -110,6 +112,8 @@ export function AssistantTurn({
   markdown: string
   model?: string
   streaming?: boolean
+  /** Said on its way, between the parts of the work (#1064): the text alone. */
+  said?: boolean
   /** The message's id: a chat plugin's frame in this answer is named by it. */
   textKey?: string
   /** Copy the answer: the host gets its Markdown. */
@@ -117,6 +121,7 @@ export function AssistantTurn({
   onShare?: () => void
 }) {
   const theme = useTheme()
+  if (said) return <Prose markdown={markdown} {...(textKey ? { textKey } : {})} />
   return (
     <View style={{ gap: theme.space(2) }}>
       <Prose markdown={markdown} streaming={streaming} {...(textKey ? { textKey } : {})} />
@@ -291,6 +296,7 @@ function PartBody({
           markdown={item.markdown}
           model={item.model}
           streaming={item.streaming}
+          said={item.said}
           textKey={item.id}
           {...actions(item.id)}
         />

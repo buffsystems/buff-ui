@@ -10,6 +10,8 @@ import {
 } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { Slot, Slottable } from '@radix-ui/react-slot'
+import type { ChatState } from '../shared/sidebar/menu.ts'
+import { ChatStateIcon } from './ChatStateIcon.tsx'
 import { cx } from './cx.ts'
 import { InlineInput } from './InlineInput.tsx'
 
@@ -31,10 +33,23 @@ export interface ChatRowProps extends Omit<HTMLAttributes<HTMLDivElement>, 'titl
   status?: ChatRowStatus
   /** What the dot says, for assistive tech: «Работает». */
   statusLabel?: string
+  /**
+   * The chat's state as the icon before its name (#1066) — the breathing brain, a question, a
+   * dot, a check, a warning — where the row has no `mark` of its own. The icon is for the eye;
+   * `stateLabel` says the state aloud beside the link, so the link stays named by the chat.
+   */
+  state?: ChatState
+  /** «Агент работает» — said for a state worth hearing; leave out for a chat that just rests. */
+  stateLabel?: string
   /** A small glyph before the name: a pin, a branch. */
   mark?: ReactNode
   /** A quiet second line: the chat a branch came from. */
   hint?: ReactNode
+  /**
+   * When the chat last changed (#1066), at the row's end: «14:02», «вчера». The «…» takes its
+   * place while the row is pointed at.
+   */
+  time?: string
   /** The row's «…» control (an icon button, usually a menu's trigger). */
   menu?: ReactNode
   /** The name is a field: Enter or leaving it commits, Escape cancels. */
@@ -66,8 +81,11 @@ export function ChatRow({
   current = false,
   status,
   statusLabel,
-  mark,
+  state,
+  stateLabel,
+  mark: ownMark,
   hint,
+  time,
   menu,
   editing = false,
   onRename,
@@ -101,6 +119,7 @@ export function ChatRow({
   // page or the drawer around it (WCAG 2.4.3); the «…» shows beside it while the row has focus. Not
   // the «…» itself: its tooltip would open and take the next Escape that should close a drawer. A
   // click elsewhere keeps its target.
+  const mark = ownMark ?? (state ? <ChatStateIcon state={state} /> : undefined)
   const row = useRef<HTMLDivElement>(null)
   const wasEditing = useRef(editing)
   useLayoutEffect(() => {
@@ -211,6 +230,10 @@ export function ChatRow({
           aria-label={statusLabel}
         />
       )}
+      {!editing && state && stateLabel && (
+        <span className="ui-sr-only" role="img" aria-label={stateLabel} />
+      )}
+      {!editing && time && <span className="ui-chat-row__time">{time}</span>}
       {!editing && menu && <span className="ui-chat-row__menu">{menu}</span>}
     </div>
   )

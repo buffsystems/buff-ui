@@ -61,6 +61,7 @@ const variants: Record<string, string[]> = {
   'ui-panel--': ['info'],
   'ui-icon-tile--': ['info', 'ok', 'warn', 'crit', 'sm', 'lg', 'xl'],
   'ui-progress-ring--': ['ok', 'warn', 'crit'],
+  'ui-chat-state--': ['running', 'waiting', 'unread', 'done', 'error'],
 }
 
 describe('composite classes', () => {

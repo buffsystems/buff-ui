@@ -242,6 +242,7 @@ export const S = defineStrings({
   'buffcode.subagentDefault': { ru: 'Помощник', en: 'Helper' },
   'buffcode.subagentInBackground': { ru: 'в фоне', en: 'in background' },
   'buffcode.subagentOpen': { ru: 'Открыть чат помощника', en: 'Open the helper’s chat' },
+  'buffcode.subagentMore': { ru: 'Подробнее', en: 'More' },
   'buffcode.subagentReadOnly': {
     ru: 'Чат помощника: только чтение. Отвечает чат, который его вызвал.',
     en: 'A helper’s chat: read-only. The chat that called it answers.',
@@ -340,6 +341,7 @@ export const S = defineStrings({
   'buffcode.stop': { ru: 'Остановить', en: 'Stop' },
   'buffcode.thoughtExpand': { ru: 'Развернуть размышления', en: 'Expand the reasoning' },
   'buffcode.thoughtCollapse': { ru: 'Свернуть', en: 'Collapse' },
+  'buffcode.thoughtExpandShort': { ru: 'Развернуть', en: 'Expand' },
   'buffcode.queue': { ru: 'В очередь', en: 'Queue' },
   // Очередь сообщений (#812): отправленное во время работы агента ждёт конца хода.
   'buffcode.queued': {

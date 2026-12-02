@@ -128,5 +128,7 @@ export type {
   SearchRow,
 } from '../../../shared/search/index.ts'
 export { ProjectFilesScreen, type ProjectEntry } from './project-files.tsx'
+export { ResultsScreen, type ResultItem } from './results.tsx'
+export { MachineSettingsScreen, type MachinePage } from './machine-settings.tsx'
 export { PluginsScreen, type PluginRow } from './plugins.tsx'
 export { ImportScreen } from './imports.tsx'

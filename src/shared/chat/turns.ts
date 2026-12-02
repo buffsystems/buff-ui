@@ -45,6 +45,8 @@ export interface Step {
   status: StepStatus
   /** How long it ran; absent while running or when the engine sent no times. */
   ms?: number
+  /** When it ended, where the engine sent it: a part of the turn's work is timed by its steps. */
+  endedAt?: number
   /** A call through a connection: the service and its call. */
   server?: string
   call?: string
@@ -52,11 +54,27 @@ export interface Step {
   output?: string
   error?: string
   clipped?: boolean
+  /** A helper's call (#1056): it is a card between the turn's work, not a step among it. */
+  helper?: HelperCall
+}
+
+/** Who the helper is and where it worked: what its card shows beside the step's own fields. */
+export interface HelperCall {
+  agent?: string
+  /** The helper's own chat: «Подробнее» opens it. */
+  session?: string
+  /** Sent to the background: it works on after its call has returned. */
+  background?: boolean
+  /** When the call began and ended: the work before and after it is timed by these. */
+  from: number
+  to?: number
 }
 
 export interface Thought {
   kind: 'thought'
   id: string
+  /** The message it is in: one message is one round of the model. */
+  message: string
   text: string
   ms?: number
   /** The model is still writing it. */
@@ -69,7 +87,10 @@ export interface Thought {
 export interface Note {
   kind: 'note'
   id: string
+  /** The message it is in: asked whole when its text was cut. */
+  message: string
   text: string
+  clipped?: boolean
 }
 
 export type Entry = Step | Thought | Note
@@ -147,6 +168,8 @@ const FAMILY: Record<string, StepFamily> = {
   memory_save: 'memory',
   draw_image: 'draw',
 }
+/** A helper's call: a card of its own between the turn's work (#1056). */
+const HELPER_TOOLS = new Set(['subagent', 'task'])
 /** Calls that are cards in the transcript, never rows. */
 const CARD_TOOLS = new Set(['send_file', 'todo_update', 'plan_exit'])
 const TODO_STATUS = new Set(['pending', 'in_progress', 'completed'])
@@ -288,6 +311,7 @@ function stepsOf(message: string, part: ToolPartRec): Step[] {
     message,
     tool: part.name,
     status: statusOf(part.state.status),
+    ...(part.time?.completed !== undefined ? { endedAt: part.time.completed } : {}),
     ...(part.clipped ? { clipped: true } : {}),
   }
   const calls = record(part.state.metadata).toolCalls
@@ -317,6 +341,7 @@ function stepsOf(message: string, part: ToolPartRec): Step[] {
   const draws = part.name === 'execute' && /\bdraw[._]/.test(inputText(part.state.input) ?? '')
   const named = draws ? 'draw' : part.name === 'execute' ? 'code' : (FAMILY[part.name] ?? 'other')
   const target = targetOf(part.state.input, part.name)
+  const helper = HELPER_TOOLS.has(part.name) ? helperOf(part) : undefined
   // The engine's «read» also lists a folder: that is looking into it, not reading a file.
   const family = named === 'read' && readsFolder(target, outputOf(part)) ? 'folder' : named
   return [
@@ -332,9 +357,33 @@ function stepsOf(message: string, part: ToolPartRec): Step[] {
       ...(inputText(part.state.input) ? { input: inputText(part.state.input)! } : {}),
       ...(outputOf(part) ? { output: outputOf(part)! } : {}),
       ...(part.state.error?.message ? { error: part.state.error.message } : {}),
+      ...(helper ? { helper } : {}),
     },
   ]
 }
+
+function helperOf(part: ToolPartRec): HelperCall {
+  const input = record(part.state.input)
+  const meta = record(part.state.metadata)
+  // #762: a background call returns at once with `status: running`; the helper works on.
+  const launched = part.state.status === 'completed' && meta.status === 'running'
+  const background = meta.background === true || input.background === true || launched
+  const from = part.time?.ran ?? part.time?.created ?? 0
+  return {
+    ...(str(input.agent) ? { agent: str(input.agent)! } : {}),
+    ...(str(meta.sessionID) ? { session: str(meta.sessionID)! } : {}),
+    ...(background ? { background } : {}),
+    from,
+    // A helper in the background: its call's end is not the end of its work.
+    ...(part.time?.completed !== undefined && !background ? { to: part.time.completed } : {}),
+  }
+}
+
+/**
+ * The steps of one call of a message (#1064): what a client that lays the calls out itself — the
+ * window's developer view — draws with the same rows as a folded turn.
+ */
+export const partSteps = (message: string, part: ToolPartRec): Step[] => stepsOf(message, part)
 
 type Assistant = Extract<MessageRec, { type: 'assistant' }>
 
@@ -366,7 +415,14 @@ function begin(id: string, at: number): Open {
 function addPart(open: Open, m: Assistant, part: PartRec, n: number): void {
   const { turn } = open
   if (part.type === 'text') {
-    if (part.text.trim()) turn.entries.push({ kind: 'note', id: `${m.id}:x${n}`, text: part.text })
+    if (part.text.trim())
+      turn.entries.push({
+        kind: 'note',
+        id: `${m.id}:x${n}`,
+        message: m.id,
+        text: part.text,
+        ...(part.clipped ? { clipped: true } : {}),
+      })
     return
   }
   if (part.type === 'reasoning') {
@@ -379,6 +435,7 @@ function addPart(open: Open, m: Assistant, part: PartRec, n: number): void {
     turn.entries.push({
       kind: 'thought',
       id: `${m.id}:r${n}`,
+      message: m.id,
       text: part.text,
       ...(ms !== undefined ? { ms } : {}),
       ...(streaming ? { streaming } : {}),
@@ -509,9 +566,165 @@ export function foldChat(
     }
   }
   const lastOpen = rows.filter((r) => r.kind === 'open').at(-1)
-  return rows.map((row) =>
-    row.kind === 'open' ? { kind: 'turn', turn: close(row.open, row === lastOpen, live) } : row,
+  // A helper in the background is done when its result came back as a message naming it.
+  const finished = new Set(
+    messages.flatMap((m) =>
+      m.type === 'synthetic' && m.metadata?.source === 'subagent' && m.metadata.childID
+        ? [m.metadata.childID]
+        : [],
+    ),
   )
+  return rows.map((row) => {
+    if (row.kind !== 'open') return row
+    const turn = close(row.open, row === lastOpen, live)
+    for (const e of turn.entries)
+      if (
+        e.kind === 'step' &&
+        e.helper?.background &&
+        e.status === 'done' &&
+        !finished.has(e.helper.session ?? '')
+      )
+        e.status = 'running'
+    return { kind: 'turn', turn }
+  })
+}
+
+type HelperStep = Step & { helper: HelperCall }
+
+/** A helper's card among a turn's pieces (#1057): who, what, how it goes, its result. */
+export interface HelperCard {
+  id: string
+  /** The message its call is in: asked whole when its result was cut. */
+  message: string
+  /** What it was asked to do, in a few words. */
+  title: string
+  agent?: string
+  session?: string
+  status: StepStatus
+  output?: string
+  background?: boolean
+  clipped?: boolean
+}
+
+/** What the agent said on its way (#1064): text between the parts of its work, as it wrote it. */
+export interface SaidPiece {
+  id: string
+  /** The message it is in: asked whole when its text was cut. */
+  message: string
+  text: string
+  clipped?: boolean
+}
+
+export type TurnPiece =
+  | { kind: 'work'; turn: Turn }
+  | { kind: 'said'; said: SaidPiece }
+  | { kind: 'helper'; helper: HelperCard }
+
+const cardOf = (step: HelperStep): HelperCard => ({
+  id: step.id,
+  message: step.message,
+  title: step.target ?? '',
+  ...(step.helper.agent ? { agent: step.helper.agent } : {}),
+  ...(step.helper.session ? { session: step.helper.session } : {}),
+  status: step.status,
+  ...(step.output ? { output: step.output } : {}),
+  ...(step.helper.background ? { background: true } : {}),
+  ...(step.clipped ? { clipped: true } : {}),
+})
+
+const isHelper = (e: Entry): e is HelperStep => e.kind === 'step' && e.helper !== undefined
+
+/** When a run of work ended: its last step's end, where the engine sent the times. */
+const endOf = (run: Entry[]): number | undefined =>
+  run.reduce<number | undefined>(
+    (at, e) => (e.kind === 'step' && e.endedAt !== undefined ? Math.max(at ?? 0, e.endedAt) : at),
+    undefined,
+  )
+
+/**
+ * A turn as it is drawn (#1056, #1064), in its order: what the agent did, what it said on its
+ * way, what it did next — and a helper's card where it called one. Each part of the work is a
+ * turn of its own — its steps and reasoning, its time, one line; only the last one carries how
+ * the turn ended. The text after the last step is the turn's answer, not a piece.
+ */
+export function piecesOf(turn: Turn): TurnPiece[] {
+  // A turn that neither spoke on its way nor called a helper is one piece: itself.
+  if (!turn.entries.some((e) => e.kind === 'note' || isHelper(e))) return [{ kind: 'work', turn }]
+  const pieces: TurnPiece[] = []
+  let run: Entry[] = []
+  let from = turn.startedAt
+  const work = (to: number | undefined, last: boolean) => {
+    // After a helper that is done, and after its own words, the model goes on: the running part
+    // is under them. While a helper works, its card is what the turn is doing.
+    const after = pieces.at(-1)
+    const goesOn =
+      after?.kind === 'said' || (after?.kind === 'helper' && after.helper.status !== 'running')
+    if (run.length > 0 || (last && turn.status === 'running' && goesOn)) {
+      const end = last ? to : (to ?? endOf(run))
+      pieces.push({ kind: 'work', turn: partOf(turn, run, pieces.length === 0, from, end, last) })
+      from = end ?? from
+    }
+    run = []
+  }
+  for (const entry of turn.entries) {
+    if (entry.kind === 'note') {
+      work(undefined, false)
+      const before = pieces.at(-1)
+      // Two texts in a row are one: nothing was done between them.
+      if (before?.kind === 'said')
+        before.said = {
+          ...before.said,
+          text: `${before.said.text}\n\n${entry.text}`,
+          ...(entry.clipped ? { clipped: true } : {}),
+        }
+      else
+        pieces.push({
+          kind: 'said',
+          said: {
+            id: entry.id,
+            message: entry.message,
+            text: entry.text,
+            ...(entry.clipped ? { clipped: true } : {}),
+          },
+        })
+      continue
+    }
+    if (!isHelper(entry)) {
+      run.push(entry)
+      continue
+    }
+    work(entry.helper.from, false)
+    pieces.push({ kind: 'helper', helper: cardOf(entry) })
+    from = entry.helper.to ?? entry.helper.from
+  }
+  work(turn.endedAt, true)
+  return pieces
+}
+
+function partOf(
+  turn: Turn,
+  entries: Entry[],
+  first: boolean,
+  startedAt: number,
+  endedAt: number | undefined,
+  last: boolean,
+): Turn {
+  const steps = entries.filter((e): e is Step => e.kind === 'step')
+  const part: Turn = {
+    ...turn,
+    id: first ? turn.id : `${turn.id}:${entries[0]?.id ?? 'after'}`,
+    entries,
+    steps: steps.length,
+    failedSteps: steps.filter((s) => s.status === 'error').length,
+    thoughtMs: entries.reduce((ms, e) => ms + (e.kind === 'thought' ? (e.ms ?? 0) : 0), 0),
+    startedAt,
+    status: last ? turn.status : 'done',
+  }
+  if (last && turn.endedAt !== undefined) part.endedAt = turn.endedAt
+  else if (!last) part.endedAt = endedAt ?? startedAt
+  else delete part.endedAt
+  if (!last) delete part.answer
+  return part
 }
 
 export interface StepGroup {

@@ -157,6 +157,11 @@ export type TimelineItem =
       model?: string
       streaming?: boolean
       clipped?: boolean
+      /**
+       * What the agent said on its way (#1064), between the parts of its work: the text alone —
+       * the actions and the model's name stand under the turn's answer.
+       */
+      said?: boolean
     }
   /**
    * What the agent did in one turn (#972), as ONE line that opens its steps: «Работал 21 с ·
@@ -180,6 +185,12 @@ export type TimelineItem =
       progress?: { steps?: string; latest?: string }
       /** While it runs, under its closed line: the reasoning the model writes right now. */
       live?: Extract<ActivityRow, { kind: 'thoughts' }>
+      /**
+       * What the part amounts to (#1064), as pills beside the line: «3 шага», «5 действий» — and
+       * the kinds of its actions, named once each: «Чтение, Поиск». The same on every client.
+       */
+      badges?: string[]
+      kinds?: string
       /** Over the opened rows, muted: «Думал 12 с · 2 шага не удались». */
       note?: string
       rows: ActivityRow[]

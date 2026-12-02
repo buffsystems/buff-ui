@@ -147,6 +147,15 @@
   .ui-chat-row--editing {
     background-color: var(--card);
   }
+  /* The row's link may be a button (#1066: a desktop window opens a chat in a tab, it has no
+     address to link to): it reads and lines up as a link does. */
+  button.ui-chat-row__link {
+    border: 0;
+    background: none;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+  }
   .ui-chat-row__link {
     display: flex;
     flex: 1;
@@ -230,6 +239,99 @@
     .ui-chat-row__status--running {
       animation: none;
     }
+  }
+  /* When the chat last changed (#1066): quiet figures at the row's end. */
+  .ui-chat-row__time {
+    flex: none;
+    margin: 0 0.625rem 0 0.375rem;
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted-foreground);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .ui-chat-row:hover > .ui-chat-row__time,
+    .ui-chat-row:focus-within > .ui-chat-row__time,
+    .ui-chat-row:has(.ui-chat-row__menu [aria-expanded='true']) > .ui-chat-row__time {
+      display: none;
+    }
+  }
+  /* Where the page stands (#1066): «Проект › Чат». */
+  .ui-crumbs {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-width: 0;
+    font-size: 0.9375rem;
+    line-height: 1.25rem;
+  }
+  .ui-crumbs__step {
+    flex: none;
+    max-width: 40%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ui-crumbs__step > a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    border-radius: var(--radius-sm);
+    color: var(--muted-foreground);
+    text-decoration: none;
+  }
+  .ui-crumbs__step > a:hover {
+    color: var(--foreground);
+  }
+  .ui-crumbs__step > a:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  .ui-crumbs__step svg {
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+  }
+  .ui-crumbs__sep {
+    flex: none;
+    width: 0.875rem;
+    height: 0.875rem;
+    color: var(--muted-foreground);
+  }
+  .ui-crumbs__current {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 600;
+    color: var(--foreground);
+  }
+  /* A chat's state as the icon before its name (#1066). */
+  .ui-chat-state {
+    flex: none;
+    width: 0.875rem;
+    height: 0.875rem;
+    color: var(--muted-foreground);
+  }
+  .ui-chat-state--running,
+  .ui-chat-state--unread {
+    color: var(--primary);
+  }
+  .ui-chat-state--done {
+    color: var(--muted-foreground);
+  }
+  .ui-chat-state--waiting {
+    color: var(--warning);
+  }
+  .ui-chat-state--error {
+    color: var(--destructive);
+  }
+  .ui-chat-state__dot {
+    display: inline-block;
+    width: 0.5rem;
+    height: 0.5rem;
+    margin: 0 0.1875rem;
+    border-radius: 999px;
+    background-color: var(--primary);
   }
   .ui-chat-row__menu {
     display: flex;

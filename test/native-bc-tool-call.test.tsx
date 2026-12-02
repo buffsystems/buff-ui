@@ -237,3 +237,28 @@ test('a running turn closed: its progress and the live reasoning under the line'
   fireEvent.click(screen.getByRole('button', { name: /^Работает/ }))
   expect(screen.queryByText('5 шагов · Выполняет npm test')).toBeNull()
 })
+
+// #1057: a subagent's card is folded; its head folds and opens the result and never leaves the
+// chat; «Подробнее» under it opens the subagent's chat.
+test("a subagent's card: folded, its head opens it, «Подробнее» opens its chat", () => {
+  const onOpenSubagent = vi.fn()
+  const card: TimelineItem = {
+    kind: 'subagent',
+    id: 'm:s',
+    title: 'Структура листов',
+    agent: 'general',
+    status: 'done',
+    sessionID: 'ses_c',
+    output: 'Все 11 страниц загружены',
+  }
+  render(wrap(<TimelinePart item={card} onOpenSubagent={onOpenSubagent} />))
+  expect(screen.queryByText('Все 11 страниц загружены')).toBeNull()
+  const head = screen.getByRole('button', { name: 'general: Структура листов' })
+  fireEvent.click(head)
+  expect(screen.getByText('Все 11 страниц загружены')).toBeTruthy()
+  expect(onOpenSubagent).not.toHaveBeenCalled()
+  fireEvent.click(head)
+  expect(screen.queryByText('Все 11 страниц загружены')).toBeNull()
+  fireEvent.click(screen.getByRole('link', { name: 'Открыть чат помощника' }))
+  expect(onOpenSubagent).toHaveBeenCalledWith('ses_c')
+})

@@ -2,6 +2,8 @@
 import '../../strings/buffcode.ts'
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react'
 import { Pressable, ScrollView, View } from 'react-native'
+import { plainText } from '../../../shared/chat/words.ts'
+import { Badge } from '../../Badge.tsx'
 import { CodeBlock } from '../../Code.tsx'
 import { useOwnChange } from '../../follow-end.ts'
 import { Icon } from '../../Icon.tsx'
@@ -261,37 +263,37 @@ export function ThoughtPeek({
         <Text variant="caption" tone="muted" style={{ flex: 1 }}>
           {thought.label}
         </Text>
-        {whole && (
+        {
+          // The head's word opens and closes the text, as on the web: «Развернуть» / «Свернуть».
           <Pressable
             accessibilityRole="button"
+            accessibilityLabel={t(whole ? 'buffcode.thoughtCollapse' : 'buffcode.thoughtExpand')}
             onPress={onWhole}
             hitSlop={8}
             style={{ minHeight: 32, justifyContent: 'center', paddingHorizontal: theme.space(1) }}
           >
             <Text variant="caption" tone="fg2">
-              {t('buffcode.thoughtCollapse')}
+              {t(whole ? 'buffcode.thoughtCollapse' : 'buffcode.thoughtExpandShort')}
             </Text>
           </Pressable>
-        )}
+        }
       </View>
       {whole ? (
         <View style={{ opacity: 0.85 }}>
           <Prose markdown={thought.markdown} />
         </View>
       ) : (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('buffcode.thoughtExpand')}
-          onPress={onWhole}
-        >
+        // A press on the window opens it too — a finger's shortcut; the head's word is the button.
+        <Pressable accessible={false} onPress={onWhole}>
           <ScrollView
             ref={scroll}
             style={{ maxHeight: PEEK_HEIGHT }}
             nestedScrollEnabled
             onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })}
           >
+            {/* The window shows plain words (#1064); opened whole, the text is formatted. */}
             <Text variant="caption" tone="muted">
-              {thought.markdown}
+              {plainText(thought.markdown)}
             </Text>
           </ScrollView>
         </Pressable>
@@ -386,6 +388,28 @@ export function Activity({
   // the rows under it carry the sentence. The mark, the
   // clock and the chevron stay at its first one; a line of one row stands in the middle of the
   // touch target, as before.
+  // What the part amounts to (#1064): the line's second row — pills, then the kinds of its
+  // actions, cut where they do not fit.
+  const counts = (item.badges?.length || item.kinds) && (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: theme.space(2),
+        paddingLeft: theme.space(2) + (running ? SPINNER : 14),
+        paddingBottom: theme.space(2),
+      }}
+    >
+      {item.badges?.map((badge) => (
+        <Badge key={badge}>{badge}</Badge>
+      ))}
+      {item.kinds && (
+        <Text variant="caption" tone="fg2" numberOfLines={1} style={{ flexShrink: 1 }}>
+          {item.kinds}
+        </Text>
+      )}
+    </View>
+  )
   const headStyle = {
     flexDirection: 'row' as const,
     alignItems: running ? ('flex-start' as const) : ('center' as const),
@@ -403,14 +427,16 @@ export function Activity({
             accessibilityLabel={said}
             accessibilityState={{ expanded: open }}
             onPress={() => (own(), setOpen((v) => !v))}
-            style={({ pressed }) => ({ ...headStyle, opacity: pressed ? 0.7 : 1 })}
+            style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
           >
-            {head}
+            <View style={headStyle}>{head}</View>
+            {counts}
           </Pressable>
         ) : (
           // Not a button, but said the same way: without the clock, which ticks each second.
-          <View accessible accessibilityLabel={said} style={headStyle}>
-            {head}
+          <View accessible accessibilityLabel={said}>
+            <View style={headStyle}>{head}</View>
+            {counts}
           </View>
         )}
       </View>
@@ -432,7 +458,15 @@ export function Activity({
         </View>
       )}
       {open && opens && (
-        <View style={{ paddingLeft: theme.space(1) }}>
+        // The opened list hangs on a rule under the line's mark, as on the web.
+        <View
+          style={{
+            marginLeft: 6,
+            paddingLeft: theme.space(2),
+            borderLeftWidth: 1,
+            borderLeftColor: c.border,
+          }}
+        >
           {item.note && (
             <Text variant="caption" tone="muted" style={{ paddingVertical: theme.space(1) }}>
               {item.note}

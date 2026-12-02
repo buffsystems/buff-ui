@@ -30,6 +30,19 @@
     animation: ui-spin 1s linear infinite;
   }
 
+  /* The mark of work under way (#1065): the brand's brain breathing, as on the phone — a full
+     breath takes 2 s. It keeps the brand's colour wherever it stands. */
+  svg.ui-working-mark {
+    flex: none;
+    color: var(--primary);
+    animation: ui-breath 2s ease-in-out infinite;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    svg.ui-working-mark {
+      animation: none;
+    }
+  }
+
   .ui-skeleton {
     display: block;
     border-radius: 0.25rem;

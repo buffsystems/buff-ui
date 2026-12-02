@@ -15,19 +15,26 @@ import { useState } from 'react'
 import { Pressable, ScrollView, View } from 'react-native'
 import { Avatar } from '../Avatar.tsx'
 import { Badge, StatusDot } from '../Badge.tsx'
-import { Button, IconButton } from '../Button.tsx'
+import { IconButton } from '../Button.tsx'
 import { Icon } from '../Icon.tsx'
 import type { IconName } from '../icons.ts'
 import type { Install } from '../model.ts'
 import { Text } from '../Text.tsx'
-import { DrawerRow, Heading, Note, SessionMark } from './sidebar-parts.tsx'
+import { DrawerRow, Heading } from './sidebar-parts.tsx'
 import { StartDrawerPart, type StartProject, type StartRecent } from './sidebar-start.tsx'
 import { useT, useTheme } from '../theme.tsx'
 import { KIND_ICON as PROJECT_ICON, KIND_LABEL as PROJECT_LABEL } from './cabinet/project-pick.tsx'
 import type { ProjectRef } from './cabinet/model.ts'
 import { installIcon } from './home.tsx'
 import { statusLabel, statusTone } from './status.tsx'
+import type { ChatsView } from '../../shared/sidebar/menu.ts'
 import { useDrawerSwipe } from '../drawer-swipe.ts'
+import {
+  MachineDrawer,
+  MachineDrawerSheets,
+  type MachineDrawerContent,
+  type MachineDrawerSheet,
+} from './sidebar-machine.tsx'
 
 export interface SidebarSection {
   id: string
@@ -69,26 +76,8 @@ export type SidebarContent =
       /** The open section's project (#696): picked here, not on the page. */
       project?: ProjectRef
     }
-  | {
-      kind: 'machine'
-      projects: SidebarProject[]
-      /** The project open at first (#952): the one the drawer was opened from. */
-      expanded?: string
-      selectedSession?: string
-      totalSessions: number
-      /** Recents (#922): the machine's sessions in the order the app gives — the running and the waiting first. */
-      recents?: SidebarRecent[]
-      /** The machine's places (#654): projects, automations, workflows, Setup mode (#891); `place` is the open one. */
-      place?:
-        | 'projects'
-        | 'automations'
-        | 'workflows'
-        | 'setup'
-        | 'memory'
-        | 'connections'
-        | 'plugins'
-        | 'import'
-    }
+  /** A paired computer's or the cloud's drawer (#1066): the one sidebar, see `MachineDrawer`. */
+  | ({ kind: 'machine' } & MachineDrawerContent)
   | {
       /** The start screen's drawer (#994): the chats of Buff and of the computers, newest first. */
       kind: 'start'
@@ -99,9 +88,6 @@ export type SidebarContent =
       projects?: StartProject[]
       projectsStarting?: boolean
     }
-
-/** How many recent chats the drawer lists before «Все чаты». */
-const RECENTS_SHOWN = 5
 
 export function SidebarDrawer({
   installs,
@@ -123,6 +109,8 @@ export function SidebarDrawer({
   onSelectRecent,
   onNewProject,
   onRegister,
+  onView,
+  onRemoveProject,
   onClose,
 }: {
   installs: Install[]
@@ -153,19 +141,22 @@ export function SidebarDrawer({
   onNewProject?: () => void
   /** A guest's «Создать аккаунт» in the start drawer. */
   onRegister?: () => void
+  /** A machine's drawer (#1066): the person chose how the chats are shown. */
+  onView?: (view: ChatsView) => void
+  /** «Удалить» of a project's menu; absent — the machine cannot remove projects. */
+  onRemoveProject?: (projectId: string) => void
   onClose?: () => void
 }) {
   const t = useT()
   // The drawer is an overlay like a sheet: Android's «back» closes it, a screen reader's focus
   // goes into it and back to the menu button (AX-01, R1-07).
   const head = useOverlay(onClose)
+  const [sheet, setSheet] = useState<MachineDrawerSheet | null>(null)
   // A swipe to the left over the drawer closes it (#1010).
   const swipe = useDrawerSwipe('left', onClose)
   const theme = useTheme()
   const c = theme.colors
   const current = installs.find((i) => i.id === currentId)
-  // #952: one project is open at a time — a tree, as in the desktop window's list.
-  const [open, setOpen] = useState(content?.kind === 'machine' ? content.expanded : undefined)
   return (
     <ReaderModal {...(onClose ? { onClose } : {})}>
       <View
@@ -183,248 +174,168 @@ export function SidebarDrawer({
             borderRightColor: c.border,
           }}
         >
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: theme.space(2),
-              paddingLeft: theme.space(4),
-              paddingRight: theme.space(2),
-              height: 52,
-              borderBottomWidth: 1,
-              borderBottomColor: c.border,
-            }}
-          >
-            {/* The name leads to the start screen (#1009): the drawer has no «Главная» row. */}
-            <Pressable
-              ref={head}
-              accessibilityRole="button"
-              accessibilityLabel={t('sidebar.toStart', { name: user ?? 'Buff' })}
-              onPress={onHome}
-              style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: theme.space(2) }}
-            >
-              <Icon name="brain" size={20} color={c.primary} strokeWidth={2.25} />
-              <Text variant="heading" numberOfLines={1} style={{ flexShrink: 1 }}>
-                {user ?? 'Buff'}
-              </Text>
-            </Pressable>
-            <IconButton icon="x" label={t('common.close')} onPress={onClose} size="sm" />
-          </View>
-          <ScrollView
-            style={{ flex: 1 }}
-            contentContainerStyle={{
-              paddingHorizontal: theme.space(2),
-              paddingBottom: theme.space(2),
-            }}
-          >
-            {content?.kind === 'start' && (
-              <StartDrawerPart
-                recents={content.recents}
-                signedIn={content.signedIn}
-                {...(content.loading ? { loading: true } : {})}
-                {...(content.projects ? { projects: content.projects } : {})}
-                projectsStarting={!!content.projectsStarting}
-                onNewChat={onNewChat}
-                onSearch={onSearch}
-                onSelectRecent={onSelectRecent}
-                {...(onAllSessions ? { onAllChats: onAllSessions } : {})}
-                {...(onOpenProject ? { onOpenProject } : {})}
-                {...(onNewProject ? { onNewProject } : {})}
-                onRegister={onRegister}
-              />
-            )}
-            {/* The start drawer names them as the start screen does (review m1). */}
-            {/* The «+» by the heading connects another (#1007): no row for it at the bottom. */}
-            <Heading
-              action={
-                <IconButton
-                  icon="plus"
-                  label={t(
-                    content?.kind === 'start' ? 'start.connectComputer' : 'sidebar.addInstall',
-                  )}
-                  size="sm"
-                  onPress={onAddInstall}
-                />
-              }
-            >
-              {t(content?.kind === 'start' ? 'start.computersHeading' : 'sidebar.installs')}
-            </Heading>
-            {installs.map((install) => {
-              const live = install.status.kind === 'online'
-              return (
-                <DrawerRow
-                  key={install.id}
-                  leading={<Avatar name={install.name} icon={installIcon(install)} size={28} />}
-                  label={install.name}
-                  // One row is «where I am» (IA-13): with the machine's places listed under it,
-                  // that is the place; the machine itself is only named stronger.
-                  active={install.id === currentId && !content}
-                  strong={install.id === currentId}
-                  trailing={
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                      {install.attention > 0 && (
-                        <Badge tone={live ? 'crit' : 'neutral'}>{install.attention}</Badge>
-                      )}
-                      <StatusDot tone={statusTone(install.status)} pulse={live} />
-                    </View>
-                  }
-                  onPress={() => onSelectInstall?.(install.id)}
-                />
-              )
-            })}
-            {current && content?.kind === 'cabinet' && (
-              <>
-                <Heading>{t('sidebar.sections')}</Heading>
-                {content.sections.map((s) => (
-                  <DrawerRow
-                    key={s.id}
-                    icon={s.icon}
-                    label={s.label}
-                    active={s.id === content.selected}
-                    trailing={s.badge ? <Badge tone="crit">{s.badge}</Badge> : undefined}
-                    onPress={() => onSelectSection?.(s.id)}
+          {content?.kind === 'machine' && current ? (
+            <MachineDrawer
+              content={content}
+              install={current}
+              headRef={head}
+              onSheet={setSheet}
+              {...(onNewChat ? { onNewChat } : {})}
+              {...(onSearch ? { onSearch } : {})}
+              {...(onSelectSection ? { onPage: onSelectSection } : {})}
+              {...(onView ? { onView } : {})}
+              {...(onSelectSession ? { onSelectChat: onSelectSession } : {})}
+              {...(onNewSession ? { onNewInProject: onNewSession } : {})}
+              {...(onOpenProject ? { onProjectDetails: onOpenProject } : {})}
+              {...(onRemoveProject ? { onRemoveProject } : {})}
+              {...(onNewProject ? { onNewProject } : {})}
+              {...(onAllSessions ? { onMoreChats: onAllSessions } : {})}
+              onAccount={onSettings}
+              {...(onSelectInstall ? { onSelectInstall } : {})}
+              onAddInstall={onAddInstall}
+              {...(onClose ? { onClose } : {})}
+            />
+          ) : (
+            <>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: theme.space(2),
+                  paddingLeft: theme.space(4),
+                  paddingRight: theme.space(2),
+                  height: 52,
+                  borderBottomWidth: 1,
+                  borderBottomColor: c.border,
+                }}
+              >
+                {/* The name leads to the start screen (#1009): the drawer has no «Главная» row. */}
+                <Pressable
+                  ref={head}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('sidebar.toStart', { name: user ?? 'Buff' })}
+                  onPress={onHome}
+                  style={{
+                    flex: 1,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: theme.space(2),
+                  }}
+                >
+                  <Icon name="brain" size={20} color={c.primary} strokeWidth={2.25} />
+                  <Text variant="heading" numberOfLines={1} style={{ flexShrink: 1 }}>
+                    {user ?? 'Buff'}
+                  </Text>
+                </Pressable>
+                <IconButton icon="x" label={t('common.close')} onPress={onClose} size="sm" />
+              </View>
+              <ScrollView
+                style={{ flex: 1 }}
+                contentContainerStyle={{
+                  paddingHorizontal: theme.space(2),
+                  paddingBottom: theme.space(2),
+                }}
+              >
+                {content?.kind === 'start' && (
+                  <StartDrawerPart
+                    recents={content.recents}
+                    signedIn={content.signedIn}
+                    {...(content.loading ? { loading: true } : {})}
+                    {...(content.projects ? { projects: content.projects } : {})}
+                    projectsStarting={!!content.projectsStarting}
+                    onNewChat={onNewChat}
+                    onSearch={onSearch}
+                    onSelectRecent={onSelectRecent}
+                    {...(onAllSessions ? { onAllChats: onAllSessions } : {})}
+                    {...(onOpenProject ? { onOpenProject } : {})}
+                    {...(onNewProject ? { onNewProject } : {})}
+                    onRegister={onRegister}
                   />
-                ))}
-                {content.project && (
-                  <>
-                    <Heading>{t(PROJECT_LABEL[content.project.kind ?? 'dev'])}</Heading>
-                    <DrawerRow
-                      icon={PROJECT_ICON[content.project.kind ?? 'dev']}
-                      label={content.project.name}
-                      trailing={<Icon name="chevronDown" size={18} color={c.mutedForeground} />}
-                      onPress={onPickProject}
+                )}
+                {/* The start drawer names them as the start screen does (review m1). */}
+                {/* The «+» by the heading connects another (#1007): no row for it at the bottom. */}
+                <Heading
+                  action={
+                    <IconButton
+                      icon="plus"
+                      label={t(
+                        content?.kind === 'start' ? 'start.connectComputer' : 'sidebar.addInstall',
+                      )}
+                      size="sm"
+                      onPress={onAddInstall}
                     />
-                  </>
-                )}
-              </>
-            )}
-            {current && content?.kind === 'machine' && (
-              <>
-                {/* What a person opens the drawer for most stands first (IA-05): a new chat, a search. */}
-                {onNewChat && (
-                  <DrawerRow icon="plus" label={t('sidebar.newSession')} onPress={onNewChat} />
-                )}
-                {onSearch && (
-                  <DrawerRow
-                    icon="search"
-                    label={t('buffcode.searchSessions')}
-                    onPress={onSearch}
-                  />
-                )}
-                <DrawerRow
-                  icon="folderGit"
-                  label={t('buffcode.projects')}
-                  active={content.place === 'projects' && !content.selectedSession}
-                  onPress={() => onSelectSection?.('projects')}
-                />
-                <Heading>{t('sidebar.projects')}</Heading>
-                {content.projects.map((project) => {
-                  const shown = project.id === open
-                  const rest = (project.total ?? 0) > project.sessions.length
+                  }
+                >
+                  {t(content?.kind === 'start' ? 'start.computersHeading' : 'sidebar.installs')}
+                </Heading>
+                {installs.map((install) => {
+                  const live = install.status.kind === 'online'
                   return (
-                    <View key={project.id}>
-                      <DrawerRow
-                        icon="folderGit"
-                        label={project.name}
-                        expanded={shown}
-                        trailing={
-                          <Icon
-                            name={shown ? 'chevronDown' : 'chevronRight'}
-                            size={18}
-                            color={c.mutedForeground}
-                          />
-                        }
-                        aside={
-                          <IconButton
-                            icon="plus"
-                            label={t('sidebar.newSession')}
-                            size="sm"
-                            onPress={() => onNewSession?.(project.id)}
-                          />
-                        }
-                        // The first tap opens the project's sessions here, the second goes to their page.
-                        onPress={() => (shown ? onOpenProject?.(project.id) : setOpen(project.id))}
-                      />
-                      {shown &&
-                        project.sessions.map((s) => (
-                          <DrawerRow
-                            key={s.id}
-                            indent
-                            label={s.title}
-                            active={s.id === content.selectedSession}
-                            trailing={<SessionMark session={s} />}
-                            onPress={() => onSelectSession?.(project.id, s.id)}
-                          />
-                        ))}
-                      {shown && project.sessions.length === 0 && (
-                        <Note>{t(project.loading ? 'sidebar.loading' : 'sidebar.noSessions')}</Note>
-                      )}
-                      {shown && rest && (
-                        <DrawerRow
-                          indent
-                          label={t('sidebar.projectSessions', { n: project.total ?? 0 })}
-                          onPress={() => onOpenProject?.(project.id)}
-                        />
-                      )}
-                    </View>
+                    <DrawerRow
+                      key={install.id}
+                      leading={<Avatar name={install.name} icon={installIcon(install)} size={28} />}
+                      label={install.name}
+                      // One row is «where I am» (IA-13): with the machine's places listed under it,
+                      // that is the place; the machine itself is only named stronger.
+                      active={install.id === currentId && !content}
+                      strong={install.id === currentId}
+                      trailing={
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                          {install.attention > 0 && (
+                            <Badge tone={live ? 'crit' : 'neutral'}>{install.attention}</Badge>
+                          )}
+                          <StatusDot tone={statusTone(install.status)} pulse={live} />
+                        </View>
+                      }
+                      onPress={() => onSelectInstall?.(install.id)}
+                    />
                   )
                 })}
-                {!!content.recents?.length && <Heading>{t('sidebar.recents')}</Heading>}
-                {/* A few of the newest: the whole list is one press away («Все чаты»), and what
-                  stands under it must stay in reach (found on a phone: dozens of rows here). */}
-                {content.recents?.slice(0, RECENTS_SHOWN).map((s) => (
-                  <DrawerRow
-                    key={s.id}
-                    label={s.title}
-                    caption={s.when}
-                    active={s.id === content.selectedSession}
-                    trailing={<SessionMark session={s} />}
-                    onPress={() => onSelectSession?.(s.projectId, s.id)}
-                  />
-                ))}
-                <View style={{ paddingHorizontal: theme.space(2), paddingTop: theme.space(2) }}>
-                  <Button variant="ghost" size="sm" leadingIcon="history" onPress={onAllSessions}>
-                    {t('sidebar.moreSessions', { n: content.totalSessions })}
-                  </Button>
-                </View>
-                {/* What few people need every day stands below the chats, under its own caption (IA-04). */}
-                <Heading>{t('sidebar.more')}</Heading>
-                {(
-                  [
-                    ['automations', 'calendar', 'buffcode.automations'],
-                    ['workflows', 'workflow', 'buffcode.workflows'],
-                    ['setup', 'plug', 'buffcode.setupGroup'],
-                    ['memory', 'star', 'memory.title'],
-                    ['connections', 'link', 'conn.title'],
-                    ['plugins', 'sparkles', 'plugins.title'],
-                    ['import', 'upload', 'import.title'],
-                  ] as const
-                ).map(([id, icon, key]) => (
-                  <DrawerRow
-                    key={id}
-                    icon={icon}
-                    label={t(key)}
-                    active={content.place === id}
-                    onPress={() => onSelectSection?.(id)}
-                  />
-                ))}
-              </>
-            )}
-            {current && current.status.kind !== 'online' && (
-              <Text
-                variant="caption"
-                tone="muted"
-                style={{ paddingHorizontal: theme.space(4), paddingTop: theme.space(2) }}
+                {current && content?.kind === 'cabinet' && (
+                  <>
+                    <Heading>{t('sidebar.sections')}</Heading>
+                    {content.sections.map((s) => (
+                      <DrawerRow
+                        key={s.id}
+                        icon={s.icon}
+                        label={s.label}
+                        active={s.id === content.selected}
+                        trailing={s.badge ? <Badge tone="crit">{s.badge}</Badge> : undefined}
+                        onPress={() => onSelectSection?.(s.id)}
+                      />
+                    ))}
+                    {content.project && (
+                      <>
+                        <Heading>{t(PROJECT_LABEL[content.project.kind ?? 'dev'])}</Heading>
+                        <DrawerRow
+                          icon={PROJECT_ICON[content.project.kind ?? 'dev']}
+                          label={content.project.name}
+                          trailing={<Icon name="chevronDown" size={18} color={c.mutedForeground} />}
+                          onPress={onPickProject}
+                        />
+                      </>
+                    )}
+                  </>
+                )}
+                {current && current.status.kind !== 'online' && (
+                  <Text
+                    variant="caption"
+                    tone="muted"
+                    style={{ paddingHorizontal: theme.space(4), paddingTop: theme.space(2) }}
+                  >
+                    {statusLabel(t, current.status)}
+                  </Text>
+                )}
+              </ScrollView>
+              <View
+                style={{ borderTopWidth: 1, borderTopColor: c.border, padding: theme.space(2) }}
               >
-                {statusLabel(t, current.status)}
-              </Text>
-            )}
-          </ScrollView>
-          <View style={{ borderTopWidth: 1, borderTopColor: c.border, padding: theme.space(2) }}>
-            {/* Little room on a phone (#1009): the account is in Settings, the notifications are the
+                {/* Little room on a phone (#1009): the account is in Settings, the notifications are the
                 bell in the top bar, the start screen is the drawer's name. */}
-            <DrawerRow icon="settings" label={t('sidebar.settings')} onPress={onSettings} />
-          </View>
+                <DrawerRow icon="settings" label={t('sidebar.settings')} onPress={onSettings} />
+              </View>
+            </>
+          )}
         </View>
         <Pressable
           accessible={false}
@@ -432,6 +343,18 @@ export function SidebarDrawer({
           onPress={onClose}
           style={{ flex: 1, backgroundColor: 'rgba(5, 8, 16, 0.5)' }}
         />
+        {content?.kind === 'machine' && current && (
+          <MachineDrawerSheets
+            sheet={sheet}
+            install={current}
+            installs={installs}
+            onDone={() => setSheet(null)}
+            {...(onSelectInstall ? { onSelectInstall } : {})}
+            onAddInstall={onAddInstall}
+            {...(onOpenProject ? { onProjectDetails: onOpenProject } : {})}
+            {...(onRemoveProject ? { onRemoveProject } : {})}
+          />
+        )}
       </View>
     </ReaderModal>
   )
