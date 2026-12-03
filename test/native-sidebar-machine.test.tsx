@@ -173,9 +173,17 @@ test('a press on a project opens its chats, the next one folds them; «+» and �
       />,
     ),
   )
+  // #1068: the folder is the state — closed, then open — with no chevron beside it; a screen
+  // reader is still told.
+  const row = () => screen.getByRole('button', { name: 'Сайт кофейни' })
+  expect(row().getAttribute('aria-expanded')).toBe('false')
+  expect(row().querySelector('[data-icon="folder"]')).not.toBeNull()
+  expect(row().querySelector('[data-icon^="chevron"]')).toBeNull()
   // Folded at first: its chat is not under it (it is no chat outside projects either).
   expect(screen.queryByText('Меню на осень')).toBeNull()
   fireEvent.click(screen.getByText('Сайт кофейни'))
+  expect(row().getAttribute('aria-expanded')).toBe('true')
+  expect(row().querySelector('[data-icon="folderOpen"]')).not.toBeNull()
   fireEvent.click(screen.getByText('Меню на осень'))
   // More chats than shown: a row leads to the project's page.
   expect(screen.getByText('Все чаты проекта (5)')).toBeTruthy()

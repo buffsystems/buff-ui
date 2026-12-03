@@ -486,28 +486,25 @@ export function MachineDrawer({
                     expanded={shown}
                     // One press opens the project's chats, the next one folds them.
                     onPress={() => setOpen(shown ? undefined : project.id)}
-                    trailing={
-                      <Icon
-                        name={shown ? 'chevronDown' : 'chevronRight'}
-                        size={16}
-                        color={c.mutedForeground}
-                      />
-                    }
+                    // #1068: the folder is the state (closed or open) — no chevron beside it; the
+                    // two buttons stand close, each still a finger wide to press.
                     aside={
-                      <>
+                      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                         <IconButton
                           icon="plus"
                           label={`${t('sidebar.newInProject')}: ${project.name}`}
                           size="sm"
                           onPress={() => on.onNewInProject?.(project.id)}
                         />
-                        <IconButton
-                          icon="ellipsis"
-                          label={`${t('sidebar.projectActions')}: ${project.name}`}
-                          size="sm"
-                          onPress={() => onSheet({ kind: 'project', project })}
-                        />
-                      </>
+                        <View style={{ marginLeft: -theme.space(2) }}>
+                          <IconButton
+                            icon="ellipsis"
+                            label={`${t('sidebar.projectActions')}: ${project.name}`}
+                            size="sm"
+                            onPress={() => onSheet({ kind: 'project', project })}
+                          />
+                        </View>
+                      </View>
                     }
                   />
                   {shown && project.chats.map((chat) => line(chat, true))}

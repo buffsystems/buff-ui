@@ -105,6 +105,16 @@
     line-height: 1.25rem;
     font-weight: 400;
   }
+  /* #1068: a project's buttons stand close — to each other and to the edge — so its name has
+     the room; each keeps its own size to press. */
+  .ui-side-group--nested > .ui-side-group__head {
+    gap: 0;
+  }
+  .ui-side-group--nested > .ui-side-group__head > .ui-btn--icon + .ui-btn--icon,
+  .ui-side-group--nested > .ui-side-group__head > .ui-btn--icon + * > .ui-btn--icon,
+  .ui-chat-row__menu > .ui-btn--icon + .ui-btn--icon {
+    margin-left: -0.25rem;
+  }
   .ui-side-group--nested > .ui-side-group__body {
     margin-left: 1.0625rem;
     border-left: 1px solid var(--border);

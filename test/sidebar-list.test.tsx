@@ -305,3 +305,26 @@ test('a result card’s link is named by what it shows, after what a press does'
   expect(screen.getByRole('link').textContent).toBe('Открыть menu.mdMD · 1 КБ')
   expect(screen.getByRole('link').getAttribute('aria-label')).toBeNull()
 })
+
+// #1068: a project's folder is its state — closed or open; no chevron says the same beside it.
+test('a project row has no chevron: its folder shows the state, and the state is still told', () => {
+  const view = render(
+    <SidebarGroup title="Проекты" open onOpenChange={() => {}}>
+      <SidebarGroup
+        nested
+        title="Сайт кофейни"
+        icon={<svg data-icon="folder" />}
+        open={false}
+        onOpenChange={() => {}}
+      />
+    </SidebarGroup>,
+  )
+  const project = screen.getByRole('button', { name: 'Сайт кофейни' })
+  expect(project.getAttribute('aria-expanded')).toBe('false')
+  expect(project.querySelector('.ui-side-group__chevron')).toBeNull()
+  expect(project.querySelector('[data-icon="folder"]')).not.toBeNull()
+  // A group that has no icon of its own keeps the chevron: nothing else shows its state.
+  const heading = screen.getByRole('button', { name: 'Проекты' })
+  expect(heading.querySelector('.ui-side-group__chevron')).not.toBeNull()
+  view.unmount()
+})

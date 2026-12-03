@@ -91,14 +91,18 @@ export function DrawerRow({
       accessibilityState={{ selected: active }}
       aria-expanded={expanded}
       onPress={onPress}
-      style={({ pressed }) => [frame(pressed), aside ? { flex: 1 } : null]}
+      style={({ pressed }) => [
+        frame(pressed),
+        aside ? { flex: 1, paddingRight: theme.space(1) } : null,
+      ]}
     >
       {body}
     </Pressable>
   )
   if (!aside) return row
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', paddingRight: theme.space(3) }}>
+    // The buttons beside the row stand close to the edge (#1068): the label has the room.
+    <View style={{ flexDirection: 'row', alignItems: 'center', paddingRight: theme.space(1) }}>
       {row}
       {aside}
     </View>

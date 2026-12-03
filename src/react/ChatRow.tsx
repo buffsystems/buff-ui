@@ -282,7 +282,9 @@ export function SidebarGroup({
           >
             {icon}
             <span className="ui-side-group__title">{title}</span>
-            <ChevronRight aria-hidden className="ui-side-group__chevron" />
+            {/* #1068: a project's folder is its state — closed or open; a chevron beside it
+                would say the same twice and take the name's room. */}
+            {!(nested && icon) && <ChevronRight aria-hidden className="ui-side-group__chevron" />}
           </button>
         ) : (
           <h2 className="ui-side-group__toggle ui-side-group__toggle--static">
