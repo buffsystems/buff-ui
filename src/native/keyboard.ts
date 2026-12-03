@@ -16,3 +16,17 @@ export function useKeyboardShown(): boolean {
   }, [])
   return shown
 }
+
+/**
+ * Called when the keyboard leaves the screen (#1072): Android's «back» hides it and leaves the
+ * box focused — a composer that opens with the focus would stay open over nothing.
+ */
+export function useKeyboardHidden(onHidden: () => void): void {
+  useEffect(() => {
+    const sub = Keyboard.addListener(
+      Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide',
+      onHidden,
+    )
+    return () => sub?.remove?.()
+  }, [onHidden])
+}

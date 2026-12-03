@@ -27,6 +27,17 @@ export interface BcProject {
  */
 export type SessionOrigin = 'window' | 'console' | 'phone' | 'browser' | 'device'
 
+/**
+ * A starter offer of an empty chat (#993), in the reader's language: the short words on the button
+ * and the whole request a tap puts into the box. The operator keeps the list; the host hands out a
+ * few of them at random.
+ */
+export interface StarterOffer {
+  id: string
+  label: string
+  prompt: string
+}
+
 export interface BcSession {
   id: string
   projectId: string
@@ -171,6 +182,8 @@ export type TimelineItem =
       kind: 'activity'
       id: string
       state: ActivityState
+      /** The model's short thought over these actions, where it said nothing (#1072). */
+      caption?: string
       /** The whole line once the turn is over; while it runs — «Работает», said aloud only. */
       line: string
       /**

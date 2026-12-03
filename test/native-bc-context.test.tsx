@@ -8,7 +8,6 @@ import { ICON_NAMES, NativeProvider, type IconSet } from '../src/native/index.ts
 import {
   contextLabel,
   contextOptions,
-  NewSessionScreen,
   SessionDetailsSheet,
 } from '../src/native/screens/buffcode/index.ts'
 
@@ -66,27 +65,4 @@ test('the session settings show the context window and open its choice', () => {
   expect(screen.getByText('Окно контекста')).toBeTruthy()
   fireEvent.click(screen.getByText('Средний · 200k'))
   expect(onContext).toHaveBeenCalledOnce()
-})
-
-test('a new session offers the context window beside the thinking mode, only when it can be picked', () => {
-  const install = { id: 'm', name: 'Mac', kind: 'machine', status: { kind: 'online' } } as never
-  const { rerender } = render(
-    <NativeProvider icons={icons} locale="en">
-      <NewSessionScreen
-        install={install}
-        status={{ kind: 'online' } as never}
-        context={0}
-        modelWindow={400_000}
-        onPickContext={() => {}}
-      />
-    </NativeProvider>,
-  )
-  expect(screen.getByText('Context window')).toBeTruthy()
-  expect(screen.getByText('Model maximum · 400k')).toBeTruthy()
-  rerender(
-    <NativeProvider icons={icons} locale="en">
-      <NewSessionScreen install={install} status={{ kind: 'online' } as never} />
-    </NativeProvider>,
-  )
-  expect(screen.queryByText('Context window')).toBeNull()
 })

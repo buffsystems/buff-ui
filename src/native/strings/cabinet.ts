@@ -54,6 +54,8 @@ export const S = defineStrings({
   'cabinet.all': { ru: 'Все', en: 'All' },
   'cabinet.mine': { ru: 'Мои', en: 'Mine' },
   'cabinet.attach': { ru: 'Прикрепить', en: 'Attach' },
+  'cabinet.add': { ru: 'Добавить', en: 'Add' },
+  'cabinet.commands': { ru: 'Команды', en: 'Commands' },
   'cabinet.attachCamera': { ru: 'Снять фото', en: 'Take a photo' },
   'cabinet.attachGallery': { ru: 'Из галереи', en: 'From the gallery' },
   'cabinet.attachFile': { ru: 'Файл', en: 'A file' },

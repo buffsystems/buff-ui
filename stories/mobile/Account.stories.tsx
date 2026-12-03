@@ -249,10 +249,13 @@ export const MachineNewSession: Story = {
     <NewSessionScreen
       install={live}
       status={live.status}
-      project={projects[0]}
-      model={{ ...models[0]!, name: 'Продвинутая' }}
-      work="work"
-      onWork={() => {}}
+      choice={{
+        project: { name: projects[0]!.name },
+        model: { id: models[0]!.id, name: 'Продвинутая' },
+        work: 'work',
+        works: ['work', 'plan', 'setup'],
+        onWork: () => {},
+      }}
     />
   ),
 }

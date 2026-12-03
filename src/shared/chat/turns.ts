@@ -616,7 +616,8 @@ export interface SaidPiece {
 }
 
 export type TurnPiece =
-  | { kind: 'work'; turn: Turn }
+  /** `caption`: the model's short thought over its actions, where it said nothing (#1072). */
+  | { kind: 'work'; turn: Turn; caption?: string }
   | { kind: 'said'; said: SaidPiece }
   | { kind: 'helper'; helper: HelperCard }
 
@@ -634,6 +635,31 @@ const cardOf = (step: HelperStep): HelperCard => ({
 
 const isHelper = (e: Entry): e is HelperStep => e.kind === 'step' && e.helper !== undefined
 
+/** Fewer words than this, and a thought may stand for the text its round did not have (#1072). */
+export const CAPTION_WORDS = 20
+
+/**
+ * The thoughts that caption their round's actions (#1072): finished, short, and in a round of the
+ * model that said nothing — there they are the only words of what it is doing.
+ */
+export function captionsOf(turn: Pick<Turn, 'entries' | 'answer'>): Set<string> {
+  // A round spoke when it said something on its way, or its text became the turn's answer.
+  const spoke = new Set(turn.entries.filter((e) => e.kind === 'note').map((e) => e.message))
+  if (turn.answer) spoke.add(turn.answer.id)
+  return new Set(
+    turn.entries
+      .filter(
+        (e): e is Thought =>
+          e.kind === 'thought' &&
+          !e.streaming &&
+          !spoke.has(e.message) &&
+          e.text.trim() !== '' &&
+          e.text.trim().split(/\s+/).length < CAPTION_WORDS,
+      )
+      .map((e) => e.id),
+  )
+}
+
 /** When a run of work ended: its last step's end, where the engine sent the times. */
 const endOf = (run: Entry[]): number | undefined =>
   run.reduce<number | undefined>(
@@ -648,26 +674,51 @@ const endOf = (run: Entry[]): number | undefined =>
  * the turn ended. The text after the last step is the turn's answer, not a piece.
  */
 export function piecesOf(turn: Turn): TurnPiece[] {
-  // A turn that neither spoke on its way nor called a helper is one piece: itself.
-  if (!turn.entries.some((e) => e.kind === 'note' || isHelper(e))) return [{ kind: 'work', turn }]
+  const captions = captionsOf(turn)
+  // A turn that neither spoke on its way, nor captioned its actions, nor called a helper is one
+  // piece: itself.
+  if (!turn.entries.some((e) => e.kind === 'note' || isHelper(e) || captions.has(e.id)))
+    return [{ kind: 'work', turn }]
   const pieces: TurnPiece[] = []
   let run: Entry[] = []
   let from = turn.startedAt
+  // The caption of the part being gathered, and one seen whose actions have not come yet.
+  let caption: Thought | undefined
+  let pending: Thought | undefined
   const work = (to: number | undefined, last: boolean) => {
     // After a helper that is done, and after its own words, the model goes on: the running part
     // is under them. While a helper works, its card is what the turn is doing.
     const after = pieces.at(-1)
     const goesOn =
-      after?.kind === 'said' || (after?.kind === 'helper' && after.helper.status !== 'running')
+      after?.kind === 'said' ||
+      caption !== undefined ||
+      (after?.kind === 'helper' && after.helper.status !== 'running')
     if (run.length > 0 || (last && turn.status === 'running' && goesOn)) {
       const end = last ? to : (to ?? endOf(run))
-      pieces.push({ kind: 'work', turn: partOf(turn, run, pieces.length === 0, from, end, last) })
+      pieces.push({
+        kind: 'work',
+        turn: partOf(turn, run, pieces.length === 0, from, end, last),
+        ...(caption ? { caption: caption.text.trim() } : {}),
+      })
       from = end ?? from
     }
     run = []
+    caption = undefined
+  }
+  // A caption with no actions after it, before words or a helper, is a thought in its place.
+  const settle = () => {
+    if (pending) run.push(pending)
+    pending = undefined
   }
   for (const entry of turn.entries) {
+    if (entry.kind === 'thought' && captions.has(entry.id)) {
+      pending = pending
+        ? { ...pending, text: `${pending.text.trim()} ${entry.text.trim()}` }
+        : entry
+      continue
+    }
     if (entry.kind === 'note') {
+      settle()
       work(undefined, false)
       const before = pieces.at(-1)
       // Two texts in a row are one: nothing was done between them.
@@ -690,13 +741,27 @@ export function piecesOf(turn: Turn): TurnPiece[] {
       continue
     }
     if (!isHelper(entry)) {
+      // The caption's actions begin: the part before it ends, a new one starts under it.
+      if (pending) {
+        work(undefined, false)
+        caption = pending
+        pending = undefined
+      }
       run.push(entry)
       continue
     }
+    settle()
     work(entry.helper.from, false)
     pieces.push({ kind: 'helper', helper: cardOf(entry) })
     from = entry.helper.to ?? entry.helper.from
   }
+  // Still running, the latest caption heads what comes next; a finished turn keeps it a thought.
+  if (pending && turn.status === 'running') {
+    work(undefined, false)
+    caption = pending
+    pending = undefined
+  }
+  settle()
   work(turn.endedAt, true)
   return pieces
 }

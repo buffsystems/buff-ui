@@ -26,15 +26,15 @@ const base: SessionScreenProps = {
   items: [],
 }
 
-// CO-07 (#972): one button at the end of the box, and it says what a press does.
-test('while the agent works a typed message goes «В очередь», in words', () => {
+// CO-07 (#972): one button at the end of the box, and it says what a press does — since #1072 a
+// circle with the clock, «В очередь» in its name.
+test('while the agent works a typed message goes «В очередь»', () => {
   const onSend = vi.fn()
   render(
     <NativeProvider icons={icons} locale="ru">
       <SessionScreen {...base} running prompt="и ещё тесты" onSend={onSend} />
     </NativeProvider>,
   )
-  expect(screen.getByText('В очередь')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'В очередь' }))
   expect(onSend).toHaveBeenCalledTimes(1)
   // Not two buttons side by side: the stop comes back once the box is empty.

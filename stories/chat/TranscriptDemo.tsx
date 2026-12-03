@@ -420,11 +420,14 @@ export function ChatDemo({
   dock,
   floating,
   overlay,
+  title,
 }: {
   children: ReactNode
   dock: ReactNode
   floating?: ReactNode
   overlay?: ReactNode
+  /** The chat's own title, where a story shows a real one. */
+  title?: string
 }) {
   const w = useChatWords()
   const t = useTranscriptWords()
@@ -432,7 +435,7 @@ export function ChatDemo({
   return (
     <ChatLayout
       label={t.transcript}
-      header={mode.topBar ? undefined : <ChatHeader title={<h1>{w.chatTitle}</h1>} />}
+      header={mode.topBar ? undefined : <ChatHeader title={<h1>{title ?? w.chatTitle}</h1>} />}
       dock={dock}
       floating={floating}
       overlay={overlay}

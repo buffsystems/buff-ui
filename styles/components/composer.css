@@ -518,6 +518,65 @@
     line-height: 1.25rem;
     color: var(--muted-foreground);
   }
+
+  /* The one chat composer (#1074): the chips over the box, then the box. */
+  .ui-chat-composer {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    width: 100%;
+  }
+  .ui-composer-over {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+  .ui-composer-over__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .ui-composer-over .ui-chip {
+    min-height: 1.75rem;
+    padding-inline: 0.625rem;
+    font-size: 0.8125rem;
+    cursor: pointer;
+  }
+  .ui-composer-over .ui-chip svg {
+    flex: none;
+    width: 0.875rem;
+    height: 0.875rem;
+  }
+  .ui-composer-over__target {
+    border-color: transparent;
+    background-color: var(--brand-soft);
+    color: var(--brand-soft-foreground);
+  }
+  .ui-chip.ui-chip--error {
+    border-color: var(--destructive);
+    background-color: var(--destructive-soft);
+    color: var(--destructive-soft-foreground);
+  }
+  .ui-composer-over__error {
+    margin: 0;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    color: var(--destructive);
+  }
+  /* A mode that is not the plain one: plan or setup in the accent, full access as a warning. */
+  .ui-composer-mode--accent {
+    color: var(--primary);
+  }
+  .ui-composer-mode--warning {
+    color: var(--warning);
+  }
+  .ui-composer-rows {
+    border-top: 1px solid var(--border);
+    padding-top: 0.5rem;
+  }
+  .ui-composer-back {
+    font-weight: 500;
+  }
 }
 
 /* A narrow box has no room for the level in full beside the tier: the chip says it in a word

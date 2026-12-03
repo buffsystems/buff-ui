@@ -142,13 +142,7 @@ export {
 } from './screens/home.tsx'
 
 export { StartScreen, START_IDEAS, UsageMeter } from './screens/start.tsx'
-export type {
-  StartChoice,
-  StartIdea,
-  StartShut,
-  StartTarget,
-  StartUsage,
-} from './screens/start.tsx'
+export type { StartIdea, StartShut, StartTarget, StartUsage } from './screens/start.tsx'
 export { SendChoiceSheet, SubscriptionSheet, TargetSheet } from './screens/start-sheets.tsx'
 export { PlansSheet } from './screens/plans-sheet.tsx'
 export type { StartPlan } from './screens/plans-sheet.tsx'

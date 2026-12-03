@@ -7,7 +7,6 @@ import type { ReactNode } from 'react'
 import {
   ICON_NAMES,
   NativeProvider,
-  NewSessionScreen,
   SessionsScreen,
   SidebarDrawer,
   type BcSession,
@@ -115,71 +114,4 @@ test('the empty Setup place says how to begin', () => {
     wrap(<SessionsScreen install={machine} status={online} setup sessions={[]} onNew={() => {}} />),
   )
   expect(screen.getByText(/попросите что-нибудь подключить/)).toBeTruthy()
-})
-
-test('a new setup: the model, its thinking mode, the context window and the permission mode — no project, agent or plan', () => {
-  let begun = 0
-  render(
-    wrap(
-      <NewSessionScreen
-        install={machine}
-        status={online}
-        setup
-        project={project}
-        model={{ id: 'x', name: 'Buff Large', provider: 'buff' }}
-        variant="high"
-        onPickVariant={() => {}}
-        context={0}
-        onPickContext={() => {}}
-        onStart={() => begun++}
-      />,
-    ),
-  )
-  expect(screen.getByText('Новая самонастройка')).toBeTruthy()
-  for (const label of ['Модель', 'Режим размышлений', 'Окно контекста', 'Режим разрешений'])
-    expect(screen.getByText(new RegExp(`^${label}`))).toBeTruthy()
-  for (const hidden of ['Проект', 'Агент', 'План']) expect(screen.queryByText(hidden)).toBeNull()
-  expect(screen.queryByText('billing-service')).toBeNull()
-  fireEvent.click(screen.getByText('Начать чат'))
-  expect(begun).toBe(1)
-})
-
-test('a new setup on a machine without a project cannot start and says why', () => {
-  render(
-    wrap(
-      <NewSessionScreen
-        install={machine}
-        status={online}
-        setup
-        model={{ id: 'x', name: 'Buff Large', provider: 'buff' }}
-      />,
-    ),
-  )
-  expect(screen.getByText(/откройте в Buff Code хотя бы один проект/)).toBeTruthy()
-})
-
-test('a model without a provider to name — a cloud machine’s tier — shows its name alone (#965)', () => {
-  const { unmount } = render(
-    wrap(
-      <NewSessionScreen
-        install={machine}
-        status={online}
-        project={project}
-        model={{ id: 'gw/fast', name: 'Сбалансированная' }}
-      />,
-    ),
-  )
-  expect(screen.getByText('Сбалансированная')).toBeTruthy()
-  unmount()
-  render(
-    wrap(
-      <NewSessionScreen
-        install={machine}
-        status={online}
-        project={project}
-        model={{ id: 'x', name: 'Buff Large', provider: 'buff' }}
-      />,
-    ),
-  )
-  expect(screen.getByText('Buff Large · buff')).toBeTruthy()
 })

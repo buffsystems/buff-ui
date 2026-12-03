@@ -117,7 +117,7 @@ test('signed in: the usage meter, no «Войти»; an offline computer says so
   expect(screen.queryByLabelText('Новый чат')).toBeNull()
 })
 
-test('a computer target names its project; a build with the demo offers it under the card', () => {
+test('a computer target: its project over the box; a build with the demo offers it under the card', () => {
   const onDemo = vi.fn()
   render(
     wrap(
@@ -125,18 +125,20 @@ test('a computer target names its project; a build with the demo offers it under
         guest
         installs={[]}
         value=""
-        target={{ id: 'mac', name: 'Mac mini', project: 'site' }}
+        target={{ id: 'mac', name: 'Mac mini' }}
+        choice={{ project: { name: 'site' } }}
         onDemo={onDemo}
       />,
     ),
   )
-  expect(screen.getByLabelText('Кому: Mac mini · site')).toBeTruthy()
+  expect(screen.getByLabelText('Кому: Mac mini')).toBeTruthy()
+  expect(screen.getByLabelText('Проект: site')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Посмотреть демо' }))
   expect(onDemo).toHaveBeenCalledOnce()
 })
 
-// #994: the box carries the choices of the target's chat — the host names them and opens them.
-test('the choices over the box: each opens its picker; one not ready is not pressed', () => {
+// #994, #1074: the project over the box, the model in it — the host names them and opens them.
+test('the project and the model: each opens its picker; one not ready is not pressed', () => {
   const onModel = vi.fn()
   const onProject = vi.fn()
   render(
@@ -146,22 +148,35 @@ test('the choices over the box: each opens its picker; one not ready is not pres
         installs={[mac]}
         value=""
         target={{ id: 'mac', name: 'Mac mini' }}
-        choices={[
-          { id: 'project', label: 'site', icon: 'folderGit', onPress: onProject, disabled: true },
-          {
-            id: 'model',
-            label: 'Claude Sonnet',
-            accessibilityLabel: 'Модель: Claude Sonnet',
-            onPress: onModel,
-          },
-        ]}
+        choice={{
+          project: { name: 'site', onPress: onProject, disabled: true },
+          model: { name: 'Claude Sonnet' },
+          variant: 'high',
+          onModel,
+        }}
       />,
     ),
   )
-  fireEvent.click(screen.getByLabelText('Модель: Claude Sonnet'))
+  fireEvent.click(screen.getByLabelText('Модель и размышления: Claude Sonnet · Высокие'))
   expect(onModel).toHaveBeenCalledOnce()
-  fireEvent.click(screen.getByLabelText('site'))
+  fireEvent.click(screen.getByLabelText('Проект: site'))
   expect(onProject).not.toHaveBeenCalled()
+})
+
+test('a send without the project a computer needs marks the project chip', () => {
+  render(
+    wrap(
+      <StartScreen
+        guest={false}
+        installs={[mac]}
+        value="Почини сборку"
+        target={{ id: 'mac', name: 'Mac mini' }}
+        choice={{ project: { missing: true } }}
+      />,
+    ),
+  )
+  expect(screen.getByLabelText('Проект: —')).toBeTruthy()
+  expect(screen.getByText('Нужен проект: в нём будет работать агент')).toBeTruthy()
 })
 
 test('no account in the build and nothing connected: the chip connects a computer', () => {
@@ -430,4 +445,33 @@ test('«?» by «Подключить» opens the documentation of connecting a 
   cleanup()
   render(wrap(<StartScreen guest installs={[mac]} value="" target={BUFF} />))
   expect(screen.queryByRole('button', { name: 'Что значит подключить компьютер' })).toBeNull()
+})
+
+// #993: the operator keeps the starters now. The host's offers stand in place of the built-in
+// four: the chip says the short words, the tap hands over the whole request.
+test('offers from the host replace the built-in starters', () => {
+  const onIdea = vi.fn()
+  render(
+    wrap(
+      <StartScreen
+        guest
+        installs={[]}
+        value=""
+        target={BUFF}
+        offers={[
+          { id: '7', label: 'Найди лишние подписки', prompt: 'Найди в моей выписке все подписки.' },
+          { id: '9', label: 'Спланируй поездку', prompt: 'Спланируй поездку под мои даты.' },
+        ]}
+        onIdea={onIdea}
+      />,
+    ),
+  )
+  expect(screen.queryByText('Найти и сравнить')).toBeNull()
+  fireEvent.click(screen.getByText('Спланируй поездку'))
+  expect(onIdea).toHaveBeenCalledWith('9', 'Спланируй поездку под мои даты.')
+})
+
+test('no offers from the host — the built-in starters stay', () => {
+  render(wrap(<StartScreen guest installs={[]} value="" target={BUFF} offers={[]} />))
+  expect(screen.getByText('Найти и сравнить')).toBeTruthy()
 })

@@ -5,7 +5,6 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { ICON_NAMES, NativeProvider, type IconSet } from '../src/native/index.ts'
 import {
-  NewSessionScreen,
   SessionDetailsSheet,
   variantHint,
   variantLabel,
@@ -47,26 +46,4 @@ test('the session settings show the thinking mode and open its choice', () => {
   expect(screen.getByText('Режим размышлений')).toBeTruthy()
   fireEvent.click(screen.getByText('Высокие'))
   expect(onVariant).toHaveBeenCalledOnce()
-})
-
-test('a new session offers the thinking mode only for a model that has it', () => {
-  const install = { id: 'm', name: 'Mac', kind: 'machine', status: { kind: 'online' } } as never
-  const { rerender } = render(
-    <NativeProvider icons={icons} locale="en">
-      <NewSessionScreen
-        install={install}
-        status={{ kind: 'online' } as never}
-        variant="max"
-        onPickVariant={() => {}}
-      />
-    </NativeProvider>,
-  )
-  expect(screen.getByText('Thinking mode')).toBeTruthy()
-  expect(screen.getByText('Maximum')).toBeTruthy()
-  rerender(
-    <NativeProvider icons={icons} locale="en">
-      <NewSessionScreen install={install} status={{ kind: 'online' } as never} />
-    </NativeProvider>,
-  )
-  expect(screen.queryByText('Thinking mode')).toBeNull()
 })

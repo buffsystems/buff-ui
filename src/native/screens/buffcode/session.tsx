@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   Animated,
+  Platform,
   View,
   type LayoutChangeEvent,
   type NativeScrollEvent,
@@ -21,7 +22,8 @@ import { COLUMN, column, useWide } from '../../wide.ts'
 import { useT, useTheme } from '../../theme.tsx'
 import '../../strings/account.ts'
 import { useChatAnnouncements } from './announce.ts'
-import { Composer } from './composer.tsx'
+import { ChatComposer } from './chat-composer.tsx'
+import type { ModelChoice } from './composer-model.tsx'
 import { QueuedMessages, type QueuedMessage } from './queue.tsx'
 import { GoalBar, GoalTaskSheet } from './goal-bar.tsx'
 import { SlashSuggestions } from './commands.tsx'
@@ -47,12 +49,7 @@ import type {
   Usage,
 } from './model.ts'
 import { PlanDock, QuestionDock } from './question-dock.tsx'
-import {
-  JumpToLatest,
-  ReadOnlyNote,
-  SessionContextLine,
-  WaitingAboveNote,
-} from './session-parts.tsx'
+import { JumpToLatest, ReadOnlyNote, WaitingAboveNote } from './session-parts.tsx'
 import { isLive, MachineShell } from './shell.tsx'
 import { SubagentsLine, SubagentsSheet } from './subagents.tsx'
 import { TimelinePart } from './timeline-parts.tsx'
@@ -108,6 +105,10 @@ export interface SessionScreenProps {
   slashQuery?: string
   commands?: SlashCommand[]
   model?: string
+  /** The models to pick from in the composer's sheet (#1072), and the chosen one's id. */
+  models?: ModelChoice[]
+  modelId?: string
+  onPickModel?: (id: string) => void
   /** The model's thinking mode (#759) by its variant id, named in the context line. */
   variant?: string
   agent?: string
@@ -122,8 +123,9 @@ export interface SessionScreenProps {
   onDetails?: () => void
   /** The model's name in the context line opens the model picker (CO-02). */
   onModel?: () => void
-  /** The thinking mode in the context line opens its picker; absent — the model has none. */
-  onVariant?: () => void
+  /** The model's thinking modes (#759), picked in the model's sheet; none — the model has none. */
+  variants?: string[]
+  onPickVariant?: (id: string) => void
   /** The work mode (#894): Work, Plan, Setup — named in the context line, switched in the details. */
   work?: WorkMode
   onView?: (view: SessionView) => void
@@ -157,6 +159,11 @@ export interface SessionScreenProps {
   onCommands?: () => void
   onPickCommand?: (name: string) => void
   onMode?: () => void
+  /** The permission mode picked from its menu in the composer (#1072). */
+  onModePick?: (mode: PermissionMode) => void
+  /** The work modes this machine offers (#894), and the one picked in the composer (#1072). */
+  works?: WorkMode[]
+  onWorkPick?: (work: WorkMode) => void
   onGit?: () => void
   onTrustCheck?: () => void
   onTrustHide?: () => void
@@ -392,8 +399,9 @@ export function SessionScreen(p: SessionScreenProps) {
             style={{ flex: 1 }}
             contentContainerStyle={{ padding: t.space(4), gap: t.space(4) }}
             // Dragging the conversation puts the keyboard away (#935); a tap on a button in it
-            // still acts at once.
-            keyboardDismissMode="on-drag"
+            // still acts at once. In a browser any scroll counts as a drag — the view following
+            // the opened composer would take the focus out of it (#1072): there, never.
+            keyboardDismissMode={Platform.OS === 'web' ? 'none' : 'on-drag'}
             keyboardShouldPersistTaps="handled"
             // Every frame: a helper card's head follows the scroll without lagging (#1057).
             scrollEventThrottle={16}
@@ -585,20 +593,6 @@ export function SessionScreen(p: SessionScreenProps) {
                   <GitChip state={p.git} disabled={!live} onPress={p.onGit} />
                 </View>
               )}
-              <SessionContextLine
-                model={p.model}
-                variant={p.variant}
-                // The branch has its own chip over this line where git can be opened: said once
-                // (seen on a paired computer — «master» stood twice, a line apart).
-                {...(p.git && !p.onGit ? { git: p.git } : {})}
-                mode={p.mode}
-                plan={p.plan ?? false}
-                {...(p.work ? { work: p.work } : {})}
-                disabled={!live}
-                onPress={p.onDetails}
-                {...(p.onModel ? { onModel: p.onModel } : {})}
-                {...(p.onVariant ? { onVariant: p.onVariant } : {})}
-              />
               <QueuedMessages
                 items={p.queued ?? []}
                 disabled={!live}
@@ -631,7 +625,7 @@ export function SessionScreen(p: SessionScreenProps) {
               {/* A reading period (R2-31): the notice above says why; a box that takes text and
                   sends nothing would contradict it. */}
               {!p.install.reading && (
-                <Composer
+                <ChatComposer
                   value={p.prompt}
                   running={p.running}
                   disabled={!live}
@@ -645,12 +639,26 @@ export function SessionScreen(p: SessionScreenProps) {
                   onStop={p.onStop}
                   onAttach={p.onAttach}
                   onRemoveAttachment={p.onRemoveAttachment}
-                  onCommands={p.onCommands}
-                  {...(p.mode && !p.install.cloud
-                    ? { mode: p.mode, plan: p.plan ?? false, onMode: p.onDetails }
-                    : {})}
                   subagents={working.length}
                   onSubagents={() => setSubagentsOpen(true)}
+                  choice={{
+                    ...(p.model
+                      ? { model: { name: p.model, ...(p.modelId ? { id: p.modelId } : {}) } }
+                      : {}),
+                    ...(p.models ? { models: p.models } : {}),
+                    ...(p.onPickModel ? { onPickModel: p.onPickModel } : {}),
+                    ...(p.onModel ? { onModel: p.onModel } : {}),
+                    ...(p.variant ? { variant: p.variant } : {}),
+                    ...(p.variants ? { variants: p.variants } : {}),
+                    ...(p.onPickVariant ? { onPickVariant: p.onPickVariant } : {}),
+                    ...(p.onDetails ? { onDetails: p.onDetails } : {}),
+                    ...(p.mode && !p.install.cloud
+                      ? { mode: p.mode, ...(p.onModePick ? { onMode: p.onModePick } : {}) }
+                      : {}),
+                    work: p.work ?? (p.plan ? 'plan' : 'work'),
+                    works: p.works ?? [],
+                    ...(p.onWorkPick ? { onWork: p.onWorkPick } : {}),
+                  }}
                 />
               )}
             </>

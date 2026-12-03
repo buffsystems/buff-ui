@@ -1,7 +1,7 @@
 /** @jsxRuntime automatic */
 import { View } from 'react-native'
 import { Badge, StatusDot } from '../../Badge.tsx'
-import { IconButton } from '../../Button.tsx'
+import { Button, IconButton } from '../../Button.tsx'
 import { EmptyState } from '../../Feedback.tsx'
 import { Input } from '../../Field.tsx'
 import { Icon } from '../../Icon.tsx'
@@ -293,13 +293,20 @@ export function SessionsScreen({
           {places}
           {/* Nothing to search in a project with no chat yet. */}
           {(!empty || query || loading) && (
-            <Gutter>
+            <Gutter gap={theme.space(3)}>
               <Input
                 icon="search"
                 placeholder={t('buffcode.searchSessions')}
                 value={query}
                 onChangeText={onQuery}
               />
+              {/* #1073: a project's new chat right under the search, in the accent — «+» in the
+                  corner is easy to miss on a phone. */}
+              {onNew && !setup && (
+                <Button variant="primary" block leadingIcon="plus" onPress={onNew} disabled={!live}>
+                  {newLabel}
+                </Button>
+              )}
             </Gutter>
           )}
           {loading ? (

@@ -8,12 +8,9 @@ import type { ReactNode } from 'react'
 import {
   ICON_NAMES,
   NativeProvider,
-  NewSessionScreen,
-  SessionContextLine,
   SessionDetailsSheet,
   WorkModeControl,
   type IconSet,
-  type Install,
 } from '../src/native/index.ts'
 
 afterEach(cleanup)
@@ -26,14 +23,6 @@ const wrap = (children: ReactNode) => (
     {children}
   </NativeProvider>
 )
-const machine: Install = {
-  id: 'm',
-  kind: 'machine',
-  name: 'MacBook',
-  status: { kind: 'online' },
-  attention: 0,
-}
-const online = { kind: 'online' } as const
 const details = {
   directory: '~/billing',
   origin: 'window' as const,
@@ -78,58 +67,5 @@ test("the session's settings carry the work mode on top; Setup is no lone toggle
   expect(picked).toEqual(['work'])
 })
 
-test('the context line over the composer names Setup and Plan; plain work is not named', () => {
-  const line = (work: 'work' | 'plan' | 'setup') => {
-    cleanup()
-    render(wrap(<SessionContextLine model="Buff Large" mode="ask" work={work} />))
-    return screen.getByRole('button').textContent ?? ''
-  }
-  expect(line('setup')).toMatch(/^Самонастройка · Buff Large/)
-  expect(line('plan')).toMatch(/^План · Buff Large/)
-  expect(line('work')).toMatch(/^Buff Large/)
-})
-
-// CO-02 (#972): the model and its thinking mode are one press from the chat, in the same line.
-test('the model and the thinking mode in the context line open their pickers at once', () => {
-  const opened: string[] = []
-  render(
-    wrap(
-      <SessionContextLine
-        model="Buff Large"
-        variant="default"
-        mode="ask"
-        work="plan"
-        onPress={() => opened.push('details')}
-        onModel={() => opened.push('model')}
-        onVariant={() => opened.push('variant')}
-      />,
-    ),
-  )
-  fireEvent.click(screen.getByRole('button', { name: 'Модель: Buff Large' }))
-  fireEvent.click(screen.getByRole('button', { name: /^Режим размышлений: / }))
-  const rest = screen.getByRole('button', { name: 'О чате' })
-  expect(rest.textContent).toMatch(/^План · Спрашивать/)
-  fireEvent.click(rest)
-  expect(opened).toEqual(['model', 'variant', 'details'])
-})
-
-test('a new session picks its work mode with the same switch; Setup turns the page into a new setup', () => {
-  const picked: string[] = []
-  render(
-    wrap(
-      <NewSessionScreen
-        install={machine}
-        status={online}
-        project={{ id: 'p', name: 'billing', path: '~/billing', sessions: 0 }}
-        model={{ id: 'x', name: 'Buff Large', provider: 'buff' }}
-        work="work"
-        onWork={(next) => picked.push(next)}
-      />,
-    ),
-  )
-  expect(screen.getByText('Режим работы')).toBeTruthy()
-  expect(screen.getByText(/^Проект/)).toBeTruthy()
-  fireEvent.click(screen.getByRole('tab', { name: 'Самонастройка' }))
-  fireEvent.click(screen.getByRole('tab', { name: 'План' }))
-  expect(picked).toEqual(['setup', 'plan'])
-})
+// #1072: the model and its thinking are one chip in the opened composer; its sheet holds the
+// models, the thinking and the chat's details (what the context line over the composer held).

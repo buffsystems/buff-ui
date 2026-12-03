@@ -10,13 +10,19 @@ const touchOnly = (): boolean =>
   typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches
 
 export interface ComposerProps {
-  value: string
-  onChange: (value: string) => void
+  value?: string
+  onChange?: (value: string) => void
   /** Enter (without Shift) or the send button, when there is something to send. */
   onSubmit: () => void
-  placeholder: string
+  placeholder?: string
   /** Names the text box for assistive tech. */
-  label: string
+  label?: string
+  /**
+   * The host's own editor in place of the text area (#1074): the desktop window's prompt editor
+   * with its mentions and its shell mode. The editor keeps its text, its keys and its name; the
+   * box keeps everything around it.
+   */
+  input?: ReactNode
   /** At the start of the row under the text: the «+» menu. */
   leading?: ReactNode
   /** Before the send button: the model chip. */
@@ -44,11 +50,12 @@ export interface ComposerProps {
  * an input method is composing, Enter belongs to it); on a touch keyboard Enter is the line break.
  */
 export function Composer({
-  value,
+  value = '',
   onChange,
   onSubmit,
   placeholder,
   label,
+  input,
   leading,
   trailing,
   send,
@@ -91,27 +98,29 @@ export function Composer({
       }}
     >
       {header && <div className="ui-composer__header">{header}</div>}
-      <textarea
-        ref={setRef}
-        className="ui-composer__input"
-        rows={1}
-        value={value}
-        placeholder={placeholder}
-        aria-label={label}
-        disabled={disabled}
-        autoFocus={autoFocus}
-        enterKeyHint={touch ? 'enter' : 'send'}
-        {...(suggest
-          ? {
-              'aria-haspopup': 'listbox' as const,
-              'aria-autocomplete': 'list' as const,
-              'aria-controls': suggest.listId,
-              'aria-activedescendant': suggest.activeId,
-            }
-          : {})}
-        onChange={(e) => onChange(e.target.value)}
-        onKeyDown={key}
-      />
+      {input ?? (
+        <textarea
+          ref={setRef}
+          className="ui-composer__input"
+          rows={1}
+          value={value}
+          placeholder={placeholder}
+          aria-label={label}
+          disabled={disabled}
+          autoFocus={autoFocus}
+          enterKeyHint={touch ? 'enter' : 'send'}
+          {...(suggest
+            ? {
+                'aria-haspopup': 'listbox' as const,
+                'aria-autocomplete': 'list' as const,
+                'aria-controls': suggest.listId,
+                'aria-activedescendant': suggest.activeId,
+              }
+            : {})}
+          onChange={(e) => onChange?.(e.target.value)}
+          onKeyDown={key}
+        />
+      )}
       <div className="ui-composer__row">
         <div className="ui-composer__leading">{leading}</div>
         <div className="ui-composer__trailing">

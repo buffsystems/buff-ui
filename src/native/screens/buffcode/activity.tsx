@@ -419,6 +419,16 @@ export function Activity({
   }
   return (
     <View>
+      {item.caption && (
+        // The model's short thought over its actions (#1072): quieter than its text.
+        <Text
+          variant="label"
+          tone="muted"
+          style={{ fontStyle: 'italic', paddingTop: theme.space(1) }}
+        >
+          {item.caption}
+        </Text>
+      )}
       {/* The running line is said when it changes: what is being done, not every second. */}
       <View accessibilityLiveRegion={running ? 'polite' : 'none'}>
         {opens ? (

@@ -5,14 +5,14 @@ import { EmptyState } from '../../Feedback.tsx'
 import { Input } from '../../Field.tsx'
 import { Text } from '../../Text.tsx'
 import { useT, useTheme } from '../../theme.tsx'
-import type { BcSession } from './model.ts'
+import type { BcSession, StarterOffer } from './model.ts'
 import { SessionGroups } from './sessions.tsx'
 import { SearchHits, searchShows, type RecentHit, type TextSearch } from './search-hits.tsx'
 import { SearchField } from './chat-search.tsx'
 import { Row, RowGroup } from '../../Row.tsx'
 import { Eyebrow, Gutter, skeletonRows } from './shell.tsx'
 
-/** What a person may ask first: the web client's four starters. */
+/** What a person may ask first when the host offers nothing (#993): the built-in four. */
 const STARTERS = [
   'buffcode.starterLogo',
   'buffcode.starterTable',
@@ -34,6 +34,7 @@ export function Recents({
   onMore,
   onNew,
   onStart,
+  starters = [],
   cloud = false,
 }: {
   sessions: BcSession[]
@@ -53,6 +54,8 @@ export function Recents({
   onNew?: () => void
   /** A new chat begun with this text — empty: just the box (FL-09). */
   onStart?: (text: string) => void
+  /** The host's starter offers (#993); none — the built-in starters. */
+  starters?: StarterOffer[]
   /** A cloud machine (#964): no window and no console to start a session from. */
   cloud?: boolean
 }) {
@@ -86,14 +89,17 @@ export function Recents({
         <View style={{ gap: theme.space(2) }}>
           <Eyebrow>{t('buffcode.starters')}</Eyebrow>
           <RowGroup>
-            {STARTERS.map((key) => (
+            {(starters.length > 0
+              ? starters
+              : STARTERS.map((key) => ({ id: key, label: t(key), prompt: t(key) }))
+            ).map((offer) => (
               <Row
-                key={key}
+                key={offer.id}
                 icon="sparkles"
-                title={t(key)}
+                title={offer.label}
                 lines={2}
                 chevron
-                onPress={() => onStart(t(key))}
+                onPress={() => onStart(offer.prompt)}
               />
             ))}
           </RowGroup>

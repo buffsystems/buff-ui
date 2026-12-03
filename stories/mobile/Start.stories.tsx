@@ -101,22 +101,54 @@ const footer = { onHome() {}, onSettings() {}, onAddInstall() {} }
 const guest = (installs: Install[], value = '') => (
   <StartScreen guest installs={installs} value={value} target={BUFF} onSignIn={() => {}} />
 )
-const buffChoices = [
-  { id: 'model', label: 'Продвинутая', icon: 'brain' as const },
-  { id: 'variant', label: 'Обычное мышление' },
-  { id: 'work', label: 'Работа' },
+// #1074: the chat's choice, shown as every chat's composer shows it.
+const tiers = [
+  { id: 'quick', name: 'Быстрая', hint: 'Короткие ответы и простые поручения' },
+  { id: 'fast', name: 'Сбалансированная', hint: 'Повседневная работа' },
+  { id: 'smart', name: 'Продвинутая', hint: 'Сложные задачи, где важна точность' },
 ]
-const macChoices = [
-  { id: 'project', label: 'site', icon: 'folderGit' as const },
-  { id: 'model', label: 'Claude Sonnet 4.5' },
-  { id: 'variant', label: 'Глубокое мышление' },
-  { id: 'work', label: 'Работа' },
-  { id: 'mode', label: 'Спрашивать' },
-]
+const buffChoices = {
+  choice: {
+    project: { name: 'Исследования', onPress() {} },
+    model: { id: 'fast', name: 'Сбалансированная' },
+    models: tiers,
+    variant: 'default',
+    variants: ['low', 'high'],
+    onPickVariant() {},
+    work: 'work' as const,
+    works: ['work', 'plan', 'setup'] as ('work' | 'plan' | 'setup')[],
+    onWork() {},
+  },
+}
+const macChoice = {
+  project: { name: 'RBC/work', onPress() {} },
+  model: { id: 'flash', name: 'deepseek-v4.1-flash' },
+  models: [
+    { id: 'flash', name: 'deepseek-v4.1-flash', hint: 'litellm' },
+    { id: 'kimi', name: 'kimi-k3', hint: 'litellm' },
+  ],
+  variant: 'high',
+  variants: ['low', 'medium', 'high', 'max'],
+  onPickVariant() {},
+  context: { tokens: 0, window: 500_000 },
+  onPickContext() {},
+  agents: [
+    { id: 'build', name: 'build' },
+    { id: 'reviewer', name: 'reviewer' },
+  ],
+  agent: 'build',
+  onPickAgent() {},
+  work: 'work' as const,
+  works: ['work', 'plan', 'setup'] as ('work' | 'plan' | 'setup')[],
+  onWork() {},
+  mode: 'ask' as const,
+  onMode() {},
+}
+const macChoices = { choice: macChoice }
 const user = (extra: Partial<Parameters<typeof StartScreen>[0]> = {}) => (
   <StartScreen
     guest={false}
-    choices={buffChoices}
+    {...buffChoices}
     usage={{ percent: 42, warn: false }}
     installs={[mac]}
     value=""
@@ -166,7 +198,20 @@ export const GuestDrawer: Story = {
 }
 export const SignedIn: Story = { render: () => user({ attention: waiting }) }
 export const SignedInComputerTarget: Story = {
-  render: () => user({ target: { id: 'mac', name: 'Alekseis-Mac-mini' }, choices: macChoices }),
+  render: () => user({ target: { id: 'mac', name: 'Alekseis-Mac-mini' }, ...macChoices }),
+}
+/** Компьютер без проекта: отправка подсвечивает чип проекта (#1074). */
+export const SignedInComputerNoProject: Story = {
+  render: () =>
+    user({
+      target: { id: 'mac', name: 'Alekseis-Mac-mini' },
+      value: 'Почини сборку сайта',
+      choice: { ...macChoice, project: { missing: true, onPress() {} } },
+    }),
+}
+/** Окно модели компьютера со стартового экрана (снимок нажимает чип модели): окно контекста (#1074). */
+export const SignedInComputerModelSheet: Story = {
+  render: () => user({ target: { id: 'mac', name: 'Alekseis-Mac-mini' }, ...macChoices }),
 }
 export const SignedInDrawer: Story = {
   render: () => (
@@ -283,6 +328,23 @@ export const StoreSubscription: Story = {
     </>
   ),
 }
+/** #993: стартовые предложения оператора — случайные несколько, как их выдаёт сервер. */
+const offers = [
+  {
+    id: '1',
+    label: 'Найди лишние подписки',
+    prompt: 'Найди в моей банковской выписке все регулярные списания и подписки.',
+  },
+  { id: '2', label: 'Меню на неделю и список покупок', prompt: 'Составь меню на неделю.' },
+  { id: '3', label: 'Сделай презентацию по моим файлам', prompt: 'Сделай презентацию к встрече.' },
+  { id: '4', label: 'Спланируй поездку', prompt: 'Спланируй поездку под мои даты и бюджет.' },
+]
+export const GuestWithOffers: Story = {
+  render: () => (
+    <StartScreen guest installs={[]} value="" target={BUFF} offers={offers} onSignIn={() => {}} />
+  ),
+}
+export const SignedInWithOffers: Story = { render: () => user({ offers }) }
 export const GuestNothingConnectedEnglish: Story = {
   globals: { locale: 'en' },
   render: () => guest([]),

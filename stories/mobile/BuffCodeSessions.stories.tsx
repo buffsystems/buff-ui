@@ -31,6 +31,26 @@ export const List: Story = {
     />
   ),
 }
+/** Страница проекта (#1073): под «Поиск по чатам» — «+ Новый чат» в акценте; «+» в углу остаётся. */
+export const ProjectNewChat: Story = {
+  render: () => (
+    <SessionsScreen
+      install={{ ...machine, name: 'Buff', cloud: true }}
+      status={status}
+      project={{ ...project!, name: 'Исследования', branch: undefined }}
+      sessions={sessions}
+      onBack={() => {}}
+      onNew={() => {}}
+      onMore={() => {}}
+      onProjectMore={() => {}}
+      onDetails={() => {}}
+      instructions=""
+      onInstructions={() => {}}
+      onProjectMemory={() => {}}
+      onProjectFiles={() => {}}
+    />
+  ),
+}
 /** Раздел «Настройка» машины (#765, #891): сессии настройки всех её проектов, «+» начинает новую. */
 export const SetupPlace: Story = {
   render: () => (

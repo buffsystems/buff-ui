@@ -59,8 +59,15 @@ const THINKING: Record<AiThinkingLevel, Record<Locale, Words>> = {
   },
 }
 
+/** A model whose thinking is only on or off names its «on» so (#759); not a level to pick. */
+const THINKING_ON: Record<Locale, Words> = {
+  ru: { label: 'Включены', hint: 'Думает перед ответом' },
+  en: { label: 'On', hint: 'Thinks before answering' },
+}
+
 /** The level's label and hint; an unknown id shows as it is, without a hint. */
 export function aiThinkingWords(id: string, locale: Locale): Words {
+  if (id === 'thinking') return THINKING_ON[locale]
   return isAiThinkingLevel(id) ? THINKING[id][locale] : { label: id, hint: '' }
 }
 

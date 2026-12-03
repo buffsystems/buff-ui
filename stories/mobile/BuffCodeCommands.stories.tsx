@@ -1,11 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import {
   ActionPaletteSheet,
-  AttachSheet,
   PickerSheet,
   SessionScreen,
   type SessionScreenProps,
 } from '../../src/native/screens/buffcode/index.ts'
+import { AttachSourceSheet } from '../../src/native/screens/cabinet/attachments.tsx'
 import { agents, commands, machine, projects, sessions, timeline } from './fixtures-buffcode.ts'
 import { withPhone } from './PhoneFrame.tsx'
 
@@ -51,7 +51,7 @@ export const Attach: Story = {
   render: () => (
     <>
       <SessionScreen {...base} />
-      <AttachSheet />
+      <AttachSourceSheet />
     </>
   ),
 }

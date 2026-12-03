@@ -12,7 +12,7 @@ import { Row, RowGroup } from '../../Row.tsx'
 import '../../strings/project.ts'
 import { Text } from '../../Text.tsx'
 import { useT, useTheme } from '../../theme.tsx'
-import type { BcProject, BcSession, ProjectsView } from './model.ts'
+import type { BcProject, BcSession, ProjectsView, StarterOffer } from './model.ts'
 import { ProjectSortButton, ProjectSortSheet, type ProjectSort } from './project-sort.tsx'
 import { Recents } from './recents.tsx'
 import type { RecentHit, TextSearch } from './search-hits.tsx'
@@ -90,6 +90,7 @@ export function ProjectsScreen({
   search,
   onOpenHit,
   onStart,
+  starters,
   onNewSession,
   onMenu,
   onRepair,
@@ -118,6 +119,8 @@ export function ProjectsScreen({
   search?: TextSearch
   /** A new chat begun with this text, from the first screen of an account with no chat. */
   onStart?: (text: string) => void
+  /** The host's starter offers for that first screen (#993); none — the built-in starters. */
+  starters?: StarterOffer[]
   onOpenHit?: (hit: RecentHit) => void
   /** «Новый проект» under the list: a cloud machine's projects are made from the phone. */
   onNewProject?: () => void
@@ -208,6 +211,7 @@ export function ProjectsScreen({
                 onMore={onMoreRecents}
                 onNew={live ? onNewSession : undefined}
                 {...(live && onStart ? { onStart } : {})}
+                {...(starters ? { starters } : {})}
                 cloud={install.cloud}
               />
             ) : loading ? (

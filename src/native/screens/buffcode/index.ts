@@ -28,6 +28,7 @@ export type {
   McpRequest,
   PermissionMode,
   PermissionRequest,
+  StarterOffer,
   Question as BcQuestion,
   QuestionOption as BcQuestionOption,
   SessionDetails,
@@ -61,7 +62,14 @@ export { contextLabel, contextOptions } from './context.ts'
 export type { ContextOption } from './context.ts'
 export { AssistantTurn, TimelinePart, UserTurn } from './timeline-parts.tsx'
 export { BackgroundWork, statusTone, ToolCall } from './tool-parts.tsx'
-export { AttachSheet, Composer } from './composer.tsx'
+export { Composer, type ComposerProps } from './composer.tsx'
+export {
+  ChatComposer,
+  type ChatChoice,
+  type ChatProject,
+  type ChatTarget,
+} from './chat-composer.tsx'
+export { ModelChip, ModelSheet, type ModelChoice } from './composer-model.tsx'
 export { QueuedMessages, type QueuedMessage } from './queue.tsx'
 export { AttachmentChip, ComposerChip } from './composer-parts.tsx'
 export { DockFrame, PermissionDock } from './docks.tsx'
@@ -81,7 +89,6 @@ export { TrustSheet, TrustStrip } from './trust.tsx'
 export { SideConversationScreen } from './side.tsx'
 export { SessionDetailsSheet } from './session-details.tsx'
 export { WorkModeControl, workModeLabel, type WorkMode } from './work-mode.tsx'
-export { SessionContextLine } from './session-parts.tsx'
 export { AutomationCard, AutomationsScreen } from './automations.tsx'
 export { AutomationHistorySheet, DeleteAutomationSheet } from './automation-sheets.tsx'
 export { AutomationEditorScreen } from './automation-editor.tsx'

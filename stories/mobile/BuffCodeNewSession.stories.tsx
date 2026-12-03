@@ -1,16 +1,15 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import {
-  contextOptions,
-  NewSessionScreen,
-  PickerSheet,
-  variantHint,
-  variantLabel,
-} from '../../src/native/screens/buffcode/index.ts'
-import { useLocale, useT } from '../../src/native/index.ts'
-import { agents, machine, models, offline, projects } from './fixtures-buffcode.ts'
+import { NewSessionScreen } from '../../src/native/screens/buffcode/index.ts'
+import type { ChatChoice, Install } from '../../src/native/index.ts'
+import { offline } from './fixtures-buffcode.ts'
 import { withPhone } from './PhoneFrame.tsx'
 
-/** Новая сессия: проект и модель обязательны — из списков службы; кнопка выключена, пока не выбраны оба. */
+/**
+ * Новый чат (#1074): пустой чат, как в вебе и на стартовом экране — приветствие и подсказки,
+ * затем единое поле отправки (`ChatComposer`) с выбором чата: над полем только проект; модель с
+ * размышлениями, окном контекста и агентом — за чипом модели, режим работы и разрешения — иконки.
+ * Снимки нажимают «Отправить», чип модели и строки его окна.
+ */
 const meta = {
   title: 'Mobile/BuffCode/NewSession',
   decorators: [withPhone],
@@ -21,234 +20,137 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 const status = { kind: 'online' } as const
-const projectItems = projects.map((p) => ({ id: p.id, title: p.name, subtitle: p.path }))
-const modelItems = models.map((m) => ({ id: m.id, title: m.name, subtitle: m.provider }))
-
-export const Blank: Story = {
-  render: () => <NewSessionScreen install={machine} status={status} />,
+const mac: Install = {
+  id: 'mac',
+  kind: 'machine',
+  name: 'Alekseis-Mac-mini.local',
+  status,
+  attention: 0,
 }
-export const Ready: Story = {
+const cloud: Install = {
+  id: 'cloud',
+  kind: 'machine',
+  name: 'Buff',
+  cloud: true,
+  status,
+  attention: 0,
+}
+const nothing = () => undefined
+const computer: ChatChoice = {
+  project: { onPress: nothing },
+  model: { id: 'litellm/deepseek-v4.1-flash', name: 'deepseek-v4.1-flash' },
+  models: [
+    { id: 'litellm/deepseek-v4.1-flash', name: 'deepseek-v4.1-flash', hint: 'litellm' },
+    { id: 'litellm/kimi-k3', name: 'kimi-k3', hint: 'litellm' },
+    { id: 'anthropic/claude-sonnet-5-5', name: 'Claude Sonnet 5.5', hint: 'Anthropic' },
+  ],
+  onPickModel: nothing,
+  variant: 'default',
+  variants: ['low', 'medium', 'high', 'max'],
+  onPickVariant: nothing,
+  context: { tokens: 0, window: 500_000 },
+  onPickContext: nothing,
+  agents: [
+    { id: 'build', name: 'build' },
+    { id: 'reviewer', name: 'reviewer' },
+  ],
+  agent: 'build',
+  onPickAgent: nothing,
+  mode: 'ask',
+  onMode: nothing,
+  work: 'work',
+  works: ['work', 'plan', 'setup'],
+  onWork: nothing,
+}
+const withProject: ChatChoice = { ...computer, project: { name: 'RBC/work', onPress: nothing } }
+const onCloud: ChatChoice = {
+  project: { name: 'Исследования', onPress: nothing },
+  model: { id: 'buff/fast', name: 'Сбалансированная' },
+  models: [
+    { id: 'buff/quick', name: 'Быстрая', hint: 'Короткие ответы и простые поручения' },
+    { id: 'buff/fast', name: 'Сбалансированная', hint: 'Повседневная работа' },
+    { id: 'buff/smart', name: 'Продвинутая', hint: 'Сложные задачи, где важна точность' },
+  ],
+  onPickModel: nothing,
+  variant: 'default',
+  variants: ['low', 'high'],
+  onPickVariant: nothing,
+  work: 'work',
+  works: ['work', 'plan', 'setup'],
+  onWork: nothing,
+}
+const page = { onBack: nothing, onPrompt: nothing, onAttach: nothing, onStart: nothing }
+
+/** Спаренный с Buff Code: проект выбран, модель — последняя в нём. */
+export const Computer: Story = {
+  render: () => <NewSessionScreen {...page} install={mac} status={status} choice={withProject} />,
+}
+/** Проект ещё не выбран: модель уже выбрана автоматически и меняется. */
+export const ComputerNoProject: Story = {
+  render: () => <NewSessionScreen {...page} install={mac} status={status} choice={computer} />,
+}
+/** Написано без проекта — снимок нажимает «Отправить»: чип проекта подсвечен ошибкой. */
+export const ComputerNoProjectSent: Story = {
   render: () => (
     <NewSessionScreen
-      install={machine}
+      {...page}
+      install={mac}
       status={status}
-      project={projects[0]}
-      model={models[0]}
-      agent={agents[0]}
-      mode="edit"
-      prompt="Добавь экспорт отчёта в PDF"
+      choice={computer}
+      prompt="Почини сборку сайта"
     />
   ),
 }
-/** Новая настройка (#891): модель, её размышления, окно контекста и разрешения — без проекта, агента и «Плана». */
+export const ComputerEnglish: Story = { ...Computer, globals: { locale: 'en' } }
+/** Спаренный с code.buff.systems: из проекта — проект уже стоит. */
+export const Cloud: Story = {
+  render: () => <NewSessionScreen {...page} install={cloud} status={status} choice={onCloud} />,
+}
+/** Новая самонастройка (#891): проекта не выбирают — агент работает в последнем. */
 export const Setup: Story = {
   render: () => (
     <NewSessionScreen
-      install={machine}
+      {...page}
+      install={mac}
       status={status}
-      setup
-      project={projects[0]}
-      model={models[0]}
-      variant="high"
-      onPickVariant={() => {}}
-      context={0}
-      modelWindow={200_000}
-      onPickContext={() => {}}
-      mode="ask"
-      prompt="Подключи рабочую почту"
+      choice={{ ...withProject, work: 'setup' }}
     />
   ),
 }
 export const SetupNoProject: Story = {
-  render: () => <NewSessionScreen install={machine} status={status} setup model={models[0]} />,
-}
-/** The work mode on the new-session page (#894): one switch in place of the «Plan» chip. */
-export const WorkMode: Story = {
   render: () => (
     <NewSessionScreen
-      install={machine}
+      {...page}
+      install={mac}
       status={status}
-      project={projects[0]}
-      model={models[0]}
-      agent={agents[0]}
-      mode="edit"
-      work="plan"
-      onWork={() => {}}
+      choice={{ ...computer, project: {}, work: 'setup' }}
     />
-  ),
-}
-export const PlanMode: Story = {
-  render: () => (
-    <NewSessionScreen
-      install={machine}
-      status={status}
-      project={projects[0]}
-      model={models[0]}
-      mode="ask"
-      plan
-    />
-  ),
-}
-/** The model's thinking mode (#759): picked when the session starts, each choice says what it changes. */
-export const ThinkingMode: Story = {
-  render: () => (
-    <NewSessionScreen
-      install={machine}
-      status={status}
-      project={projects[0]}
-      model={models[0]}
-      variant="high"
-      onPickVariant={() => undefined}
-      context={200_000}
-      modelWindow={400_000}
-      onPickContext={() => undefined}
-      mode="edit"
-    />
-  ),
-}
-function VariantPicker() {
-  const t = useT()
-  return (
-    <PickerSheet
-      title={t('buffcode.thinkingMode')}
-      icon="brain"
-      items={['default', 'low', 'high', 'max'].map((id) => ({
-        id,
-        title: variantLabel(t, id),
-        subtitle: variantHint(t, id),
-      }))}
-      selectedId="high"
-      emptyTitle=""
-      emptyText=""
-    />
-  )
-}
-export const PickThinkingMode: Story = {
-  render: () => (
-    <>
-      <NewSessionScreen
-        install={machine}
-        status={status}
-        project={projects[0]}
-        model={models[0]}
-        variant="high"
-        onPickVariant={() => undefined}
-      />
-      <VariantPicker />
-    </>
-  ),
-}
-export const PickProject: Story = {
-  render: () => (
-    <>
-      <NewSessionScreen install={machine} status={status} model={models[0]} />
-      <PickerSheet
-        title="Проект"
-        icon="folderGit"
-        items={projectItems}
-        selectedId="billing"
-        emptyTitle="Служба не знает проектов"
-        emptyText="Откройте проект в Buff Code на компьютере."
-      />
-    </>
-  ),
-}
-export const PickProjectEmpty: Story = {
-  render: () => (
-    <>
-      <NewSessionScreen install={machine} status={status} />
-      <PickerSheet
-        title="Проект"
-        icon="folderGit"
-        items={[]}
-        emptyTitle="Служба не знает проектов"
-        emptyText="Откройте проект в Buff Code на компьютере — он появится здесь."
-      />
-    </>
-  ),
-}
-export const PickModel: Story = {
-  render: () => (
-    <>
-      <NewSessionScreen install={machine} status={status} project={projects[0]} />
-      <PickerSheet title="Модель" icon="cpu" items={modelItems} emptyTitle="" emptyText="" />
-    </>
-  ),
-}
-export const PickModelEmpty: Story = {
-  render: () => (
-    <>
-      <NewSessionScreen install={machine} status={status} project={projects[0]} />
-      <PickerSheet
-        title="Модель"
-        icon="cpu"
-        items={[]}
-        emptyTitle="В Buff Code нет моделей"
-        emptyText="Подключите провайдера в Buff Code на компьютере."
-      />
-    </>
   ),
 }
 export const Offline: Story = {
   render: () => (
-    <NewSessionScreen install={machine} status={offline} project={projects[0]} model={models[0]} />
-  ),
-}
-
-// Окно контекста (#839): выбор потолка рядом с режимом размышлений — пресеты по окну модели и свой размер.
-function ContextPicker() {
-  const t = useT()
-  const locale = useLocale()
-  return (
-    <PickerSheet
-      title={t('buffcode.contextWindow')}
-      icon="layers"
-      items={contextOptions(locale, 400_000, 200_000)}
-      selectedId="200000"
-      emptyTitle=""
-      emptyText=""
+    <NewSessionScreen
+      {...page}
+      install={{ ...mac, status: offline }}
+      status={offline}
+      choice={withProject}
     />
-  )
-}
-export const PickContextWindow: Story = {
-  render: () => (
-    <>
-      <NewSessionScreen
-        install={machine}
-        status={status}
-        project={projects[0]}
-        model={models[0]}
-        variant="high"
-        onPickVariant={() => undefined}
-        context={200_000}
-        modelWindow={400_000}
-        onPickContext={() => undefined}
-      />
-      <ContextPicker />
-    </>
   ),
 }
-/** Files for the first message (#943, #971): the paperclip stays in sight beside «Start», as in a chat. */
+/** Файлы для первого сообщения (#943) — в поле, как в чате. */
 export const WithFiles: Story = {
   render: () => (
     <NewSessionScreen
-      install={machine}
+      {...page}
+      install={mac}
       status={status}
-      project={projects[0]}
-      model={models[0]}
-      agent={agents[0]}
-      mode="edit"
-      work="work"
-      onWork={() => {}}
-      variant="high"
-      onPickVariant={() => undefined}
-      context={200_000}
-      modelWindow={400_000}
-      onPickContext={() => undefined}
-      prompt="Приложил тебе файл pptx, изучи его"
-      staged={[{ id: 'a1', name: 'Подготовка к встрече.pptx', size: 2_400_000, kind: 'file' }]}
-      onAttach={() => undefined}
-      onRemoveStaged={() => undefined}
+      choice={withProject}
+      prompt="Сверь отчёт с выгрузкой"
+      staged={[
+        { id: 'f1', name: 'отчёт-ноябрь.pdf', size: 482_000, kind: 'file' },
+        { id: 'f2', name: 'выгрузка.csv', size: 91_000, kind: 'file' },
+      ]}
+      onRemoveStaged={nothing}
     />
   ),
 }

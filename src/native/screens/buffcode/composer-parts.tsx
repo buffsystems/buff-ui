@@ -8,7 +8,8 @@ import type { Attachment } from '../../model.ts'
 import { Text } from '../../Text.tsx'
 import { useLocale, useT, useTheme } from '../../theme.tsx'
 import type { PermissionMode } from './model.ts'
-import { MODE_KEY } from './new-session.tsx'
+import { MenuButton } from '../../MenuButton.tsx'
+import type { ModeView, WorkMode } from '../../../shared/composer.ts'
 
 /** An attachment in the composer: a thumbnail or a file mark, the name, the upload progress. */
 
@@ -106,6 +107,7 @@ export function ComposerChip({
   icon,
   label,
   accent = false,
+  error = false,
   disabled = false,
   onPress,
   accessibilityLabel,
@@ -118,12 +120,14 @@ export function ComposerChip({
   /** What a screen reader says when the label alone does not tell what the chip is for. */
   accessibilityLabel?: string
   accent?: boolean
+  /** A choice the send waits for (#1074): the chip is marked as the field with the error. */
+  error?: boolean
   disabled?: boolean
   onPress?: () => void
 }) {
   const theme = useTheme()
   const c = theme.colors
-  const fg = accent ? c.brandSoftForeground : c.fg2
+  const fg = error ? c.destructiveSoftForeground : accent ? c.brandSoftForeground : c.fg2
   return (
     <Pressable
       accessibilityRole="button"
@@ -142,7 +146,9 @@ export function ComposerChip({
         height: 28,
         paddingHorizontal: 8,
         borderRadius: theme.radius.full,
-        backgroundColor: accent ? c.brandSoft : c.muted,
+        borderWidth: error ? 1 : 0,
+        borderColor: c.destructive,
+        backgroundColor: error ? c.destructiveSoft : accent ? c.brandSoft : c.muted,
         opacity: disabled ? 0.5 : pressed ? 0.8 : 1,
       })}
     >
@@ -166,46 +172,56 @@ const MODE_ICON: Record<PermissionMode, IconName> = {
   custom: 'slidersHorizontal',
 }
 
-/** The permission mode's icon (#760): one per mode; in the plan — the plan's own. */
-export function modeIcon(mode: PermissionMode, plan: boolean): IconName {
-  return plan ? 'map' : MODE_ICON[mode]
+/** The permission mode's icon (#760): one per mode. */
+export function modeIcon(mode: PermissionMode): IconName {
+  return MODE_ICON[mode]
 }
 
-/** The permission mode in the composer's bottom row (#760): its icon; a tap opens the settings. */
-export function ModeButton({
-  mode,
-  plan = false,
+/** Where the agent may act on its own (#760): the permission mode as an icon with its menu (#1072). */
+export function PermissionButton({
+  view,
   disabled = false,
-  onPress,
+  onPick,
 }: {
-  mode: PermissionMode
-  plan?: boolean
+  view: ModeView<PermissionMode>
   disabled?: boolean
-  onPress?: () => void
+  onPick?: (mode: PermissionMode) => void
 }) {
-  const t = useT()
   const theme = useTheme()
-  const c = theme.colors
-  const name = plan ? `${t('buffcode.plan')} · ${t(MODE_KEY[mode])}` : t(MODE_KEY[mode])
-  const fg = mode === 'full' && !plan ? c.warning : c.fg2
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${t('buffcode.permissionMode')}: ${name}`}
-      accessibilityState={{ disabled }}
+    <MenuButton
+      label={view.label}
+      value={view.value}
+      choices={view.options.map((o) => ({ ...o, icon: modeIcon(o.id) }))}
+      {...(view.value === 'full' ? { tone: theme.colors.warning } : {})}
       disabled={disabled}
-      onPress={onPress}
-      hitSlop={4}
-      style={({ pressed }) => ({
-        width: 36,
-        height: 36,
-        borderRadius: theme.radius.md,
-        alignItems: 'center',
-        justifyContent: 'center',
-        opacity: disabled ? 0.5 : pressed ? 0.7 : 1,
-      })}
-    >
-      <Icon name={modeIcon(mode, plan)} size={16} color={fg} />
-    </Pressable>
+      {...(onPick ? { onPick } : {})}
+    />
+  )
+}
+
+const WORK_ICON: Record<WorkMode, IconName> = { work: 'play', plan: 'map', setup: 'wrench' }
+
+/** What the agent is doing (#894): the work mode as an icon with its menu (#1072). */
+export function WorkButton({
+  view,
+  disabled = false,
+  onPick,
+}: {
+  view: ModeView<WorkMode>
+  disabled?: boolean
+  onPick?: (work: WorkMode) => void
+}) {
+  const theme = useTheme()
+  return (
+    <MenuButton
+      label={view.label}
+      value={view.value}
+      choices={view.options.map((o) => ({ ...o, icon: WORK_ICON[o.id] }))}
+      // Not plain work: the accent says the agent is doing something else than the task.
+      {...(view.value !== 'work' ? { tone: theme.colors.primary } : {})}
+      disabled={disabled}
+      {...(onPick ? { onPick } : {})}
+    />
   )
 }

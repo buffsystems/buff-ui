@@ -4,8 +4,9 @@ import { Segmented } from '../../Field.tsx'
 import { Text } from '../../Text.tsx'
 import { useT, useTheme } from '../../theme.tsx'
 
-/** What the agent is doing (#894): working on the task, drafting a plan, or setting itself up. */
-export type WorkMode = 'work' | 'plan' | 'setup'
+import type { WorkMode } from '../../../shared/composer.ts'
+
+export type { WorkMode }
 
 const LABEL: Record<WorkMode, string> = {
   work: 'buffcode.work',

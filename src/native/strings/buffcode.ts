@@ -51,7 +51,6 @@ export const S = defineStrings({
     en: 'Explain this code in plain words',
   },
   'buffcode.toFound': { ru: 'К найденному сообщению', en: 'To the found message' },
-  'buffcode.contextDetails': { ru: 'О чате', en: 'About the chat' },
   'buffcode.projects': { ru: 'Проекты', en: 'Projects' },
   'buffcode.noProjects': { ru: 'Нет открытых проектов', en: 'No projects open' },
   'buffcode.noProjectsText': {

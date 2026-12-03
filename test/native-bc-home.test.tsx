@@ -184,3 +184,42 @@ test('more recent sessions than shown are asked for by «Show more»', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Показать ещё' }))
   expect(onMoreRecents).toHaveBeenCalledTimes(1)
 })
+
+// #993: a cloud account with no chat yet is shown where a chat starts, with a few things to ask.
+// The operator keeps them now: the host's offers stand in place of the built-in four.
+const cloud: Install = { ...machine, cloud: true }
+const first = (more: Record<string, unknown> = {}) =>
+  render(
+    wrap(
+      <ProjectsScreen
+        install={cloud}
+        status={status}
+        projects={[]}
+        view="recent"
+        onView={() => {}}
+        recents={[]}
+        onNewSession={() => {}}
+        {...more}
+      />,
+    ),
+  )
+
+test('a cloud account with no chat: the host’s offers start a chat with the whole request', () => {
+  const onStart = vi.fn()
+  first({
+    onStart,
+    starters: [
+      { id: '7', label: 'Найди лишние подписки', prompt: 'Найди в моей выписке все подписки.' },
+    ],
+  })
+  expect(screen.queryByText('Нарисуй логотип для кофейни')).toBeNull()
+  fireEvent.click(screen.getByText('Найди лишние подписки'))
+  expect(onStart).toHaveBeenCalledWith('Найди в моей выписке все подписки.')
+})
+
+test('a cloud account with no chat and no offers from the host: the built-in starters', () => {
+  const onStart = vi.fn()
+  first({ onStart })
+  fireEvent.click(screen.getByText('Нарисуй логотип для кофейни'))
+  expect(onStart).toHaveBeenCalledWith('Нарисуй логотип для кофейни')
+})

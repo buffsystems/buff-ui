@@ -198,6 +198,7 @@ export {
 export type { FormFactor, LayoutMode, Pointer } from '../shared/layout.ts'
 export { Composer, ComposerSuggest, SendButton, suggestOptionId } from './Composer.tsx'
 export type { ComposerProps, SendMode, SuggestItem } from './Composer.tsx'
+export { ChatComposer } from './ChatComposer.tsx'
 export { useKeyboardInset } from './use-keyboard-inset.ts'
 export { KEYBOARD_MIN, keyboardInset } from '../shared/keyboard.ts'
 export { QueueChips } from './QueueChips.tsx'

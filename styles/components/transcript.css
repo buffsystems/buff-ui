@@ -4,7 +4,7 @@
     section.ui-turn(.ui-turn--last)
     .ui-msg.ui-msg--user > .__bubble (> p.__text(--folded) + button.__more) + .ui-msg-actions
     .ui-msg.ui-msg--assistant > .__body + .ui-msg-actions(--always) > .__bar[role=toolbar] + .__aside
-    .ui-activity.ui-activity--running|done|waiting|stopped|failed[data-open] > .__head (> .__line (> __icon + __label + __meta? + __chevron) + .__action) + .__steps
+    p.ui-work-caption;   .ui-activity.ui-activity--running|done|waiting|stopped|failed[data-open] > .__head (> .__line (> __icon + __label + __meta? + __chevron) + .__action) + .__steps
     .ui-steps > .__header (> __note) + ol.__list(--nested) > li.ui-step.ui-step--running|done|error|group(.ui-step--wrap)[data-open]
       > .__row (> __icon + __text (> __verb + __target > __target-head + __target-tail) + code.__code + __duration + __status + __chevron) + .__panel
       li.ui-step.ui-step--more > button.__row       the rows left out of a long list
@@ -281,6 +281,15 @@
     line-height: 1rem;
   }
 
+  /* The model's short thought over its actions (#1072): quieter than its text, not a reply. */
+  .ui-work-caption {
+    /* Close to the line it heads: the turn's gap stands between groups, not inside one. */
+    margin: 0 0 -0.5rem;
+    color: var(--muted-foreground);
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    font-style: italic;
+  }
   .ui-activity {
     display: flex;
     flex-direction: column;

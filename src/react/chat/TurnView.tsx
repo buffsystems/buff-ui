@@ -201,6 +201,7 @@ function SentWith({ files }: { files: SentFileRec[] }) {
  */
 function Work({
   turn,
+  caption,
   whole,
   last,
   now,
@@ -208,6 +209,8 @@ function Work({
   onSteps,
 }: {
   turn: Turn
+  /** The model's short thought over these actions, where it said nothing (#1072). */
+  caption?: string
   /** The whole turn: the side panel shows all of its steps. */
   whole: Turn
   last: boolean
@@ -247,6 +250,7 @@ function Work({
   )
   return (
     <>
+      {caption && <p className="ui-work-caption">{caption}</p>}
       {line && !ended && (
         <ActivitySummary
           state={turn.status}
@@ -480,6 +484,7 @@ export const TurnView = memo(function TurnView({
         piece.kind === 'work' ? (
           <Work
             key={piece.turn.id}
+            {...(piece.caption ? { caption: piece.caption } : {})}
             turn={piece.turn}
             whole={turn}
             last={last}

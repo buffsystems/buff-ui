@@ -7,20 +7,19 @@
   everyone else.
 */
 import '../strings/start.ts'
-import { Pressable, ScrollView, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import { Badge, StatusDot } from '../Badge.tsx'
 import { Button, IconButton } from '../Button.tsx'
 import { Card } from '../Card.tsx'
-import { Chip } from '../Chip.tsx'
 import { Icon } from '../Icon.tsx'
-import type { IconName } from '../icons.ts'
 import type { Attachment, AttentionItem, Install } from '../model.ts'
+import type { StarterOffer } from '../../shared/chat-model.ts'
+import { Greeting, Starters } from './start-hello.tsx'
 import { Row, RowGroup } from '../Row.tsx'
 import { Screen } from '../Screen.tsx'
 import { Text } from '../Text.tsx'
 import { useT, useTheme } from '../theme.tsx'
-import { Composer } from './buffcode/composer.tsx'
-import { ComposerChip } from './buffcode/composer-parts.tsx'
+import { ChatComposer, type ChatChoice } from './buffcode/chat-composer.tsx'
 import { AttentionRow, installIcon } from './home.tsx'
 import { statusLabel, statusTone } from './status.tsx'
 import { TopBarBell } from '../NotificationsBell.tsx'
@@ -33,23 +32,6 @@ export interface StartTarget {
   name: string
   /** A computer that is not on the link now: said on the chip. */
   offline?: boolean
-  /** The project a computer's chat opens in, named on the chip (r2 N4). */
-  project?: string
-}
-
-/**
- * One choice over the box (#994), as the chat of the target shows it: the project, the model, the
- * thinking mode, the work mode, the permissions. The host names it and opens its picker.
- */
-export interface StartChoice {
-  id: string
-  label: string
-  icon?: IconName
-  /** What a screen reader says: the choice's name with its value («Модель: Продвинутая»). */
-  accessibilityLabel?: string
-  /** Not to be picked now: the list has not come (a computer still connecting). */
-  disabled?: boolean
-  onPress?: () => void
 }
 
 /** The tighter of the two usage windows, for the meter in the bar. */
@@ -66,15 +48,7 @@ export interface StartShut {
   computer?: string
 }
 
-/** The starters under the greeting: a tap puts the words into the box. */
-export const START_IDEAS = ['plan', 'compare', 'write', 'script'] as const
-export type StartIdea = (typeof START_IDEAS)[number]
-const IDEA_KEY: Record<StartIdea, string> = {
-  plan: 'start.ideaPlan',
-  compare: 'start.ideaCompare',
-  write: 'start.ideaWrite',
-  script: 'start.ideaScript',
-}
+export { START_IDEAS, type StartIdea } from './start-hello.tsx'
 
 /** The bar over the start screen: the menu, the name, and the account's state or «Войти». */
 function StartBar({
@@ -152,36 +126,6 @@ export function UsageMeter({ usage, onPress }: { usage: StartUsage; onPress?: ()
       </View>
       <Text variant="caption" tone="fg2">{`${usage.percent}%`}</Text>
     </Pressable>
-  )
-}
-
-/** The greeting: the mark, the question, and for a guest one line of what the agent does. */
-function Greeting({ guest }: { guest: boolean }) {
-  const t = useT()
-  const theme = useTheme()
-  return (
-    <View style={{ alignItems: 'center', gap: theme.space(3), paddingHorizontal: theme.space(6) }}>
-      <View
-        style={{
-          width: 56,
-          height: 56,
-          borderRadius: 28,
-          backgroundColor: theme.colors.brandSoft,
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        <Icon name="brain" size={28} color={theme.colors.primary} />
-      </View>
-      <Text variant="title" align="center">
-        {t('start.greeting')}
-      </Text>
-      {guest && (
-        <Text tone="muted" align="center">
-          {t('start.lead')}
-        </Text>
-      )}
-    </View>
   )
 }
 
@@ -318,7 +262,8 @@ export function StartScreen({
   sending = false,
   blocked,
   focus,
-  choices = [],
+  choice = {},
+  offers = [],
   refreshing,
   onRefresh,
   onChange,
@@ -350,12 +295,18 @@ export function StartScreen({
   /** Buff takes no new task now (a used-up limit): which window, when it opens. */
   blocked?: StartShut
   focus?: number
-  /** The choices over the box, as the target's chat has them (#994). */
-  choices?: StartChoice[]
+  /**
+   * What the target's chat runs with (#994, #1074), shown as every chat's composer shows it; the
+   * screen adds where the message goes.
+   */
+  choice?: Omit<ChatChoice, 'target'>
   refreshing?: boolean
   onRefresh?: () => void
   onChange?: (text: string) => void
-  onIdea?: (idea: StartIdea, words: string) => void
+  /** The host's starter offers (#993); none — the built-in starters. */
+  offers?: StarterOffer[]
+  /** A starter is tapped: which one (a built-in idea or an offer's id) and the words for the box. */
+  onIdea?: (idea: string, words: string) => void
   onAttach?: () => void
   onRemoveAttachment?: (id: string) => void
   onPickTarget?: () => void
@@ -380,14 +331,6 @@ export function StartScreen({
   const theme = useTheme()
   const toBuff = target?.id === 'buff'
   const shut = toBuff && !!blocked
-  const icon: IconName = !target ? 'qrCode' : toBuff ? 'brain' : 'cpu'
-  const to = !target
-    ? t('start.connectComputer')
-    : target.offline
-      ? t('start.offlineName', { name: target.name })
-      : target.project
-        ? `${target.name} · ${target.project}`
-        : target.name
   // A swipe to the right opens the menu, as its button does (#1010).
   const swipe = useDrawerSwipe('right', onMenu)
   return (
@@ -404,21 +347,7 @@ export function StartScreen({
           style={{ gap: theme.space(5), paddingTop: theme.space(6), paddingBottom: theme.space(4) }}
         >
           <Greeting guest={guest} />
-          <View
-            style={{
-              flexDirection: 'row',
-              flexWrap: 'wrap',
-              justifyContent: 'center',
-              gap: theme.space(2),
-              paddingHorizontal: theme.space(4),
-            }}
-          >
-            {START_IDEAS.map((idea) => (
-              <Chip key={idea} onPress={() => onIdea?.(idea, t(`${IDEA_KEY[idea]}Text`))}>
-                {t(IDEA_KEY[idea])}
-              </Chip>
-            ))}
-          </View>
+          <Starters offers={offers} {...(onIdea ? { onIdea } : {})} />
           {installs.length === 0 ? (
             <View style={{ gap: theme.space(1) }}>
               <ConnectCard onPress={onConnect} onHelp={onConnectHelp} />
@@ -470,38 +399,12 @@ export function StartScreen({
         </View>
       </Screen>
       {shut && blocked && <ShutCard shut={blocked} onUseComputer={onUseComputer} />}
-      {choices.length > 0 && (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-          // A horizontal list grows to fill the column by default: it takes its chips' height only.
-          style={{ flexGrow: 0, flexShrink: 0 }}
-          contentContainerStyle={{
-            gap: theme.space(2),
-            paddingHorizontal: theme.space(3),
-            paddingTop: theme.space(2),
-          }}
-        >
-          {choices.map((c) => (
-            <ComposerChip
-              key={c.id}
-              {...(c.icon ? { icon: c.icon } : {})}
-              label={c.label}
-              chevron
-              disabled={!!c.disabled}
-              {...(c.accessibilityLabel ? { accessibilityLabel: c.accessibilityLabel } : {})}
-              onPress={c.onPress}
-            />
-          ))}
-        </ScrollView>
-      )}
-      <Composer
+      <ChatComposer
+        opened
         value={value}
         attachments={attachments}
         sending={sending}
         blocked={shut}
-        commands={false}
         {...(focus !== undefined ? { focusKey: focus } : {})}
         placeholder={
           shut && blocked
@@ -512,17 +415,15 @@ export function StartScreen({
         onAttach={onAttach}
         onRemoveAttachment={onRemoveAttachment}
         onSend={onSend}
-        chips={
-          <>
-            <ComposerChip
-              icon={icon}
-              label={to}
-              accent
-              accessibilityLabel={target ? t('start.to', { name: to }) : to}
-              onPress={onPickTarget}
-            />
-          </>
-        }
+        choice={{
+          ...choice,
+          // No target — a build with no account and nothing connected: the chip connects one.
+          target: {
+            kind: !target ? 'connect' : toBuff ? 'buff' : 'computer',
+            ...(target ? { name: target.name, offline: !!target.offline } : {}),
+            ...(onPickTarget ? { onPress: onPickTarget } : {}),
+          },
+        }}
       />
     </View>
   )

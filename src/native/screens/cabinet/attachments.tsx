@@ -119,6 +119,7 @@ export function AttachSourceSheet({
   onGallery,
   onFile,
   onPaste,
+  onCommands,
   onClose,
   pictures = { images: true, model: null },
 }: {
@@ -127,6 +128,8 @@ export function AttachSourceSheet({
   onFile?: () => void
   /** A picture copied elsewhere (#972, CO-05): the way a tablet's «paste» reaches the chat. */
   onPaste?: () => void
+  /** A chat's composer «+» (#1072): its commands, under the files; absent elsewhere. */
+  onCommands?: () => void
   onClose?: () => void
   pictures?: PicturePolicy
 }) {
@@ -141,7 +144,7 @@ export function AttachSourceSheet({
       : []),
   ]
   return (
-    <Sheet title={t('cabinet.attach')} onClose={onClose}>
+    <Sheet title={t(onCommands ? 'cabinet.add' : 'cabinet.attach')} onClose={onClose}>
       <RowGroup>
         {options.map((o) => (
           <Row
@@ -156,6 +159,17 @@ export function AttachSourceSheet({
           />
         ))}
       </RowGroup>
+      {onCommands && (
+        <RowGroup>
+          <Row
+            icon="sparkles"
+            title={t('cabinet.commands')}
+            lines={1}
+            onPress={onCommands}
+            chevron
+          />
+        </RowGroup>
+      )}
     </Sheet>
   )
 }

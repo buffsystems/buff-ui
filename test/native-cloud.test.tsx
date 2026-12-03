@@ -10,7 +10,6 @@ import {
   InstallRow,
   makeTranslate,
   NativeProvider,
-  NewSessionScreen,
   originLabel,
   ProjectsScreen,
   SessionsScreen,
@@ -70,15 +69,6 @@ test('the list names a cloud machine, its state and its reading period', () => {
 test('a cloud machine offers no terminal and no «changes»: its folder is not a repository', () => {
   expect(sessionViews()).toEqual(['session', 'changes', 'files', 'terminal'])
   expect(sessionViews(true)).toEqual(['session', 'files'])
-})
-
-test('a new session on a cloud machine has no permission mode to choose', () => {
-  const online = { kind: 'online' } as const
-  render(wrap(<NewSessionScreen install={{ ...cloud, cloud: false }} status={online} />))
-  expect(screen.queryByText('Режим разрешений')).toBeTruthy()
-  cleanup()
-  render(wrap(<NewSessionScreen install={cloud} status={online} />))
-  expect(screen.queryByText('Режим разрешений')).toBeNull()
 })
 
 test('an empty cloud machine does not send the person to a computer', () => {

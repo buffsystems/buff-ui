@@ -145,6 +145,7 @@ export function IconButton({
   variant = 'ghost',
   size = 'md',
   disabled = false,
+  round = false,
 }: {
   icon: IconName
   label: string
@@ -152,6 +153,8 @@ export function IconButton({
   variant?: ButtonVariant
   size?: ButtonSize
   disabled?: boolean
+  /** A circle, not a rounded square: in a pill-shaped container (#1072). */
+  round?: boolean
 }) {
   const theme = useTheme()
   // A filled button that cannot be pressed turns quiet (C1-18): a pale tint of the accent
@@ -173,7 +176,7 @@ export function IconButton({
       style={({ pressed }) => ({
         width: side,
         height: side,
-        borderRadius: theme.radius.md,
+        borderRadius: round ? side / 2 : theme.radius.md,
         borderWidth: 1,
         borderColor: border,
         backgroundColor: bg,
