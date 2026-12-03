@@ -1,5 +1,5 @@
 /** @jsxRuntime automatic */
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Brain, ChevronRight, TriangleAlert, Ellipsis, type LucideIcon } from 'lucide-react'
 import { cx } from './cx.ts'
 import { WorkingMark } from './WorkingMark.tsx'
@@ -50,10 +50,9 @@ export function ActivitySummary({
   className?: string
 }) {
   const region = useId()
-  // With pills the line is several pieces: it is named as one phrase, its words first.
-  const counts = [...(badges ?? []), ...(kinds ? [kinds] : [])]
-  const named =
-    counts.length > 0 ? [`${said ? `${said}: ` : ''}${label}`, ...counts].join(' · ') : undefined
+  // With pills the line is several pieces. Its name is what it shows (#1076, «label in name»):
+  // the pieces are kept apart for a screen reader by an unseen « · », never by a name of its own.
+  const apart = <span className="ui-sr-only"> · </span>
   const line = (
     <>
       {/* At work, the mark is the same everywhere (#1065): the breathing brain. */}
@@ -72,11 +71,17 @@ export function ActivitySummary({
       {(badges?.length || kinds) && (
         <span className="ui-activity__counts">
           {badges?.map((badge) => (
-            <span key={badge} className="ui-badge ui-badge--neutral ui-badge--sm">
-              {badge}
-            </span>
+            <Fragment key={badge}>
+              {apart}
+              <span className="ui-badge ui-badge--neutral ui-badge--sm">{badge}</span>
+            </Fragment>
           ))}
-          {kinds && <span className="ui-activity__kinds">{kinds}</span>}
+          {kinds && (
+            <>
+              {apart}
+              <span className="ui-activity__kinds">{kinds}</span>
+            </>
+          )}
         </span>
       )}
       {/* The clock ticks each second: it is seen, not said. */}
@@ -100,7 +105,6 @@ export function ActivitySummary({
             className="ui-activity__line"
             aria-expanded={open}
             aria-controls={open ? region : undefined}
-            {...(named ? { 'aria-label': named } : {})}
             onClick={() => onOpenChange(!open)}
           >
             {line}
