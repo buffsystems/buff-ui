@@ -49,6 +49,9 @@ export interface SentFileRec {
   name?: string
   data?: string
   mention?: unknown
+  /** Its bytes (#1078): the transcript names a file without them; the whole message has them. */
+  size?: number
+  withheld?: boolean
 }
 
 /** A file the agent handed over: `metadata.sent` of a tool call or of a nested Code Mode call. */

@@ -136,6 +136,12 @@
     box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.08);
     color: var(--foreground);
   }
+  /* Under a finger each view is a full target (#1085). */
+  @media (pointer: coarse) {
+    .ui-segmented--track > .ui-segmented__item {
+      min-height: 2.75rem;
+    }
+  }
 }
 
 /* A compact segmented control: every option on one row, 28px high, sized by its text. */

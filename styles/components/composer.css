@@ -639,6 +639,10 @@
 }
 /* Under a finger: the ✕ of a file is a full target, and so is the file's row. */
 @media (pointer: coarse) {
+  /* The project and the target over the box are pressed too (#1085). */
+  .ui-composer-over .ui-chip {
+    min-height: 2.75rem;
+  }
   /* Icon-only on a phone: still a full 44 px target. */
   .ui-thinking-chip {
     min-width: 2.75rem;

@@ -2,7 +2,7 @@
 // One turn on screen (#969, plan §2.1): the person's message, ONE line of what the agent did
 // (its steps open under it), the plan, what it handed over, the answer with its actions, and —
 // when the turn did not end with an answer — how it ended and what to do next.
-import { memo, useState, type ReactNode } from 'react'
+import { memo, useEffect, useState, type ReactNode } from 'react'
 import { Brain, Copy, GitBranch, Hourglass, ListChecks, Pencil, RotateCcw } from 'lucide-react'
 import { ActivityProgress, ActivitySummary } from '../Activity.tsx'
 import { AttachmentChips } from '../AttachmentChips.tsx'
@@ -136,11 +136,32 @@ const bytesOf = (data: string): Uint8Array<ArrayBuffer> =>
 
 /**
  * The files sent with a request: pictures show themselves as tiles and open large (#1033), any
- * other file is a chip that is saved. Their bytes came with the message — nothing is read.
+ * other file is a chip that is saved. The transcript holds their bytes back (#1078): pictures are
+ * asked for with their message once shown, any other file when it is opened.
  */
-function SentWith({ files }: { files: SentFileRec[] }) {
-  const { t, saveFile = downloadBlob } = useChatHost()
+function SentWith({ message, files: listed }: { message: string; files: SentFileRec[] }) {
+  const { t, saveFile = downloadBlob, wholeFiles } = useChatHost()
   const [shown, setShown] = useState<SentFileRec | null>(null)
+  const [whole, setWhole] = useState<SentFileRec[] | null>(null)
+  const files = whole ?? listed
+  const heldPicture = listed.some((f) => f.withheld && f.mime?.startsWith('image/'))
+  useEffect(() => {
+    if (!heldPicture || !wholeFiles) return
+    let live = true
+    wholeFiles(message).then(
+      (got) => live && setWhole(got),
+      () => undefined,
+    )
+    return () => {
+      live = false
+    }
+  }, [message, heldPicture, wholeFiles])
+  const withBytes = async (i: number): Promise<SentFileRec | undefined> => {
+    if (files[i]?.data || !wholeFiles) return files[i]
+    const got = await wholeFiles(message).catch(() => null)
+    if (got) setWhole(got)
+    return got?.[i]
+  }
   const rows = files.map((file, i) => ({ file, id: String(i) }))
   const pictures = rows.filter((row) => isPicture(row.file))
   const others = rows.filter((row) => !isPicture(row.file))
@@ -166,14 +187,15 @@ function SentWith({ files }: { files: SentFileRec[] }) {
           name: file.name || t('msg.file'),
           kind: file.mime?.startsWith('image/') ? 'image' : 'file',
         }))}
-        onOpen={(id) => {
-          const file = files[Number(id)]
-          if (!file?.data) return
-          saveFile(
-            new Blob([bytesOf(file.data)], { type: file.mime ?? 'application/octet-stream' }),
-            file.name || t('msg.file'),
-          )
-        }}
+        onOpen={(id) =>
+          void withBytes(Number(id)).then((file) => {
+            if (!file?.data) return
+            saveFile(
+              new Blob([bytesOf(file.data)], { type: file.mime ?? 'application/octet-stream' }),
+              file.name || t('msg.file'),
+            )
+          })
+        }
       />
       <Dialog
         open={shown !== null}
@@ -453,7 +475,9 @@ export const TurnView = memo(function TurnView({
           attachments={
             (turn.user.files.length > 0 || turn.user.clipped) && (
               <>
-                {turn.user.files.length > 0 && <SentWith files={turn.user.files} />}
+                {turn.user.files.length > 0 && (
+                  <SentWith message={turn.user.id} files={turn.user.files} />
+                )}
                 {turn.user.clipped && <ShowWhole message={turn.user.id} whole={actions.whole} />}
               </>
             )

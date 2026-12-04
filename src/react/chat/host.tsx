@@ -3,7 +3,7 @@
 // the few things only it can do — read a file of the chat, name a model, tell a refusal's words.
 // The web client and the desktop window each give their own; the components are one.
 import { createContext, useContext, type ReactNode } from 'react'
-import type { Locale, Translate } from '../../shared/chat/index.ts'
+import type { Locale, SentFileRec, Translate } from '../../shared/chat/index.ts'
 
 export interface ChatHost {
   /** The shared chat words in the app's language (`chatWords(locale)`, or the app's own). */
@@ -29,6 +29,12 @@ export interface ChatHost {
   picturesStamp?: string | number
   /** Hands a file to the person; absent — the browser's download. */
   saveFile?: (blob: Blob, name: string) => void
+  /**
+   * The files of a request with their bytes (#1078): the transcript holds them back — the host
+   * asks for the message whole, once. Listed as the turn lists them (no mentions). Absent — a
+   * held-back file is named only.
+   */
+  wholeFiles?: (message: string) => Promise<SentFileRec[]>
   /** How the model of an answer is named beside it («Сильная», «Sonnet»); undefined — not named. */
   modelName?: (model: string | undefined) => string | undefined
   /** A failure's words for a person where it has them (a machine's refusal); null — it has none. */
