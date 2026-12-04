@@ -54,17 +54,19 @@ export function Greeting({ guest = false }: { guest?: boolean }) {
 
 /**
  * The starters (#993): the host's offers, or the built-in ideas where it has none. A tap hands the
- * host which one (an idea or an offer's id) and the words for the box.
+ * host which one (an idea or an offer's id) and the words for the box. `null` — the host has not
+ * answered yet (#1088): nothing, rather than the built-in ideas its offers then replace.
  */
 export function Starters({
   offers = [],
   onIdea,
 }: {
-  offers?: StarterOffer[]
+  offers?: StarterOffer[] | null
   onIdea?: (idea: string, words: string) => void
 }) {
   const t = useT()
   const theme = useTheme()
+  if (!offers) return null
   return (
     <View
       style={{

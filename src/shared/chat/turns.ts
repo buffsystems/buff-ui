@@ -12,6 +12,13 @@ import type {
   ToolPartRec,
 } from './records.ts'
 import { uniqueSent } from './sent-files.ts'
+import {
+  ASK_TOOLS,
+  questionsOf,
+  type AskedCall,
+  type AskedItem,
+  type AskedStatus,
+} from './asked.ts'
 
 export type StepFamily =
   | 'read'
@@ -56,6 +63,8 @@ export interface Step {
   clipped?: boolean
   /** A helper's call (#1056): it is a card between the turn's work, not a step among it. */
   helper?: HelperCall
+  /** The agent's questions to the person (#1093): a card between the turn's work, too. */
+  asked?: AskedCall
 }
 
 /** Who the helper is and where it worked: what its card shows beside the step's own fields. */
@@ -342,6 +351,7 @@ function stepsOf(message: string, part: ToolPartRec): Step[] {
   const named = draws ? 'draw' : part.name === 'execute' ? 'code' : (FAMILY[part.name] ?? 'other')
   const target = targetOf(part.state.input, part.name)
   const helper = HELPER_TOOLS.has(part.name) ? helperOf(part) : undefined
+  const asked = ASK_TOOLS.has(part.name) ? questionsOf(part) : undefined
   // The engine's «read» also lists a folder: that is looking into it, not reading a file.
   const family = named === 'read' && readsFolder(target, outputOf(part)) ? 'folder' : named
   return [
@@ -358,6 +368,7 @@ function stepsOf(message: string, part: ToolPartRec): Step[] {
       ...(outputOf(part) ? { output: outputOf(part)! } : {}),
       ...(part.state.error?.message ? { error: part.state.error.message } : {}),
       ...(helper ? { helper } : {}),
+      ...(asked ? { asked } : {}),
     },
   ]
 }
@@ -615,11 +626,19 @@ export interface SaidPiece {
   clipped?: boolean
 }
 
+/** The agent's questions and the person's answers (#1093), between the turn's work. */
+export interface AskedCard {
+  id: string
+  status: AskedStatus
+  items: AskedItem[]
+}
+
 export type TurnPiece =
   /** `caption`: the model's short thought over its actions, where it said nothing (#1072). */
   | { kind: 'work'; turn: Turn; caption?: string }
   | { kind: 'said'; said: SaidPiece }
   | { kind: 'helper'; helper: HelperCard }
+  | { kind: 'asked'; asked: AskedCard }
 
 const cardOf = (step: HelperStep): HelperCard => ({
   id: step.id,
@@ -634,6 +653,9 @@ const cardOf = (step: HelperStep): HelperCard => ({
 })
 
 const isHelper = (e: Entry): e is HelperStep => e.kind === 'step' && e.helper !== undefined
+
+type AskedStep = Step & { asked: AskedCall }
+const isAsked = (e: Entry): e is AskedStep => e.kind === 'step' && e.asked !== undefined
 
 /** Fewer words than this, and a thought may stand for the text its round did not have (#1072). */
 export const CAPTION_WORDS = 20
@@ -675,9 +697,11 @@ const endOf = (run: Entry[]): number | undefined =>
  */
 export function piecesOf(turn: Turn): TurnPiece[] {
   const captions = captionsOf(turn)
-  // A turn that neither spoke on its way, nor captioned its actions, nor called a helper is one
-  // piece: itself.
-  if (!turn.entries.some((e) => e.kind === 'note' || isHelper(e) || captions.has(e.id)))
+  // A turn that neither spoke on its way, nor captioned its actions, nor called a helper, nor
+  // asked the person is one piece: itself.
+  if (
+    !turn.entries.some((e) => e.kind === 'note' || isHelper(e) || isAsked(e) || captions.has(e.id))
+  )
     return [{ kind: 'work', turn }]
   const pieces: TurnPiece[] = []
   let run: Entry[] = []
@@ -692,7 +716,8 @@ export function piecesOf(turn: Turn): TurnPiece[] {
     const goesOn =
       after?.kind === 'said' ||
       caption !== undefined ||
-      (after?.kind === 'helper' && after.helper.status !== 'running')
+      (after?.kind === 'helper' && after.helper.status !== 'running') ||
+      (after?.kind === 'asked' && after.asked.status !== 'waiting')
     if (run.length > 0 || (last && turn.status === 'running' && goesOn)) {
       const end = last ? to : (to ?? endOf(run))
       pieces.push({
@@ -738,6 +763,16 @@ export function piecesOf(turn: Turn): TurnPiece[] {
             ...(entry.clipped ? { clipped: true } : {}),
           },
         })
+      continue
+    }
+    if (isAsked(entry)) {
+      settle()
+      work(entry.asked.from, false)
+      pieces.push({
+        kind: 'asked',
+        asked: { id: entry.id, status: entry.asked.status, items: entry.asked.items },
+      })
+      from = entry.asked.to ?? entry.asked.from
       continue
     }
     if (!isHelper(entry)) {

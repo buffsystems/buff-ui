@@ -289,6 +289,8 @@ export {
 export type { ActivityState, StepStatus } from './Activity.tsx'
 export { FileCard, MemoryChip, PlanCard, TodoCard } from './ChatCards.tsx'
 export { HelperCard } from './HelperCard.tsx'
+export { AskedCard } from './AskedCard.tsx'
+export type { AskedRow } from './AskedCard.tsx'
 export {
   ColorSwatches,
   Facts,

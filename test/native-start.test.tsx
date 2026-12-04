@@ -475,3 +475,11 @@ test('no offers from the host — the built-in starters stay', () => {
   render(wrap(<StartScreen guest installs={[]} value="" target={BUFF} offers={[]} />))
   expect(screen.getByText('Найти и сравнить')).toBeTruthy()
 })
+
+// #1088: while the host has not answered there is nothing to offer yet — no built-in four that
+// the host's offers then replace under the person's eyes.
+test('offers not known yet — no starters at all, not the built-in ones', () => {
+  render(wrap(<StartScreen guest installs={[]} value="" target={BUFF} offers={null} />))
+  expect(screen.getByText('Чем займёмся?')).toBeTruthy()
+  expect(screen.queryByText('Найти и сравнить')).toBeNull()
+})

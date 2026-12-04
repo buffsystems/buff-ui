@@ -303,8 +303,8 @@ export function StartScreen({
   refreshing?: boolean
   onRefresh?: () => void
   onChange?: (text: string) => void
-  /** The host's starter offers (#993); none — the built-in starters. */
-  offers?: StarterOffer[]
+  /** The host's starter offers (#993); none — the built-in starters; null — not known yet. */
+  offers?: StarterOffer[] | null
   /** A starter is tapped: which one (a built-in idea or an offer's id) and the words for the box. */
   onIdea?: (idea: string, words: string) => void
   onAttach?: () => void

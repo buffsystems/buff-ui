@@ -13,10 +13,11 @@ import {
   type ComponentType,
   type ReactNode,
 } from 'react'
-import { AccessibilityInfo, Platform, type ViewStyle } from 'react-native'
+import { AccessibilityInfo, Platform, View, type ViewStyle } from 'react-native'
 import { tokens, type Palette } from '../tokens/tokens.ts'
 import type { IconSet } from './icons.ts'
 import { type Locale, type Translate, makeTranslate } from './i18n.ts'
+import { notePressStart, onPressStart } from './outside-press.ts'
 
 export type Scheme = 'light' | 'dark'
 
@@ -200,7 +201,14 @@ export function NativeProvider({
     }),
     [scheme, icons, locale, host, width, androidReader],
   )
-  return <NativeContext.Provider value={value}>{children}</NativeContext.Provider>
+  return (
+    <NativeContext.Provider value={value}>
+      {/* Every press in the app starts here last: a small menu open elsewhere closes (#1089). */}
+      <View style={{ flex: 1 }} {...onPressStart(notePressStart)}>
+        {children}
+      </View>
+    </NativeContext.Provider>
+  )
 }
 
 function useNative(): NativeContextValue {

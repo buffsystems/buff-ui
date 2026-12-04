@@ -455,3 +455,50 @@ test('the chat names its project over it, on a computer and in the cloud', () =>
   )
   expect(screen.getByText('Облако Buff')).toBeTruthy()
 })
+
+// #1092: while a cloud machine wakes, a message still goes — the service keeps it until the machine
+// is up. The screen that says so keeps the box and the send; otherwise a waking machine takes none.
+test('a waking cloud machine still takes a message where the screen allows it', () => {
+  const chat = {
+    id: 's',
+    projectId: 'p',
+    title: 'S',
+    origin: 'phone',
+    when: '',
+    group: 'today',
+  } as const
+  const waking = { kind: 'cloud' as const, state: 'waking' as const }
+  const cloud = { ...install, name: 'Buff', cloud: true, status: waking }
+  const sent: string[] = []
+  const view = render(
+    wrap(
+      <SessionScreen
+        install={cloud}
+        status={waking}
+        session={chat}
+        project={{ id: 'p', name: '', path: '', sessions: 0 }}
+        items={[]}
+        prompt="Ещё вопрос"
+        writeWhileWaking
+        onSend={() => sent.push('sent')}
+      />,
+    ),
+  )
+  fireEvent.click(screen.getByLabelText('Отправить'))
+  expect(sent).toEqual(['sent'])
+  view.rerender(
+    wrap(
+      <SessionScreen
+        install={cloud}
+        status={waking}
+        session={chat}
+        project={{ id: 'p', name: '', path: '', sessions: 0 }}
+        items={[]}
+        prompt="Ещё вопрос"
+        onSend={() => sent.push('again')}
+      />,
+    ),
+  )
+  fireEvent.click(screen.getByLabelText('Отправить'))
+  expect(sent).toEqual(['sent'])
+})

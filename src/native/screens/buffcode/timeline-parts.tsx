@@ -18,6 +18,7 @@ import { MemorySaved } from './memory.tsx'
 import { CompactionNote } from './compaction.tsx'
 import { SentFile, SentPictures } from './sent-file.tsx'
 import { SubagentCard } from './subagent-card.tsx'
+import { AskedCard } from './asked-card.tsx'
 import { BackgroundWork, TodoCard } from './tool-parts.tsx'
 
 /** What the person said; attachments as chips under the text, its time and actions (#947) under the bubble. */
@@ -349,6 +350,8 @@ function PartBody({
           }
         />
       )
+    case 'asked':
+      return <AskedCard status={item.status} items={item.items} />
     case 'pictures':
       return <SentPictures files={item.files} {...sentPress} />
     case 'file':

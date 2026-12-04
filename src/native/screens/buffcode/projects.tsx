@@ -119,8 +119,9 @@ export function ProjectsScreen({
   search?: TextSearch
   /** A new chat begun with this text, from the first screen of an account with no chat. */
   onStart?: (text: string) => void
-  /** The host's starter offers for that first screen (#993); none — the built-in starters. */
-  starters?: StarterOffer[]
+  /** The host's starter offers for that first screen (#993); none — the built-in starters; null —
+   * not known yet. */
+  starters?: StarterOffer[] | null
   onOpenHit?: (hit: RecentHit) => void
   /** «Новый проект» under the list: a cloud machine's projects are made from the phone. */
   onNewProject?: () => void
@@ -211,7 +212,7 @@ export function ProjectsScreen({
                 onMore={onMoreRecents}
                 onNew={live ? onNewSession : undefined}
                 {...(live && onStart ? { onStart } : {})}
-                {...(starters ? { starters } : {})}
+                {...(starters !== undefined ? { starters } : {})}
                 cloud={install.cloud}
               />
             ) : loading ? (

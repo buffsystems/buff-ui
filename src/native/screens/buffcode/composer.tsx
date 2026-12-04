@@ -85,6 +85,10 @@ export function Composer({
   const input = useRef<React.ElementRef<typeof TextInput>>(null)
   const [focused, setFocused] = useState(false)
   const open = opened || focused || typed
+  // The link dropping for a moment while the person writes (#1088): the box they write in stays
+  // as it is — iOS takes the focus and the keyboard from a box that stops being editable, Android
+  // from one that fades. The send is what waits.
+  const writable = !disabled || focused
   useEffect(() => {
     if (focusKey) input.current?.focus()
   }, [focusKey])
@@ -139,7 +143,7 @@ export function Composer({
           backgroundColor: c.card,
           padding: theme.space(open ? 2 : 1),
           gap: theme.space(2),
-          opacity: disabled ? 0.6 : 1,
+          opacity: writable ? 1 : 0.6,
         }}
       >
         {/* The box keeps its place in the tree as the composer opens: the focus stays in it. */}
@@ -148,7 +152,7 @@ export function Composer({
           <TextInput
             ref={input}
             multiline
-            editable={!disabled}
+            editable={writable}
             value={value}
             onChangeText={onChange}
             onFocus={() => setFocused(true)}

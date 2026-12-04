@@ -1092,6 +1092,138 @@
     }
   }
 
+  /* The agent's questions (#1093): the helper card's muted frame. Answered, it is open — each
+     question in quiet words, the person's pick under it with a tick. */
+  .ui-asked {
+    align-self: stretch;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background-color: var(--muted);
+  }
+  .ui-asked__head {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    min-width: 0;
+    min-height: 2.75rem;
+    margin: 0;
+    border: 0;
+    border-radius: var(--radius-md);
+    background: none;
+    padding: 0.5rem 0.75rem;
+    color: var(--foreground);
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+  }
+  .ui-asked__head:disabled {
+    cursor: default;
+  }
+  .ui-asked[data-open] .ui-asked__head {
+    border-bottom: 1px solid var(--border);
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
+  }
+  .ui-asked__head:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+  }
+  .ui-asked__icon,
+  .ui-asked__chevron {
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+    color: var(--muted-foreground);
+  }
+  .ui-asked__text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .ui-asked__title {
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    font-weight: 600;
+  }
+  .ui-asked__about {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+    color: var(--muted-foreground);
+  }
+  .ui-asked__status {
+    flex: none;
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+    color: var(--muted-foreground);
+  }
+  .ui-asked__chevron {
+    transition: transform 150ms ease;
+  }
+  .ui-asked:not([data-open]) .ui-asked__chevron {
+    transform: rotate(-90deg);
+  }
+  .ui-asked__body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0.625rem 0.75rem 0.75rem;
+    list-style: none;
+    overflow-wrap: anywhere;
+  }
+  .ui-asked__row {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+  }
+  .ui-asked__header {
+    font-size: 0.75rem;
+    line-height: 1rem;
+    font-weight: 500;
+    color: var(--muted-foreground);
+  }
+  .ui-asked__question {
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    color: var(--muted-foreground);
+  }
+  .ui-asked__answer {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.375rem;
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    font-weight: 500;
+    color: var(--foreground);
+  }
+  .ui-asked__answer--none {
+    font-weight: 400;
+    font-style: italic;
+    color: var(--muted-foreground);
+  }
+  .ui-asked__check {
+    flex: none;
+    width: 1rem;
+    height: 1.25rem;
+    color: var(--success);
+  }
+  .ui-asked__own {
+    font-weight: 400;
+    color: var(--muted-foreground);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ui-asked__chevron {
+      transition: none;
+    }
+  }
+
   /* The plan card keeps its own frame; it shares the header with the to-do card. */
   .ui-plan-card {
     border-radius: var(--radius-lg);

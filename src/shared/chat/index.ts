@@ -3,6 +3,7 @@
 // phone and the desktop window draw the same turn from the same code.
 export * from './records.ts'
 export * from './turns.ts'
+export * from './asked.ts'
 export * from './words.ts'
 export * from './progress.ts'
 export * from './activity.ts'

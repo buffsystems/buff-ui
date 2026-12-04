@@ -10,6 +10,7 @@ import { Button } from '../Button.tsx'
 import { Callout } from '../Callout.tsx'
 import { MemoryChip, PlanCard, TodoCard } from '../ChatCards.tsx'
 import { HelperCard } from '../HelperCard.tsx'
+import { AskedCard } from '../AskedCard.tsx'
 import { Turn as TurnBox, TurnStatus } from '../ChatParts.tsx'
 import { Dialog, DialogBody } from '../Dialog.tsx'
 import { Markdown } from '../Markdown.tsx'
@@ -23,6 +24,7 @@ import {
   piecesOf,
   progressOf,
   type Density,
+  type AskedCard as AskedCardRec,
   type HelperCard as HelperCardRec,
   type SaidPiece,
 } from '../../shared/chat/index.ts'
@@ -330,6 +332,21 @@ const HELPER_STATUS = {
   error: 'helper.failed',
 } as const
 
+/** The agent's questions and the person's answers between the turn's work (#1093). */
+function Asked({ card }: { card: AskedCardRec }) {
+  const { t } = useChatHost()
+  return (
+    <AskedCard
+      title={t('asked.title')}
+      status={card.status}
+      statusLabel={t(`asked.${card.status}`)}
+      rows={card.items}
+      none={t('asked.none')}
+      own={t('asked.own')}
+    />
+  )
+}
+
 /** A helper's card between the turn's work (#1057): folded at first, its result inside. */
 function Helper({
   card,
@@ -518,6 +535,8 @@ export const TurnView = memo(function TurnView({
           />
         ) : piece.kind === 'said' ? (
           <Said key={piece.said.id} said={piece.said} actions={actions} links={links} />
+        ) : piece.kind === 'asked' ? (
+          <Asked key={piece.asked.id} card={piece.asked} />
         ) : (
           <Helper key={piece.helper.id} card={piece.helper} actions={actions} links={links} />
         ),

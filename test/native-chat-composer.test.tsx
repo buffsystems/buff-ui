@@ -115,3 +115,19 @@ test('no permissions in the choice — no permissions icon; the work mode is an 
   expect(screen.getByLabelText('Режим работы: Работа')).toBeTruthy()
   expect(screen.queryByLabelText(/^Режим разрешений/)).toBeNull()
 })
+
+// #1088: the link to the machine drops for a moment while the person writes. A box that stops
+// being editable loses the focus on iOS — and the keyboard with it; the send is what waits.
+test('a box being written in stays writable when the composer turns disabled; an idle one does not', () => {
+  const at = (disabled: boolean) => (
+    <ChatComposer opened value="Привет" disabled={disabled} onSend={() => {}} choice={{}} />
+  )
+  const { rerender } = render(wrap(at(false)))
+  const input = () => screen.getByLabelText('Напишите агенту…') as HTMLTextAreaElement
+  fireEvent.focus(input())
+  rerender(wrap(at(true)))
+  expect(input().readOnly).toBe(false)
+  expect(screen.getByLabelText('Отправить').getAttribute('aria-disabled')).toBe('true')
+  fireEvent.blur(input())
+  expect(input().readOnly).toBe(true)
+})

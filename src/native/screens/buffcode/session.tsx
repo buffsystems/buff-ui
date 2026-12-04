@@ -60,6 +60,11 @@ import type { WorkMode } from './work-mode.tsx'
 export interface SessionScreenProps {
   install: Install
   status: InstallStatus
+  /**
+   * #1092: while a cloud machine wakes, the box still takes a message and sends it — the service
+   * keeps it until the machine is up. Without it a waking machine takes none, like any not live.
+   */
+  writeWhileWaking?: boolean
   session: BcSession
   project: BcProject
   items: TimelineItem[]
@@ -275,6 +280,7 @@ export function SessionScreen(p: SessionScreenProps) {
   const t = useTheme()
   const tr = useT()
   const live = isLive(p.status)
+  const waking = (status: InstallStatus) => status.kind === 'cloud' && status.state === 'waking'
   const view = p.view ?? 'session'
   const keyboard = useKeyboardShown()
   useChatAnnouncements(tr, p.running ?? false, !!p.dock, p.items)
@@ -628,7 +634,7 @@ export function SessionScreen(p: SessionScreenProps) {
                 <ChatComposer
                   value={p.prompt}
                   running={p.running}
-                  disabled={!live}
+                  disabled={!live && !(p.writeWhileWaking && waking(p.status))}
                   blocked={p.limit?.closed ?? false}
                   // A send on its way makes the button wait (C5-05) — it is still a send button.
                   sending={p.sending ?? false}

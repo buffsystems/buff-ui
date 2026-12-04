@@ -241,6 +241,8 @@ export type TimelineItem =
       /** Made of a call the machine sent only the start of (#995): the card asks for its whole. */
       clipped?: boolean
     }
+  /** The agent's questions and the person's answers (#1093): a card between the turn's work. */
+  | { kind: 'asked'; id: string; status: AskedStatus; items: AskedItem[] }
   /** A file the agent handed over (#708): the path inside the session's folder. */
   | {
       kind: 'file'
@@ -288,6 +290,18 @@ export type TodoStatus = 'pending' | 'in_progress' | 'completed'
 export interface TodoItem {
   content: string
   status: TodoStatus
+}
+
+/** `waiting` — the dock asks it now; `dismissed` — the person closed the questions (#1093). */
+export type AskedStatus = 'waiting' | 'answered' | 'dismissed'
+
+/** One of the agent's questions and what the person picked or wrote; empty — no answer. */
+export interface AskedItem {
+  header?: string
+  question: string
+  answer: string[]
+  /** The person's own words, not an offered option. */
+  own?: boolean
 }
 
 /** A subagent of the session (#753): the working ones sit behind the composer's icon (#762). */

@@ -1,9 +1,10 @@
 /** @jsxRuntime automatic */
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { Icon } from './Icon.tsx'
 import type { IconName } from './icons.ts'
 import { notePressed } from './opener.ts'
+import { holdOpen, noteInside, onPressStart } from './outside-press.ts'
 import { Text } from './Text.tsx'
 import { useTheme } from './theme.tsx'
 
@@ -18,6 +19,7 @@ export interface MenuChoice<Id extends string> {
 /**
  * An icon that names a setting by its icon alone and opens its choices in a small menu over it
  * (#1072): the current one marked, each with a line of what it means. The name is read aloud.
+ * A press anywhere else closes the menu (#1089).
  */
 export function MenuButton<Id extends string>({
   label,
@@ -39,10 +41,11 @@ export function MenuButton<Id extends string>({
   const theme = useTheme()
   const c = theme.colors
   const [open, setOpen] = useState(false)
+  useEffect(() => (open ? holdOpen(() => setOpen(false)) : undefined), [open])
   const current = choices.find((choice) => choice.id === value) ?? choices[0]
   if (!current) return null
   return (
-    <View>
+    <View {...(open ? onPressStart(noteInside) : {})}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${current.title}`}

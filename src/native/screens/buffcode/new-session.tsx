@@ -101,8 +101,8 @@ export function NewSessionScreen({
   prompt?: string
   /** Setup mode (#765, #891): a session where the agent connects itself to what the user needs. */
   setup?: boolean
-  /** The host's starter offers (#993); none — the built-in starters. */
-  offers?: StarterOffer[]
+  /** The host's starter offers (#993); none — the built-in starters; null — not known yet. */
+  offers?: StarterOffer[] | null
   /** The chat is being started: the send waits. */
   starting?: boolean
   onBack?: () => void

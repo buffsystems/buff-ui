@@ -54,8 +54,8 @@ export function Recents({
   onNew?: () => void
   /** A new chat begun with this text — empty: just the box (FL-09). */
   onStart?: (text: string) => void
-  /** The host's starter offers (#993); none — the built-in starters. */
-  starters?: StarterOffer[]
+  /** The host's starter offers (#993); none — the built-in starters; null — not known yet. */
+  starters?: StarterOffer[] | null
   /** A cloud machine (#964): no window and no console to start a session from. */
   cloud?: boolean
 }) {
@@ -86,24 +86,26 @@ export function Recents({
         >
           <Text tone="muted">{t('buffcode.promptPlaceholder')}</Text>
         </Pressable>
-        <View style={{ gap: theme.space(2) }}>
-          <Eyebrow>{t('buffcode.starters')}</Eyebrow>
-          <RowGroup>
-            {(starters.length > 0
-              ? starters
-              : STARTERS.map((key) => ({ id: key, label: t(key), prompt: t(key) }))
-            ).map((offer) => (
-              <Row
-                key={offer.id}
-                icon="sparkles"
-                title={offer.label}
-                lines={2}
-                chevron
-                onPress={() => onStart(offer.prompt)}
-              />
-            ))}
-          </RowGroup>
-        </View>
+        {starters && (
+          <View style={{ gap: theme.space(2) }}>
+            <Eyebrow>{t('buffcode.starters')}</Eyebrow>
+            <RowGroup>
+              {(starters.length > 0
+                ? starters
+                : STARTERS.map((key) => ({ id: key, label: t(key), prompt: t(key) }))
+              ).map((offer) => (
+                <Row
+                  key={offer.id}
+                  icon="sparkles"
+                  title={offer.label}
+                  lines={2}
+                  chevron
+                  onPress={() => onStart(offer.prompt)}
+                />
+              ))}
+            </RowGroup>
+          </View>
+        )}
       </Gutter>
     )
   if (!loading && sessions.length === 0 && !query)
