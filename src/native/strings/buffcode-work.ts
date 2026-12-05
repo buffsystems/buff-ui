@@ -54,8 +54,8 @@ export const S = defineStrings({
   },
   'buffcode.permissionsInRun': { ru: 'Разрешения в запуске', en: 'Permissions in a run' },
   'buffcode.permissionsInRunHint': {
-    ru: 'Если запуск всё же спросит, он подождёт вашего ответа в чате.',
-    en: 'If a run asks anyway, it will wait for your answer in the chat.',
+    ru: 'В запуске отвечать некому: то, о чём он спросит, будет отклонено, и запуск продолжится без этого.',
+    en: 'Nobody answers in a run: what it asks for is refused, and the run goes on without it.',
   },
   'buffcode.projectDefault': { ru: 'По умолчанию проекта', en: 'Project default' },
   'buffcode.workflows': { ru: 'Сценарии', en: 'Workflows' },

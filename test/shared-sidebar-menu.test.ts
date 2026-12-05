@@ -5,10 +5,14 @@ import { describe, it } from 'vitest'
 import {
   changedWords,
   chatState,
+  foldRuns,
+  foldRunsInPlace,
   groupChats,
+  isRunGroup,
   hasAccountPlate,
   pairingTone,
   pinsFooter,
+  runWords,
   sidebarItems,
   sidebarLists,
 } from '../src/shared/sidebar/menu.ts'
@@ -98,5 +102,100 @@ describe('a chat’s row', () => {
     assert.equal(chatState({ failed: true, unread: true }), 'error')
     assert.equal(chatState({ unread: true }), 'unread')
     assert.equal(chatState({}), 'done')
+  })
+})
+
+describe('the runs of an automation (#1100)', () => {
+  const now = new Date(2026, 11, 5, 15, 0).getTime()
+  const at = (days: number, hours = 0) => now - days * 86_400_000 - hours * 3_600_000
+  const run = (id: string, automation: string, changedAt: number, more = {}) => ({
+    id,
+    title: 'Сводка почты',
+    changedAt,
+    run: { automation, title: `title of ${automation}` },
+    ...more,
+  })
+
+  it('fold into one group per automation, newest run first, standing at its newest run', () => {
+    const folded = foldRuns([
+      { id: 'chat', title: 'chat', changedAt: at(0, 1) },
+      run('mail-old', 'mail', at(2)),
+      run('mail-new', 'mail', at(0, 6)),
+      run('ci', 'ci', at(1)),
+    ])
+    const groups = folded.filter(isRunGroup)
+    assert.deepEqual(
+      groups.map((g) => [g.id, g.changedAt, g.runs.map((r) => r.id)]),
+      [
+        ['mail', at(0, 6), ['mail-new', 'mail-old']],
+        ['ci', at(1), ['ci']],
+      ],
+    )
+    assert.deepEqual(
+      folded.filter((entry) => !isRunGroup(entry)).map((c) => c.id),
+      ['chat'],
+    )
+  })
+
+  it('are named by the newest run — a deleted automation keeps its group', () => {
+    const [group] = foldRuns([
+      run('a', 'mail', at(1), { run: { automation: 'mail', title: 'Old name' } }),
+      run('b', 'mail', at(0), { run: { automation: 'mail', title: 'New name' } }),
+    ]).filter(isRunGroup)
+    assert.equal(group?.title, 'New name')
+  })
+
+  it('stand among the days by their newest run', () => {
+    const groups = groupChats(
+      foldRuns([
+        run('m1', 'mail', at(3)),
+        run('m2', 'mail', at(1)),
+        { id: 'x', title: 'x', changedAt: at(0) },
+      ]),
+      now,
+    )
+    assert.deepEqual(
+      groups.days.map((d) => [d.day, d.chats.map((c) => c.id)]),
+      [
+        ['today', ['x']],
+        ['yesterday', ['mail']],
+      ],
+    )
+  })
+
+  it('leave a pinned run in the pinned', () => {
+    const folded = foldRuns([run('p', 'mail', at(1), { pinned: true }), run('q', 'mail', at(0))])
+    assert.deepEqual(
+      folded.map((e) => (isRunGroup(e) ? e.runs.map((r) => r.id) : e.id)),
+      ['p', ['q']],
+    )
+  })
+
+  it('carry the newest run’s state', () => {
+    const [group] = foldRuns([
+      run('a', 'mail', at(1), { state: 'error' }),
+      run('b', 'mail', at(0), { state: 'running' }),
+    ]).filter(isRunGroup)
+    assert.equal(group?.state, 'running')
+  })
+
+  it('name a run by when it started — the day and the time', () => {
+    const today = new Date(2026, 11, 5, 9, 0).getTime()
+    assert.equal(runWords(today, now, 'ru'), 'сегодня, 09:00')
+    assert.equal(runWords(today - 86_400_000, now, 'en'), 'yesterday, 09:00 AM')
+    assert.match(runWords(today - 3 * 86_400_000, now, 'ru'), /^2 дек\.?, 09:00$/)
+  })
+
+  it('fold in place where a list is already in order: the group stands at its newest run', () => {
+    const folded = foldRunsInPlace([
+      { id: 'a', run: { automation: 'mail', title: 'Mail' } },
+      { id: 'b' },
+      { id: 'c', run: { automation: 'mail', title: 'Old' } },
+      { id: 'd', run: { automation: 'ci', title: 'CI' } },
+    ])
+    assert.deepEqual(
+      folded.map((e) => (isRunGroup(e) ? [e.id, e.title, e.runs.map((r) => r.id)] : e.id)),
+      [['mail', 'Mail', ['a', 'c']], 'b', ['ci', 'CI', ['d']]],
+    )
   })
 })

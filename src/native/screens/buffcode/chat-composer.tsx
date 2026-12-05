@@ -73,18 +73,31 @@ function OverTheBox({ view, choice }: { view: ComposerView; choice: ChatChoice }
   )
 }
 
-/** The chat's composer (#1074): the box (`Composer`) with what the chat runs with around it. */
-export function ChatComposer({
-  choice,
-  ...box
-}: Omit<ComposerProps, 'chips' | 'mode' | 'onModePick' | 'work' | 'onWorkPick'> & {
-  choice: ChatChoice
-}) {
-  const locale = useLocale()
+/** The model's sheet and a row's options: which is open — the composer's, or its host's (#1101). */
+export function useComposerSheets() {
   const [sheet, setSheet] = useState(false)
   // A row of the sheet opened for its options: it takes the sheet's place.
   const [picking, setPicking] = useState<SheetRow | null>(null)
-  const view = composerView(choice, locale, { disabled: !!box.disabled })
+  return { sheet, setSheet, picking, setPicking }
+}
+
+export type ComposerSheetsState = ReturnType<typeof useComposerSheets>
+
+/**
+ * The sheets the model's chip opens (#1074). A sheet covers the view it is drawn in: a composer at
+ * the screen's foot draws them itself; one inside a strip of the screen hands them to its host,
+ * which draws them over the whole screen (#1101) — in the strip the sheet had no room for its list.
+ */
+export function ComposerSheets({
+  choice,
+  sheets,
+}: {
+  choice: ChatChoice
+  sheets: ComposerSheetsState
+}) {
+  const locale = useLocale()
+  const { sheet, setSheet, picking, setPicking } = sheets
+  const view = composerView(choice, locale)
   const pick: Record<SheetRowId, ((id: string) => void) | undefined> = {
     thinking: choice.onPickVariant,
     context: choice.onPickContext,
@@ -100,25 +113,6 @@ export function ChatComposer({
   }
   return (
     <>
-      <OverTheBox view={view} choice={choice} />
-      <Composer
-        {...box}
-        {...(view.work ? { work: view.work } : {})}
-        {...(choice.onWork ? { onWorkPick: choice.onWork } : {})}
-        {...(view.mode ? { mode: view.mode } : {})}
-        {...(choice.onMode ? { onModePick: choice.onMode } : {})}
-        chips={
-          view.model && (
-            <ModelChip
-              view={view.model}
-              onPress={() => (
-                Keyboard.dismiss(),
-                view.model?.sheet ? setSheet(true) : choice.onModel?.()
-              )}
-            />
-          )
-        }
-      />
       {sheet && (
         <ModelSheet
           sheet={view.sheet}
@@ -134,6 +128,48 @@ export function ChatComposer({
           onClose={() => setPicking(null)}
         />
       )}
+    </>
+  )
+}
+
+/**
+ * The chat's composer (#1074): the box (`Composer`) with what the chat runs with around it.
+ * `sheets` — its sheets are drawn by the host with `ComposerSheets`; absent — here, after the box.
+ */
+export function ChatComposer({
+  choice,
+  sheets: hosted,
+  ...box
+}: Omit<ComposerProps, 'chips' | 'mode' | 'onModePick' | 'work' | 'onWorkPick'> & {
+  choice: ChatChoice
+  sheets?: ComposerSheetsState
+}) {
+  const locale = useLocale()
+  const own = useComposerSheets()
+  const sheets = hosted ?? own
+  const view = composerView(choice, locale, { disabled: !!box.disabled })
+  return (
+    <>
+      <OverTheBox view={view} choice={choice} />
+      <Composer
+        {...box}
+        {...(view.work ? { work: view.work } : {})}
+        {...(choice.onWork ? { onWorkPick: choice.onWork } : {})}
+        {...(view.mode ? { mode: view.mode } : {})}
+        {...(choice.onMode ? { onModePick: choice.onMode } : {})}
+        chips={
+          view.model && (
+            <ModelChip
+              view={view.model}
+              onPress={() => (
+                Keyboard.dismiss(),
+                view.model?.sheet ? sheets.setSheet(true) : choice.onModel?.()
+              )}
+            />
+          )
+        }
+      />
+      {!hosted && <ComposerSheets choice={choice} sheets={own} />}
     </>
   )
 }

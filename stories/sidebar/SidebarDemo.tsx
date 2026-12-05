@@ -10,6 +10,7 @@ import {
   GalleryVerticalEnd,
   PanelLeft,
   PanelLeftClose,
+  History,
   Info,
   Pin,
   Plus,
@@ -35,6 +36,7 @@ import {
   Kbd,
   Nav,
   NavItem,
+  RunGroupRow,
   Segmented,
   SidebarBrand,
   SidebarDate,
@@ -47,8 +49,12 @@ import {
   useLayoutMode,
 } from '../../src/react/index.ts'
 import {
+  foldRuns,
   groupChats,
   hasAccountPlate,
+  isRunGroup,
+  runWords,
+  type RunGroup,
   sidebarItems,
   sidebarLists,
   type ChatsView,
@@ -58,14 +64,17 @@ import {
 } from '../../src/shared/sidebar/menu.ts'
 import { Mark } from '../chat/frame.tsx'
 import {
+  AUTOMATION_NOTES,
   CHATS,
   DAY_WORDS,
   ITEM_KEYS,
   ITEM_WORDS,
   NOW,
   PROJECTS,
+  SCHEDULES,
   STATE_WORDS,
   WORDS as w,
+  runsWords,
   timeWords,
 } from './fixtures.ts'
 
@@ -94,7 +103,7 @@ function Row({ chat, current }: { chat: SidebarChat; current?: boolean }) {
           : {})}
       {...(chat.state ? { state: chat.state } : {})}
       {...(chat.state && chat.state !== 'done' ? { stateLabel: STATE_WORDS[chat.state] } : {})}
-      time={timeWords(chat.changedAt)}
+      {...(chat.scheduled ? { hint: SCHEDULES[chat.id] } : { time: timeWords(chat.changedAt) })}
       menu={<IconButton icon={Ellipsis} aria-label={w.chatActions} size="sm" variant="ghost" />}
     >
       <a href={`#/c/${chat.id}`} onClick={stay} />
@@ -102,10 +111,62 @@ function Row({ chat, current }: { chat: SidebarChat; current?: boolean }) {
   )
 }
 
+/** #1100: an automation's runs as one row; the stories open the ones named in `opened`. */
+function Runs({ group, opened }: { group: RunGroup<SidebarChat>; opened?: readonly string[] }) {
+  const [open, setOpen] = useState(opened?.includes(group.id) ?? false)
+  const note = AUTOMATION_NOTES[group.id]
+  return (
+    <RunGroupRow
+      title={group.title}
+      hint={[runsWords(group.runs.length), note && w[note]].filter(Boolean).join(' · ')}
+      {...(group.state ? { state: group.state } : {})}
+      {...(group.state && group.state !== 'done' ? { stateLabel: STATE_WORDS[group.state] } : {})}
+      time={timeWords(group.changedAt)}
+      open={open}
+      onOpenChange={setOpen}
+      toggleLabel={`${w.runsOf}: ${group.title}`}
+      runs={
+        <>
+          {group.runs.map((run) => (
+            <ChatRow
+              key={run.id}
+              title={runWords(run.changedAt, NOW, 'ru')}
+              {...(run.state ? { state: run.state } : {})}
+              {...(run.state && run.state !== 'done' ? { stateLabel: STATE_WORDS[run.state] } : {})}
+            >
+              <a href={`#/c/${run.id}`} onClick={stay} />
+            </ChatRow>
+          ))}
+          {note !== 'deleted' && (
+            <ChatRow title={w.allRuns} mark={<History aria-hidden />}>
+              <a href={`#/automations/${group.id}`} onClick={stay} />
+            </ChatRow>
+          )}
+        </>
+      }
+    >
+      <a href={`#/c/${group.runs[0]?.id}`} onClick={stay} />
+    </RunGroupRow>
+  )
+}
+
+const entry = (
+  e: SidebarChat | RunGroup<SidebarChat>,
+  opened?: readonly string[],
+  current?: boolean,
+) =>
+  isRunGroup(e) ? (
+    <Runs key={`runs-${e.id}`} group={e} opened={opened} />
+  ) : (
+    <Row key={e.id} chat={e} current={current && e.id === 'c1'} />
+  )
+
 function Projects({
   opened: openedAtStart,
   menuOf,
+  runsOpen,
 }: {
+  runsOpen?: readonly string[]
   opened: string | null
   /** The project whose «⋯» menu is open. */
   menuOf?: string
@@ -155,25 +216,27 @@ function Projects({
             </>
           }
         >
-          {CHATS.filter((c) => c.project === project.id).map((c) => (
-            <Row key={c.id} chat={c} current={c.id === 'c1'} />
-          ))}
+          {foldRuns(CHATS.filter((c) => c.project === project.id))
+            .sort((a, b) => b.changedAt - a.changedAt)
+            .map((c) => entry(c, runsOpen, true))}
         </SidebarGroup>
       ))}
     </SidebarGroup>
   )
 }
 
-function Chats({ view }: { view: ChatsView }) {
-  // Under the projects the list holds the chats outside them; alone it holds every chat.
-  const groups = groupChats(view === 'projects' ? CHATS.filter((c) => !c.project) : CHATS, NOW)
-  const day = (label: string, chats: SidebarChat[]) =>
+function Chats({ view, opened }: { view: ChatsView; opened?: readonly string[] }) {
+  // Under the projects the list holds the chats outside them; alone it holds every chat. The runs
+  // of an automation fold into one row (#1100).
+  const groups = groupChats(
+    foldRuns(view === 'projects' ? CHATS.filter((c) => !c.project) : CHATS),
+    NOW,
+  )
+  const day = (label: string, chats: (SidebarChat | RunGroup<SidebarChat>)[]) =>
     chats.length > 0 && (
       <div key={label} role="group" aria-label={label} className="ui-side-group__body">
         <SidebarDate>{label}</SidebarDate>
-        {chats.map((c) => (
-          <Row key={c.id} chat={c} current={view === 'recents' && c.id === 'c1'} />
-        ))}
+        {chats.map((c) => entry(c, opened, view === 'recents'))}
       </div>
     )
   return (
@@ -197,10 +260,12 @@ function Sidebar({
   view: viewAtStart,
   current,
   menuOf,
+  runsOpen,
   onCollapse,
 }: {
   surface: SidebarSurface
   view: ChatsView
+  runsOpen?: readonly string[]
   /** The page on screen, where it is one of the menu's. */
   current?: SidebarItem
   menuOf?: string
@@ -269,9 +334,9 @@ function Sidebar({
       </SidebarSection>
       {sidebarLists(view).map((list) =>
         list === 'projects' ? (
-          <Projects key={list} opened="site" menuOf={menuOf} />
+          <Projects key={list} opened="site" menuOf={menuOf} runsOpen={runsOpen} />
         ) : (
-          <Chats key={list} view={view} />
+          <Chats key={list} view={view} opened={runsOpen} />
         ),
       )}
     </SidebarFrame>
@@ -314,10 +379,13 @@ export function SidebarDemo({
   open: openAtStart = true,
   current,
   menuOf,
+  runsOpen,
   children,
 }: {
   surface: SidebarSurface
   view: ChatsView
+  /** #1100: the automations whose runs are unfolded. */
+  runsOpen?: readonly string[]
   open?: boolean
   current?: SidebarItem
   menuOf?: string
@@ -336,6 +404,7 @@ export function SidebarDemo({
           view={view}
           current={current}
           menuOf={menuOf}
+          runsOpen={runsOpen}
           onCollapse={() => setOpen(false)}
         />
       }

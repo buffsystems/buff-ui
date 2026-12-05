@@ -22,7 +22,12 @@ import { COLUMN, column, useWide } from '../../wide.ts'
 import { useT, useTheme } from '../../theme.tsx'
 import '../../strings/account.ts'
 import { useChatAnnouncements } from './announce.ts'
-import { ChatComposer } from './chat-composer.tsx'
+import {
+  ChatComposer,
+  ComposerSheets,
+  useComposerSheets,
+  type ChatChoice,
+} from './chat-composer.tsx'
 import type { ModelChoice } from './composer-model.tsx'
 import { QueuedMessages, type QueuedMessage } from './queue.tsx'
 import { GoalBar, GoalTaskSheet } from './goal-bar.tsx'
@@ -146,6 +151,8 @@ export interface SessionScreenProps {
   onEarlier?: () => void
   /** The earlier page is on its way. */
   loadingEarlier?: boolean
+  /** Over the chat's first message, once the timeline starts there: a run's card (#1100). */
+  head?: ReactNode
   /** The terminal's command line and whether its command still runs. */
   terminalCommand?: string
   terminalRunning?: boolean
@@ -339,6 +346,25 @@ export function SessionScreen(p: SessionScreenProps) {
   // The working subagents (#762): the composer's icon and its list.
   const working = (p.subagents ?? []).filter((x) => x.status === 'running')
   const [subagentsOpen, setSubagentsOpen] = useState(false)
+  // What the chat runs with, as the composer shows it (#1074); its sheets are drawn over the
+  // whole screen, not in the composer's strip at the foot of the chat (#1101).
+  const choice: ChatChoice = {
+    ...(p.model ? { model: { name: p.model, ...(p.modelId ? { id: p.modelId } : {}) } } : {}),
+    ...(p.models ? { models: p.models } : {}),
+    ...(p.onPickModel ? { onPickModel: p.onPickModel } : {}),
+    ...(p.onModel ? { onModel: p.onModel } : {}),
+    ...(p.variant ? { variant: p.variant } : {}),
+    ...(p.variants ? { variants: p.variants } : {}),
+    ...(p.onPickVariant ? { onPickVariant: p.onPickVariant } : {}),
+    ...(p.onDetails ? { onDetails: p.onDetails } : {}),
+    ...(p.mode && !p.install.cloud
+      ? { mode: p.mode, ...(p.onModePick ? { onMode: p.onModePick } : {}) }
+      : {}),
+    work: p.work ?? (p.plan ? 'plan' : 'work'),
+    works: p.works ?? [],
+    ...(p.onWorkPick ? { onWork: p.onWorkPick } : {}),
+  }
+  const composerSheets = useComposerSheets()
   const [goalTask, setGoalTask] = useState(false)
   // The side chat is a copy made at a press: it is said first what the press makes (IA-09).
   const [sideAsked, setSideAsked] = useState(false)
@@ -446,6 +472,7 @@ export function SessionScreen(p: SessionScreenProps) {
                 {tr('buffcode.older')}
               </Button>
             )}
+            {!p.onEarlier && p.head}
             <StickyScroll.Provider value={sticky}>
               <OwnChange.Provider value={follow.own}>
                 {/* Every row sits in a View of its own, so the row a found message is shown by is
@@ -647,24 +674,8 @@ export function SessionScreen(p: SessionScreenProps) {
                   onRemoveAttachment={p.onRemoveAttachment}
                   subagents={working.length}
                   onSubagents={() => setSubagentsOpen(true)}
-                  choice={{
-                    ...(p.model
-                      ? { model: { name: p.model, ...(p.modelId ? { id: p.modelId } : {}) } }
-                      : {}),
-                    ...(p.models ? { models: p.models } : {}),
-                    ...(p.onPickModel ? { onPickModel: p.onPickModel } : {}),
-                    ...(p.onModel ? { onModel: p.onModel } : {}),
-                    ...(p.variant ? { variant: p.variant } : {}),
-                    ...(p.variants ? { variants: p.variants } : {}),
-                    ...(p.onPickVariant ? { onPickVariant: p.onPickVariant } : {}),
-                    ...(p.onDetails ? { onDetails: p.onDetails } : {}),
-                    ...(p.mode && !p.install.cloud
-                      ? { mode: p.mode, ...(p.onModePick ? { onMode: p.onModePick } : {}) }
-                      : {}),
-                    work: p.work ?? (p.plan ? 'plan' : 'work'),
-                    works: p.works ?? [],
-                    ...(p.onWorkPick ? { onWork: p.onWorkPick } : {}),
-                  }}
+                  choice={choice}
+                  sheets={composerSheets}
                 />
               )}
             </>
@@ -775,6 +786,7 @@ export function SessionScreen(p: SessionScreenProps) {
       {goalTask && p.goal?.text ? (
         <GoalTaskSheet text={p.goal.text} onClose={() => setGoalTask(false)} />
       ) : null}
+      <ComposerSheets choice={choice} sheets={composerSheets} />
       {subagentsOpen && working.length > 0 && (
         <SubagentsSheet
           subagents={working}

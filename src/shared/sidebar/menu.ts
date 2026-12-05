@@ -78,6 +78,15 @@ export interface SidebarChat {
   /** Runs by a schedule: listed under «Запланированные». */
   scheduled?: boolean
   project?: string
+  /** A run of an automation (#1100): folded into that automation's group. */
+  run?: RunOf
+}
+
+/** The automation a chat is a run of, as the chat itself remembers it — so the group outlives it. */
+export interface RunOf {
+  automation: string
+  /** The automation's name when the run started. */
+  title: string
 }
 
 const DAY = 24 * 60 * 60 * 1000
@@ -149,4 +158,81 @@ export function groupChats<C extends Grouped>(chats: readonly C[], now: number):
       .map((day) => ({ day, chats: rest.filter((c) => dayOf(c) === day) }))
       .filter((group) => group.chats.length > 0),
   }
+}
+
+/**
+ * The runs of one automation, folded into one row of the list (#1100): it stands where its newest
+ * run would, carries that run's state, and opens on the runs, newest first.
+ */
+export interface RunGroup<C> {
+  /** The automation's id. */
+  id: string
+  title: string
+  runs: C[]
+  changedAt: number
+  state?: ChatState
+}
+
+type Runnable = Grouped & { run?: RunOf; state?: ChatState }
+
+export const isRunGroup = <C>(entry: C | RunGroup<C>): entry is RunGroup<C> =>
+  typeof entry === 'object' && entry !== null && 'runs' in entry
+
+/** The chats with every automation's runs folded into one group; a pinned run stays on its own. */
+export function foldRuns<C extends Runnable>(chats: readonly C[]): (C | RunGroup<C>)[] {
+  const runs = new Map<string, C[]>()
+  const rest: C[] = []
+  for (const chat of chats) {
+    if (!chat.run || chat.pinned) rest.push(chat)
+    else runs.set(chat.run.automation, [...(runs.get(chat.run.automation) ?? []), chat])
+  }
+  const groups = [...runs].map(([id, list]): RunGroup<C> => {
+    const [newest, ...older] = [...list].sort((a, b) => b.changedAt - a.changedAt)
+    const head = newest as C
+    return {
+      id,
+      title: head.run?.title ?? '',
+      runs: [head, ...older],
+      changedAt: head.changedAt,
+      ...(head.state ? { state: head.state } : {}),
+    }
+  })
+  return [...rest, ...groups.sort((a, b) => b.changedAt - a.changedAt)]
+}
+
+/** A run's row in its group (#1100): the day and the time it started — «сегодня, 09:00». */
+export function runWords(at: number, now: number, locale: 'ru' | 'en'): string {
+  const time = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(at)
+  const day =
+    at >= startOfDay(now) ? (locale === 'ru' ? 'сегодня' : 'today') : changedWords(at, now, locale)
+  return `${day}, ${time}`
+}
+
+/** A run group of a list that has no times: only the runs, in the list's order. */
+export type RunsInPlace<C> = Pick<RunGroup<C>, 'id' | 'title' | 'runs'>
+
+/**
+ * The runs folded where the list is already in order, newest first (a phone's project page): a
+ * group takes the place of its first — newest — run.
+ */
+export function foldRunsInPlace<C extends { run?: RunOf }>(
+  items: readonly C[],
+): (C | RunsInPlace<C>)[] {
+  const groups = new Map<string, RunsInPlace<C>>()
+  const out: (C | RunsInPlace<C>)[] = []
+  for (const item of items) {
+    const key = item.run?.automation
+    if (key === undefined) {
+      out.push(item)
+      continue
+    }
+    const group = groups.get(key)
+    if (group) group.runs.push(item)
+    else {
+      const made = { id: key, title: item.run?.title ?? '', runs: [item] }
+      groups.set(key, made)
+      out.push(made)
+    }
+  }
+  return out
 }

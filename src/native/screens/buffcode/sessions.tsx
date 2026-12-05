@@ -1,4 +1,5 @@
 /** @jsxRuntime automatic */
+import { useState } from 'react'
 import { View } from 'react-native'
 import { Badge, StatusDot } from '../../Badge.tsx'
 import { Button, IconButton } from '../../Button.tsx'
@@ -13,6 +14,8 @@ import { useT, useTheme } from '../../theme.tsx'
 import { SearchHits, searchShows, type RecentHit, type TextSearch } from './search-hits.tsx'
 import type { BcProject, BcSession } from './model.ts'
 import { ProjectAbout } from './project-about.tsx'
+import { foldRunsInPlace, type RunsInPlace } from '../../../shared/sidebar/menu.ts'
+import '../../strings/runs.ts'
 import {
   Eyebrow,
   Gutter,
@@ -89,6 +92,69 @@ export function SessionRow({
 }
 
 /**
+ * #1100: an automation's runs as one row of a project's chats — a press opens the newest run, the
+ * chevron unfolds the runs under it.
+ */
+function RunsRows({
+  group,
+  onOpen,
+  onMore,
+}: {
+  group: RunsInPlace<BcSession>
+  onOpen?: (id: string) => void
+  onMore?: (id: string) => void
+}) {
+  const t = useT()
+  const theme = useTheme()
+  const [open, setOpen] = useState(false)
+  const newest = group.runs[0]
+  if (!newest) return null
+  const attention = group.runs.reduce((n, run) => n + (run.attention ?? 0), 0)
+  return (
+    <>
+      <Row
+        leading={<Icon name="calendarClock" size={20} color={theme.colors.mutedForeground} />}
+        title={group.title}
+        subtitle={[
+          t('runs.count', { n: group.runs.length }),
+          newest.when,
+          newest.runNote && t(newest.runNote === 'paused' ? 'runs.paused' : 'runs.deleted'),
+          newest.running && t('buffcode.running'),
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+        trailing={
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            {attention ? <Badge tone="crit">{attention}</Badge> : null}
+            {newest.running && <StatusDot tone="info" pulse />}
+          </View>
+        }
+        actions={
+          <IconButton
+            icon={open ? 'chevronDown' : 'chevronRight'}
+            label={t('runs.of', { name: group.title })}
+            onPress={() => setOpen(!open)}
+            size="sm"
+          />
+        }
+        onPress={() => onOpen?.(newest.id)}
+        lines={2}
+      />
+      {open &&
+        group.runs.map((run) => (
+          <View key={run.id} style={{ paddingLeft: theme.space(6) }}>
+            <SessionRow
+              session={{ ...run, title: run.when, when: '', origin: 'phone' }}
+              onPress={() => onOpen?.(run.id)}
+              onMore={onMore ? () => onMore(run.id) : undefined}
+            />
+          </View>
+        ))}
+    </>
+  )
+}
+
+/**
  * Sessions under day captions. `lead` (#938) — where the list spans projects: the ones that wait
  * for the person, then the running ones go first, each under its own caption.
  */
@@ -107,14 +173,16 @@ export function SessionGroups({
   const theme = useTheme()
   const waiting = lead ? sessions.filter((s) => s.attention) : []
   const running = lead ? sessions.filter((s) => s.running && !s.attention) : []
-  const rest = lead ? sessions.filter((s) => !s.running && !s.attention) : sessions
+  // #1100: an automation's runs are one row, in the day of its newest run.
+  const rest = foldRunsInPlace(lead ? sessions.filter((s) => !s.running && !s.attention) : sessions)
+  const dayOf = (item: (typeof rest)[number]) => ('runs' in item ? item.runs[0]?.group : item.group)
   const blocks = [
-    { key: 'waiting', title: t('buffcode.groupWaiting'), items: waiting },
-    { key: 'running', title: t('buffcode.groupRunning'), items: running },
+    { key: 'waiting', title: t('buffcode.groupWaiting'), items: foldRunsInPlace(waiting) },
+    { key: 'running', title: t('buffcode.groupRunning'), items: foldRunsInPlace(running) },
     ...GROUPS.map((group) => ({
       key: group,
       title: t(GROUP_KEY[group]),
-      items: rest.filter((s) => s.group === group),
+      items: rest.filter((item) => dayOf(item) === group),
     })),
   ]
   return (
@@ -124,14 +192,18 @@ export function SessionGroups({
           <Gutter key={key} gap={theme.space(2)}>
             <Eyebrow>{title}</Eyebrow>
             <RowGroup>
-              {items.map((session) => (
-                <SessionRow
-                  key={session.id}
-                  session={session}
-                  onPress={() => onOpen?.(session.id)}
-                  onMore={onMore ? () => onMore(session.id) : undefined}
-                />
-              ))}
+              {items.map((item) =>
+                'runs' in item ? (
+                  <RunsRows key={`runs-${item.id}`} group={item} onOpen={onOpen} onMore={onMore} />
+                ) : (
+                  <SessionRow
+                    key={item.id}
+                    session={item}
+                    onPress={() => onOpen?.(item.id)}
+                    onMore={onMore ? () => onMore(item.id) : undefined}
+                  />
+                ),
+              )}
             </RowGroup>
           </Gutter>
         ),

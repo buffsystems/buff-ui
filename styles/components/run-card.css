@@ -1,0 +1,98 @@
+/*
+  The head of an automation's run (#1100), over the run's chat.
+    section.ui-run-card > __head (> svg.__icon + __text > __eyebrow + __title + __facts)
+        + __nav (buttons) + __denied (> button.__denied-toggle > svg + text + svg.__chevron,
+        ul.__denied-list)
+*/
+@layer components {
+  .ui-run-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    background-color: var(--card);
+    padding: 0.75rem 0.75rem 0.5rem 1rem;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+  .ui-run-card__head {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.625rem;
+  }
+  .ui-run-card__icon {
+    flex: none;
+    width: 1.125rem;
+    height: 1.125rem;
+    margin-top: 1.125rem;
+    color: var(--muted-foreground);
+  }
+  .ui-run-card__text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .ui-run-card__eyebrow {
+    font-size: 0.75rem;
+    line-height: 1rem;
+    color: var(--muted-foreground);
+  }
+  .ui-run-card__title {
+    overflow: hidden;
+    font-weight: 600;
+    color: var(--foreground);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ui-run-card__facts {
+    color: var(--muted-foreground);
+  }
+  .ui-run-card__nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    margin-left: 1.25rem;
+  }
+  .ui-run-card__denied {
+    border-top: 1px solid var(--border);
+    padding-top: 0.5rem;
+  }
+  .ui-run-card__denied-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    padding: 0.125rem 0.25rem;
+    color: var(--warning);
+    font: inherit;
+    cursor: pointer;
+  }
+  .ui-run-card__denied-toggle > svg {
+    width: 0.875rem;
+    height: 0.875rem;
+  }
+  .ui-run-card__denied-toggle:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 1px;
+  }
+  .ui-run-card__chevron {
+    transition: transform 150ms;
+  }
+  .ui-run-card__denied-toggle[aria-expanded='true'] > .ui-run-card__chevron {
+    transform: rotate(90deg);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ui-run-card__chevron {
+      transition: none;
+    }
+  }
+  .ui-run-card__denied-list {
+    margin: 0.25rem 0 0.25rem 1.75rem;
+    padding: 0;
+    list-style: disc;
+    color: var(--fg-2);
+  }
+}

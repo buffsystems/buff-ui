@@ -52,6 +52,10 @@ export interface BcSession {
   attention?: number
   /** Brought over from another AI service (#973): its name — «ChatGPT». */
   imported?: string
+  /** A run of an automation (#1100): folded into that automation's row. */
+  run?: { automation: string; title: string }
+  /** What the automations' list says of that automation: paused, or gone. */
+  runNote?: 'paused' | 'deleted'
 }
 
 export interface BcModel {

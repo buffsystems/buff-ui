@@ -11,7 +11,7 @@ import {
 import { SessionScreen } from '../../src/native/screens/buffcode/index.ts'
 import type { DrawerChat, MachineDrawerContent } from '../../src/native/screens/sidebar-machine.tsx'
 import type { ChatsView } from '../../src/shared/sidebar/menu.ts'
-import { CHATS, NOW, PROJECTS, WORDS as w } from '../sidebar/fixtures.ts'
+import { AUTOMATION_NOTES, CHATS, NOW, PROJECTS, WORDS as w } from '../sidebar/fixtures.ts'
 import { base } from './BuffCodeSession.stories.tsx'
 import { installs } from './fixtures.ts'
 import { withPhone } from './PhoneFrame.tsx'
@@ -40,15 +40,19 @@ const chat = (c: (typeof CHATS)[number]): DrawerChat => ({
   changedAt: c.changedAt,
   ...(c.state ? { state: c.state } : {}),
   ...(c.pinned ? { pinned: true } : {}),
+  ...(c.run ? { run: c.run } : {}),
 })
 
 const content = (
   surface: MachineDrawerContent['surface'],
   view: ChatsView,
+  runsOpen?: readonly string[],
 ): { kind: 'machine' } & MachineDrawerContent => ({
   kind: 'machine',
   surface,
   view,
+  runNotes: AUTOMATION_NOTES,
+  ...(runsOpen ? { runsOpen } : {}),
   now: NOW,
   expanded: 'site',
   selectedChat: 'c1',
@@ -89,10 +93,12 @@ function Drawer({
   surface,
   view,
   status,
+  runsOpen,
 }: {
   surface: MachineDrawerContent['surface']
   view: ChatsView
   status?: Install['status']
+  runsOpen?: readonly string[]
 }) {
   const current = { ...(surface === 'phone-web' ? cloud : laptop), ...(status ? { status } : {}) }
   return (
@@ -101,7 +107,7 @@ function Drawer({
       <SidebarDrawer
         installs={[current, ...installs.filter((i) => i.id !== current.id)]}
         currentId={current.id}
-        content={content(surface, view)}
+        content={content(surface, view, runsOpen)}
         {...footer}
       />
     </View>
@@ -150,4 +156,20 @@ export const ProjectActions: Story = {
       </Sheet>
     </View>
   ),
+}
+
+/**
+ * #1100: the runs of an automation fold into one row, standing at the newest run's day; a press
+ * opens the newest run, the chevron unfolds them all. A deleted automation keeps its runs' row.
+ */
+export const AutomationRuns: Story = {
+  render: () => <Drawer surface="phone-window" view="recents" />,
+}
+/** #1100, unfolded: the runs by when they started, then «Все запуски». */
+export const AutomationRunsOpen: Story = {
+  render: () => <Drawer surface="phone-window" view="recents" runsOpen={['mail', 'rivals']} />,
+}
+/** #1100, in a project: an automation of the project folds the same way. */
+export const AutomationRunsInProject: Story = {
+  render: () => <Drawer surface="phone-web" view="projects" runsOpen={['orders']} />,
 }

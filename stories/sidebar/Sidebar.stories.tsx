@@ -36,3 +36,20 @@ export const Collapsed: Story = {
 export const ProjectMenu: Story = {
   render: () => <SidebarDemo surface="web" view="projects" menuOf="report" />,
 }
+
+/**
+ * #1100: the runs of an automation fold into one row in «Недавние», standing at the newest run's
+ * day: the row opens the newest run, the chevron unfolds them all. A deleted automation keeps its
+ * runs' row; «Запланированные» stays the automations to come.
+ */
+export const AutomationRuns: Story = {
+  render: () => <SidebarDemo surface="window" view="recents" />,
+}
+/** #1100, unfolded: the runs by when they started; «Все запуски» leads to the automation's history. */
+export const AutomationRunsOpen: Story = {
+  render: () => <SidebarDemo surface="window" view="recents" runsOpen={['mail', 'rivals']} />,
+}
+/** #1100, in a project: the runs of an automation of the project fold the same way. */
+export const AutomationRunsInProject: Story = {
+  render: () => <SidebarDemo surface="web" view="projects" runsOpen={['orders']} />,
+}

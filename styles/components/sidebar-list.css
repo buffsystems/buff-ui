@@ -5,6 +5,7 @@
     .ui-chat-row(--current|--editing|--dragging|--drop-ready|--drop-over) > a.__link (> __mark +
         __text > __title + __hint)
         + __status(--running|waiting|unread) + __menu (an icon button)
+    .ui-run-group > __head (> .ui-chat-row + button.__toggle) + __runs (> .ui-chat-row…)
   The «…» shows under the pointer and with keyboard focus; under a finger it is always there.
 */
 @layer components {
@@ -116,6 +117,62 @@
     margin-left: -0.25rem;
   }
   .ui-side-group--nested > .ui-side-group__body {
+    margin-left: 1.0625rem;
+    border-left: 1px solid var(--border);
+    padding-left: 0.3125rem;
+  }
+
+  /* #1100: an automation's runs as one row — the row opens the newest run, the chevron unfolds
+     the runs under it, set in by a step as a project's chats are. */
+  .ui-run-group__head {
+    display: flex;
+    align-items: center;
+    gap: 0.125rem;
+  }
+  .ui-run-group__head > .ui-chat-row {
+    flex: 1;
+  }
+  .ui-run-group__toggle {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--muted-foreground);
+    cursor: pointer;
+  }
+  .ui-run-group__toggle > svg {
+    width: 0.875rem;
+    height: 0.875rem;
+    transition: transform 150ms;
+  }
+  .ui-run-group__toggle[aria-expanded='true'] > svg {
+    transform: rotate(90deg);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ui-run-group__toggle > svg {
+      transition: none;
+    }
+  }
+  .ui-run-group__toggle:hover {
+    background-color: var(--muted-2);
+    color: var(--foreground);
+  }
+  .ui-run-group__toggle:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+  }
+  @media (pointer: coarse) {
+    .ui-run-group__toggle {
+      width: 2.75rem;
+      height: 2.75rem;
+    }
+  }
+  .ui-run-group__runs {
     margin-left: 1.0625rem;
     border-left: 1px solid var(--border);
     padding-left: 0.3125rem;

@@ -502,3 +502,33 @@ test('a waking cloud machine still takes a message where the screen allows it', 
   fireEvent.click(screen.getByLabelText('Отправить'))
   expect(sent).toEqual(['sent'])
 })
+
+// #1101: the composer sits in a strip at the chat's foot; its model sheet was drawn in that strip
+// and had no room for the models — only its title showed. It is drawn over the chat now.
+test("the model sheet of an open chat is drawn over the chat, not in the composer's strip", () => {
+  render(
+    wrap(
+      <SessionScreen
+        install={install}
+        status={install.status}
+        session={{ id: 's', projectId: 'p', title: 'S', origin: 'phone', when: '', group: 'today' }}
+        project={{ id: 'p', name: 'shop', path: '/w', sessions: 1 }}
+        items={[{ kind: 'notice', id: 'n', label: 'Сводка', summary: 'Лента чата' }]}
+        model="kimi-k3"
+        modelId="litellm/kimi"
+        models={[
+          { id: 'litellm/flash', name: 'deepseek-v4.1-flash' },
+          { id: 'litellm/kimi', name: 'kimi-k3' },
+        ]}
+        onPickModel={() => {}}
+      />,
+    ),
+  )
+  fireEvent.focus(screen.getByLabelText('Напишите агенту…'))
+  fireEvent.click(screen.getByLabelText(/^Модель и размышления/))
+  const model = screen.getByText('deepseek-v4.1-flash')
+  // The nearest view holding both the box and the sheet holds the chat's timeline too.
+  let both = screen.getByLabelText('Напишите агенту…').parentElement
+  while (both && !both.contains(model)) both = both.parentElement
+  expect(both?.textContent).toContain('Лента чата')
+})

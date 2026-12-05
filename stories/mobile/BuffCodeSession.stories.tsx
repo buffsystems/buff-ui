@@ -574,3 +574,26 @@ export const CallsWhole: Story = {
     />
   ),
 }
+/**
+ * The model's sheet from an open chat (#1101): the composer sits in the chat's bottom strip, the
+ * sheet rises over the whole screen with the machine's models in it.
+ */
+export const ModelSheetOpen: Story = {
+  render: () => (
+    <SessionScreen
+      {...base}
+      running={false}
+      modelId="litellm/flash"
+      models={[
+        { id: 'litellm/flash', name: 'deepseek-v4.1-flash', hint: 'litellm' },
+        { id: 'litellm/kimi', name: 'kimi-k3', hint: 'litellm' },
+        { id: 'litellm/glm', name: 'glm-5', hint: 'litellm' },
+      ]}
+      onPickModel={() => {}}
+      variants={['low', 'high']}
+      variant="high"
+      onPickVariant={() => {}}
+      onDetails={() => {}}
+    />
+  ),
+}

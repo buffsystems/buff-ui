@@ -4,15 +4,20 @@
 // shared map (shared/sidebar/menu.ts), the same the web and the window draw. The Buff Code mark
 // opens a new chat in the pairing; under it the pairing itself, its state in words and in
 // colour — a press changes the computer.
-import { useState, type ComponentProps } from 'react'
+import { useState, type ComponentProps, type ReactNode } from 'react'
 import { Pressable, ScrollView, View } from 'react-native'
 import {
   changedWords,
+  foldRuns,
   groupChats,
   hasAccountPlate,
+  isRunGroup,
+  runWords,
   sidebarItems,
   sidebarLists,
   type ChatState,
+  type RunGroup,
+  type RunOf,
   type ChatsView,
   type SidebarItem,
   type SidebarSurface,
@@ -42,6 +47,8 @@ export interface DrawerChat {
   changedAt: number
   state?: ChatState
   pinned?: boolean
+  /** A run of an automation (#1100): folded into that automation's row. */
+  run?: RunOf
 }
 
 export interface DrawerProject {
@@ -82,6 +89,10 @@ export interface MachineDrawerContent {
   /** The machine has more chats than the list holds: «Показать ещё» asks for them. */
   moreChats?: boolean
   scheduled?: DrawerScheduled[]
+  /** #1100: what the automations' list says of a runs' row — paused, or deleted; else nothing. */
+  runNotes?: Record<string, 'paused' | 'deleted'>
+  /** #1100: the automations whose runs are unfolded at first. */
+  runsOpen?: readonly string[]
   /** The page on screen, where it is one of the menu's. */
   page?: DrawerPage
   selectedChat?: string
@@ -144,31 +155,35 @@ function ChatLine({
   chat,
   current,
   indent,
+  aside,
   onPress,
 }: {
   chat: Pick<DrawerChat, 'title' | 'state' | 'pinned'> & { end: string; caption?: string }
   current?: boolean
   indent?: boolean
+  /** A control at the row's very end, beside the row's own press: a runs' row's chevron. */
+  aside?: ReactNode
   onPress?: () => void
 }) {
   const t = useT()
   const theme = useTheme()
   const c = theme.colors
   const said = chat.state && chat.state !== 'done' ? t(STATE_KEY[chat.state]) : ''
-  return (
+  const row = (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={[said, chat.title, chat.caption, chat.end].filter(Boolean).join(', ')}
       accessibilityState={{ selected: !!current }}
       onPress={onPress}
       style={({ pressed }) => ({
+        flex: aside ? 1 : undefined,
         flexDirection: 'row',
         alignItems: 'center',
         gap: theme.space(2),
         minHeight: theme.touch,
-        marginLeft: indent ? theme.space(6) : 0,
+        marginLeft: indent && !aside ? theme.space(6) : 0,
         paddingLeft: theme.space(4),
-        paddingRight: theme.space(3),
+        paddingRight: aside ? theme.space(1) : theme.space(3),
         borderRadius: theme.radius.md,
         backgroundColor: current ? c.accent : pressed ? c.muted : 'transparent',
       })}
@@ -196,6 +211,19 @@ function ChatLine({
         </Text>
       )}
     </Pressable>
+  )
+  if (!aside) return row
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginLeft: indent ? theme.space(6) : 0,
+      }}
+    >
+      {row}
+      {aside}
+    </View>
   )
 }
 
@@ -320,8 +348,9 @@ export function MachineDrawer({
   const listed = content.chats.filter(
     (chat) => view === 'recents' || !inProjects.has(chat.projectId),
   )
-  const groups = groupChats(listed, now)
+  const groups = groupChats(foldRuns(listed), now)
   const tone = statusTone(install.status)
+  const [runsOpen, setRunsOpen] = useState<readonly string[]>(content.runsOpen ?? [])
   const line = (chat: DrawerChat, indent = false) => (
     <ChatLine
       key={chat.id}
@@ -335,7 +364,68 @@ export function MachineDrawer({
       onPress={() => on.onSelectChat?.(chat.projectId, chat.id)}
     />
   )
-  const group = (label: string, chats: DrawerChat[]) =>
+  // #1100: an automation's runs as one row — a press opens the newest run, the chevron unfolds them.
+  const runs = (runGroup: RunGroup<DrawerChat>, indent = false) => {
+    const shown = runsOpen.includes(runGroup.id)
+    const note = content.runNotes?.[runGroup.id]
+    const newest = runGroup.runs[0]
+    return (
+      <View key={`runs-${runGroup.id}`}>
+        <ChatLine
+          chat={{
+            title: runGroup.title,
+            caption: [
+              t('sidebar.runs', { n: runGroup.runs.length }),
+              note && t(note === 'paused' ? 'sidebar.runsPaused' : 'sidebar.runsDeleted'),
+            ]
+              .filter(Boolean)
+              .join(' · '),
+            ...(runGroup.state && runGroup.state !== 'done' ? { state: runGroup.state } : {}),
+            end: changedWords(runGroup.changedAt, now, locale),
+          }}
+          current={newest?.id === content.selectedChat}
+          indent={indent}
+          onPress={() => newest && on.onSelectChat?.(newest.projectId, newest.id)}
+          aside={
+            <IconButton
+              icon={shown ? 'chevronDown' : 'chevronRight'}
+              label={t('sidebar.runsOf', { name: runGroup.title })}
+              size="sm"
+              onPress={() =>
+                setRunsOpen((ids) =>
+                  shown ? ids.filter((id) => id !== runGroup.id) : [...ids, runGroup.id],
+                )
+              }
+            />
+          }
+        />
+        {shown &&
+          runGroup.runs.map((run) => (
+            <ChatLine
+              key={run.id}
+              chat={{
+                title: runWords(run.changedAt, now, locale),
+                state: run.state ?? 'done',
+                end: '',
+              }}
+              current={run.id === content.selectedChat}
+              indent
+              onPress={() => on.onSelectChat?.(run.projectId, run.id)}
+            />
+          ))}
+        {shown && note !== 'deleted' && (
+          <DrawerRow
+            indent
+            label={t('sidebar.allRuns')}
+            onPress={() => on.onPage?.('automations')}
+          />
+        )}
+      </View>
+    )
+  }
+  const entry = (item: DrawerChat | RunGroup<DrawerChat>, indent = false) =>
+    isRunGroup(item) ? runs(item, indent) : line(item, indent)
+  const group = (label: string, chats: (DrawerChat | RunGroup<DrawerChat>)[]) =>
     chats.length > 0 && (
       <View key={label}>
         <Text
@@ -349,7 +439,7 @@ export function MachineDrawer({
         >
           {label}
         </Text>
-        {chats.map((chat) => line(chat))}
+        {chats.map((chat) => entry(chat))}
       </View>
     )
   return (
@@ -507,7 +597,10 @@ export function MachineDrawer({
                       </View>
                     }
                   />
-                  {shown && project.chats.map((chat) => line(chat, true))}
+                  {shown &&
+                    foldRuns(project.chats)
+                      .sort((a, b) => b.changedAt - a.changedAt)
+                      .map((chat) => entry(chat, true))}
                   {shown && project.chats.length === 0 && (
                     <Note>{t(project.loading ? 'sidebar.loading' : 'sidebar.noSessions')}</Note>
                   )}
