@@ -104,6 +104,7 @@ export function SidebarDrawer({
   onAllSessions,
   onHome,
   onSettings,
+  onUsage,
   onAddInstall,
   onPickProject,
   onSelectRecent,
@@ -132,6 +133,8 @@ export function SidebarDrawer({
   /** The drawer's name: back to the start screen (#1009). Required, as the footer rows (#696). */
   onHome: () => void
   onSettings: () => void
+  /** A machine's drawer (#1112): the usage row opens the usage page. */
+  onUsage?: () => void
   onAddInstall: () => void
   /** Another project for the open section. */
   onPickProject?: () => void
@@ -191,6 +194,7 @@ export function SidebarDrawer({
               {...(onNewProject ? { onNewProject } : {})}
               {...(onAllSessions ? { onMoreChats: onAllSessions } : {})}
               onAccount={onSettings}
+              {...(onUsage ? { onUsage } : {})}
               {...(onSelectInstall ? { onSelectInstall } : {})}
               onAddInstall={onAddInstall}
               {...(onClose ? { onClose } : {})}

@@ -244,6 +244,8 @@ export interface MachineDrawerActions {
   onMoreChats?: () => void
   /** The account's plate: the settings. */
   onAccount?: () => void
+  /** The usage row above the plate (#1112): the usage page; absent — the row is no button. */
+  onUsage?: () => void
   onSelectInstall?: (id: string) => void
   onAddInstall?: () => void
   onClose?: () => void
@@ -668,14 +670,27 @@ export function MachineDrawer({
           }}
         >
           {content.account.usage && (
-            <View
-              style={{
+            <Pressable
+              disabled={!on.onUsage}
+              {...(on.onUsage
+                ? {
+                    accessibilityRole: 'button' as const,
+                    accessibilityLabel: t('sidebar.usage', {
+                      label: content.account.usage.label,
+                      figure: content.account.usage.figure,
+                    }),
+                    onPress: on.onUsage,
+                  }
+                : {})}
+              style={({ pressed }) => ({
                 flexDirection: 'row',
                 alignItems: 'center',
                 gap: theme.space(3),
                 paddingHorizontal: theme.space(4),
-                minHeight: 32,
-              }}
+                minHeight: on.onUsage ? theme.touch : 32,
+                borderRadius: theme.radius.md,
+                backgroundColor: pressed ? c.muted : 'transparent',
+              })}
             >
               <Text variant="caption" tone="muted">
                 {content.account.usage.label}
@@ -698,7 +713,7 @@ export function MachineDrawer({
               <Text variant="caption" tone="muted">
                 {content.account.usage.figure}
               </Text>
-            </View>
+            </Pressable>
           )}
           <DrawerRow
             icon="circleUser"

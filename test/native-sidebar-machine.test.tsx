@@ -103,6 +103,31 @@ test('the menu is the shared one, in its order: a computer’s pages, no cloud�
   expect(opened).toEqual(['search', 'workflows', 'phone', 'new', 'new'])
 })
 
+test('the usage row opens the usage page (#1112); without a handler it is no button', () => {
+  const pressed: string[] = []
+  const drawer = (onUsage?: () => void) =>
+    wrap(
+      <SidebarDrawer
+        installs={[{ ...laptop, name: 'Облако Buff' }]}
+        currentId="m"
+        content={content({
+          surface: 'phone-web',
+          account: { name: 'chat966a', usage: { label: '5 часов', value: 0.59, figure: '59 %' } },
+        })}
+        onHome={() => {}}
+        onAddInstall={() => {}}
+        onSettings={() => pressed.push('settings')}
+        {...(onUsage ? { onUsage } : {})}
+      />,
+    )
+  const view = render(drawer(() => pressed.push('usage')))
+  fireEvent.click(screen.getByRole('button', { name: 'Расход: 5 часов, 59 %' }))
+  expect(pressed).toEqual(['usage'])
+  view.rerender(drawer())
+  expect(screen.queryByRole('button', { name: 'Расход: 5 часов, 59 %' })).toBeNull()
+  expect(screen.getByText('59 %')).toBeTruthy()
+})
+
 test('the cloud’s drawer has its results and files, and the account’s plate that opens the settings', () => {
   const pressed: string[] = []
   render(

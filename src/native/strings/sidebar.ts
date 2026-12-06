@@ -21,6 +21,7 @@ export const S = defineStrings({
     en: 'Notifications, unread: {n}',
   },
   'sidebar.settings': { ru: 'Настройки', en: 'Settings' },
+  'sidebar.usage': { ru: 'Расход: {label}, {figure}', en: 'Usage: {label}, {figure}' },
   'sidebar.search': { ru: 'Поиск', en: 'Search' },
   'sidebar.results': { ru: 'Результаты', en: 'Results' },
   'sidebar.files': { ru: 'Файлы', en: 'Files' },

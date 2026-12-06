@@ -84,6 +84,7 @@ const cloud: Install = { ...laptop, id: 'cloud', name: w.pairingCloud }
 const footer = {
   onHome() {},
   onSettings() {},
+  onUsage() {},
   onAddInstall() {},
   onRemoveProject() {},
   onNewProject() {},
