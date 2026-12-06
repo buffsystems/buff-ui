@@ -49,6 +49,20 @@ describe('a chat folded into turns', () => {
       { type: 'idle', id: 'i1', outcome: 'interrupted', time: { created: 9 } },
     ])
     assert.equal(stopped[0]!.status, 'stopped')
+    assert.equal(stopped[0]!.idled, undefined)
+    // Nothing happened for long and the engine interrupted it (#1106): stopped, not by the person.
+    const idled = turns([
+      ...asked,
+      {
+        type: 'idle',
+        id: 'i1',
+        outcome: 'interrupted',
+        reason: 'inactivity',
+        time: { created: 9 },
+      },
+    ])
+    assert.equal(idled[0]!.status, 'stopped')
+    assert.equal(idled[0]!.idled, true)
   })
 
   it('a step that failed is counted, and the turn that recovered is still done', () => {

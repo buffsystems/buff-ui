@@ -15,6 +15,7 @@ export const wordsEn: Record<keyof typeof wordsRu, string> = {
   'act.writing': 'writing the answer',
   'act.waiting': 'Waiting for your answer',
   'act.stopped': 'Stopped by you',
+  'act.idled': 'Stopped: no reply for long',
   'act.failed': 'Didn’t finish',
   'act.steps.one': '{n} step',
   'act.steps.few': '{n} steps',

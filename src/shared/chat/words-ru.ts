@@ -15,6 +15,7 @@ export const wordsRu = {
   'act.writing': 'пишет ответ',
   'act.waiting': 'Ждёт вашего ответа',
   'act.stopped': 'Остановлено вами',
+  'act.idled': 'Прервано: долго не было ответа',
   'act.failed': 'Не завершено',
   'act.steps.one': '{n} шаг',
   'act.steps.few': '{n} шага',

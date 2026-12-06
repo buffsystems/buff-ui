@@ -11,6 +11,7 @@ import {
   stepsNote,
   stepWords,
   summaryLine,
+  workedLine,
 } from '../src/shared/chat/words.ts'
 import type { Step, Turn } from '../src/shared/chat/turns.ts'
 
@@ -138,6 +139,20 @@ describe('the summary line', () => {
     assert.equal(
       summaryLine(turn({ status: 'stopped', endedAt: 9_000, steps: 0 }), 0, en, 'en'),
       'Stopped by you · 9s',
+    )
+    // Interrupted after nothing happened for long (#1106): not the person's doing.
+    assert.equal(
+      summaryLine(
+        turn({ status: 'stopped', idled: true, endedAt: 3_600_000, steps: 2 }),
+        0,
+        ru,
+        'ru',
+      ),
+      'Прервано: долго не было ответа · 1 ч · 2 шага',
+    )
+    assert.equal(
+      workedLine(turn({ status: 'stopped', idled: true, endedAt: 3_600_000, steps: 2 }), 0, en),
+      'Stopped: no reply for long · 1h',
     )
     assert.equal(
       summaryLine(turn({ status: 'failed' }), 0, ru, 'ru'),

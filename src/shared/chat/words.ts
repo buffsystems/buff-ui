@@ -217,7 +217,7 @@ export function summaryLine(turn: Turn, now: number, t: Translate, locale: Local
       return t('act.waiting')
     // A clock is for what still runs; a turn that ended says its time in words, however it ended.
     case 'stopped':
-      return join(t('act.stopped'), span(took, t), steps)
+      return join(t(turn.idled ? 'act.idled' : 'act.stopped'), span(took, t), steps)
     case 'failed':
       return join(t('act.failed'), span(took, t), steps)
     case 'done':
@@ -268,7 +268,7 @@ export function workedLine(turn: Turn, now: number, t: Translate): string | null
     case 'done':
       return t('act.worked', { time: took })
     case 'stopped':
-      return `${t('act.stopped')} · ${took}`
+      return `${t(turn.idled ? 'act.idled' : 'act.stopped')} · ${took}`
     case 'failed':
       return `${t('act.failed')} · ${took}`
     default:

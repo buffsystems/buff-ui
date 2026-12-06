@@ -137,6 +137,8 @@ export interface Turn {
   /** The tier that answered (`optimal`), as the machine names it. */
   tier?: string
   status: TurnStatus
+  /** Stopped because nothing happened for long, not by the person (#1106). */
+  idled?: true
   /** Why it failed: the machine's words by language, and the error's kind. */
   failure?: { type?: string; message?: string; words?: FailureRec }
   startedAt: number
@@ -401,6 +403,8 @@ type Assistant = Extract<MessageRec, { type: 'assistant' }>
 interface Open {
   turn: Turn
   idle?: 'succeeded' | 'failed' | 'interrupted'
+  /** The engine's reason for an interrupt: `inactivity` — nothing happened for long. */
+  idleReason?: 'user' | 'superseded' | 'inactivity'
   aborted: boolean
   completed?: number
   lastAssistant?: Assistant
@@ -505,6 +509,9 @@ function close(open: Open, last: boolean, live: { running: boolean; waiting: boo
         ? 'failed'
         : 'done'
   if (turn.status === 'stopped') delete turn.failure
+  if (turn.status === 'stopped' && open.idle === 'interrupted' && open.idleReason === 'inactivity')
+    turn.idled = true
+  else delete turn.idled
   if (!working) {
     turn.endedAt = open.completed ?? turn.startedAt
     // A step the engine left «running» in a turn that is over did not finish.
@@ -544,6 +551,7 @@ export function foldChat(
       // Work after the turn's end (a goal's next round, #1022): the turn goes on.
       if (o.idle) {
         delete o.idle
+        delete o.idleReason
         delete o.completed
         o.aborted = false
       }
@@ -568,6 +576,8 @@ export function foldChat(
     } else if (m.type === 'idle') {
       if (!open) continue
       open.idle = m.outcome
+      if (m.reason) open.idleReason = m.reason
+      else delete open.idleReason
       open.completed = m.time.created
     } else if (m.type === 'compaction') {
       rows.push({ kind: 'compaction', id: m.id, ...(m.status ? { status: m.status } : {}) })

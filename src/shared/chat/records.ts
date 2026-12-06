@@ -102,10 +102,12 @@ export type MessageRec =
       time: { created: number }
     }
   | {
-      /** The turn's end: `interrupted` — the person stopped it. */
+      /** The turn's end: `interrupted` — stopped, by the person unless `reason` says otherwise. */
       type: 'idle'
       id: string
       outcome: 'succeeded' | 'failed' | 'interrupted'
+      /** Why it was interrupted (#1106): `inactivity` — nothing happened for long, the engine stopped it. */
+      reason?: 'user' | 'superseded' | 'inactivity'
       time: { created: number }
     }
   | {
