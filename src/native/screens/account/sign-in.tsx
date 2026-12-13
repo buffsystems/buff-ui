@@ -303,6 +303,7 @@ export function RegisterScreen({
   onSubmit,
   onSignIn,
   onBack,
+  invite,
 }: {
   email: string
   /** The login field; absent — no field, the service makes the login up (#994). */
@@ -326,6 +327,8 @@ export function RegisterScreen({
   onSubmit?: () => void
   onSignIn?: () => void
   onBack?: () => void
+  /** A friend's invitation (#976), under the password: the one kept, or a field for a code. */
+  invite?: ReactNode
 }) {
   const t = useT()
   const theme = useTheme()
@@ -402,6 +405,7 @@ export function RegisterScreen({
           }
         />
       </Field>
+      {invite}
       <View style={{ gap: theme.space(2) }}>
         {/* One line with its links inside (FL-07): a bordered row followed by two rows that
             looked like navigation read as three separate things. */}

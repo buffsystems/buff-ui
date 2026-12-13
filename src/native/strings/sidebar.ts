@@ -22,6 +22,7 @@ export const S = defineStrings({
   },
   'sidebar.settings': { ru: 'Настройки', en: 'Settings' },
   'sidebar.usage': { ru: 'Расход: {label}, {figure}', en: 'Usage: {label}, {figure}' },
+  'sidebar.invite': { ru: 'Пригласить друга', en: 'Invite a friend' },
   'sidebar.search': { ru: 'Поиск', en: 'Search' },
   'sidebar.results': { ru: 'Результаты', en: 'Results' },
   'sidebar.files': { ru: 'Файлы', en: 'Files' },

@@ -110,6 +110,12 @@
       --ui-segmented-cols: 4;
     }
   }
+  /* A finger's size on a touch screen (#1122): a choice in a dialog on a phone is pressed, not clicked. */
+  @media (pointer: coarse) {
+    .ui-segmented__item {
+      min-height: 2.75rem;
+    }
+  }
 }
 
 /* A view switch (#1066): a quiet track with the chosen view as a light chip on it — the look the

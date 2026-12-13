@@ -164,6 +164,9 @@ export function Composer({
             accessibilityLabel={placeholder ?? t('buffcode.promptPlaceholder')}
             style={{
               flex: 1,
+              // A sent message empties the box, and iOS keeps it as tall as the text it held
+              // (#1134): an empty box is its one line, told outright.
+              ...(value === '' ? { height: open ? 44 : 36 } : {}),
               minHeight: open ? 44 : 36,
               maxHeight: open ? 120 : 36,
               paddingHorizontal: 6,

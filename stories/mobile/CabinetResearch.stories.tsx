@@ -120,6 +120,20 @@ export const Export: Story = {
     </>
   ),
 }
+/** #1122: the document and, next to it, the discussion with the analyst as a file of its own. */
+export const ExportWithDialogue: Story = {
+  render: () => (
+    <>
+      <ResearchScreen status={online} research={researchDone} />
+      <ExportSheet
+        title="Выгрузить исследование"
+        onPdf={() => {}}
+        onMarkdown={() => {}}
+        dialogue={{ onPdf: () => {}, onMarkdown: () => {} }}
+      />
+    </>
+  ),
+}
 
 export const New: Story = {
   render: () => (

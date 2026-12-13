@@ -23,6 +23,7 @@ export { sizeText, usageLine, usagePercent } from './usage.ts'
 export { byteParts, usedPercent } from './bytes.ts'
 export { follow, FOLLOWING, NEAR_END, type Follow, type FollowEvent, type Move } from './follow.ts'
 export * from './import-model.ts'
+export * from './harness-import-model.ts'
 export { groupPictures } from './picture-rows.ts'
 export {
   PICTURE_OLD_MAX,

@@ -9,6 +9,7 @@ import type { IconName } from '../../../icons.ts'
 import type { Translate } from '../../../i18n.ts'
 import { Row, RowGroup } from '../../../Row.tsx'
 import { ConfirmSheet, Sheet } from '../../../Sheet.tsx'
+import { Toggle } from '../../notifications/toggle.tsx'
 import { useT } from '../../../theme.tsx'
 import type { Pause, RunAction } from './model.ts'
 
@@ -120,17 +121,36 @@ export function ExportSheet({
   title,
   onPdf,
   onMarkdown,
+  work,
+  onWork,
+  dialogue,
   onClose,
 }: {
   title: string
   onPdf?: () => void
   onMarkdown?: () => void
+  /** A chat's export (#1122): the conversation only, or with the agent's work. None — not asked. */
+  work?: boolean
+  onWork?: (on: boolean) => void
+  /** A research's discussion as a file of its own (#1122), next to its document. */
+  dialogue?: { onPdf: () => void; onMarkdown: () => void }
   onClose?: () => void
 }) {
   const t = useT()
   return (
     <Sheet title={title} onClose={onClose}>
-      <RowGroup>
+      {onWork && (
+        <RowGroup>
+          <Row
+            title={t('devt.exportWork')}
+            subtitle={t('devt.exportWorkHint')}
+            trailing={
+              <Toggle value={work ?? false} label={t('devt.exportWork')} onChange={onWork} />
+            }
+          />
+        </RowGroup>
+      )}
+      <RowGroup {...(dialogue ? { title: t('devt.exportDocument') } : {})}>
         {/* A format the host cannot produce is not offered. */}
         {onPdf && (
           <Row
@@ -151,6 +171,24 @@ export function ExportSheet({
           />
         )}
       </RowGroup>
+      {dialogue && (
+        <RowGroup title={t('devt.exportDialogue')}>
+          <Row
+            icon="fileText"
+            title={t('devt.exportPdf')}
+            subtitle={t('cabinet.saveToPhone')}
+            onPress={dialogue.onPdf}
+            chevron
+          />
+          <Row
+            icon="download"
+            title={t('devt.exportMd')}
+            subtitle={t('cabinet.saveToPhone')}
+            onPress={dialogue.onMarkdown}
+            chevron
+          />
+        </RowGroup>
+      )}
     </Sheet>
   )
 }

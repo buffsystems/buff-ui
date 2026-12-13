@@ -155,12 +155,15 @@ export function AskListScreen({
 export function ThreadActionsSheet({
   onRename,
   onShare,
+  onExport,
   onDelete,
   onClose,
 }: {
   onRename?: () => void
   /** A public link to the thread (#821). */
   onShare?: () => void
+  /** The dialogue as a Markdown or PDF file (#1122). */
+  onExport?: () => void
   onDelete?: () => void
   onClose?: () => void
 }) {
@@ -170,6 +173,7 @@ export function ThreadActionsSheet({
       <RowGroup>
         <Row icon="pencil" title={t('common.rename')} onPress={onRename} />
         {onShare && <Row icon="share" title={t('share.action')} onPress={onShare} />}
+        {onExport && <Row icon="download" title={t('buffcode.actExport')} onPress={onExport} />}
         <Row icon="trash" title={t('common.delete')} destructive onPress={onDelete} />
       </RowGroup>
     </Sheet>

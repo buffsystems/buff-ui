@@ -5,6 +5,8 @@ import {
   ViewMenu,
   type SessionScreenProps,
 } from '../../src/native/screens/buffcode/index.ts'
+import { ExportSheet } from '../../src/native/screens/cabinet/index.ts'
+import '../../src/native/screens/share/index.ts'
 import {
   changes,
   details,
@@ -122,6 +124,38 @@ export const Menu: Story = {
     <>
       <SessionScreen {...base} />
       <ViewMenu />
+    </>
+  ),
+}
+/** #1122: the open chat's «…» with everything a live chat offers — export among them. */
+export const MenuFull: Story = {
+  render: () => (
+    <>
+      <SessionScreen {...base} />
+      <ViewMenu
+        onUsage={() => {}}
+        onDetails={() => {}}
+        onCompact={() => {}}
+        onUndo={() => {}}
+        onRename={() => {}}
+        onShare={() => {}}
+        onExport={() => {}}
+      />
+    </>
+  ),
+}
+/** #1122: the chat as a file — made on the machine, the agent's work on request. */
+export const ChatExport: Story = {
+  render: () => (
+    <>
+      <SessionScreen {...base} />
+      <ExportSheet
+        title="Экспорт чата"
+        work={false}
+        onWork={() => {}}
+        onPdf={() => {}}
+        onMarkdown={() => {}}
+      />
     </>
   ),
 }

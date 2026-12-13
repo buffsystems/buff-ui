@@ -109,6 +109,14 @@ export const S = defineStrings({
     en: 'The project’s tools listed no tests on the main branch.',
   },
   'devt.exportPdf': { ru: 'PDF (A4)', en: 'PDF (A4)' },
+  // #1122: a chat's export — the conversation only, or with the agent's work.
+  'devt.exportWork': { ru: 'С работой агента', en: "With the agent's work" },
+  'devt.exportDocument': { ru: 'Документ', en: 'Document' },
+  'devt.exportDialogue': { ru: 'Диалог', en: 'Dialogue' },
+  'devt.exportWorkHint': {
+    ru: 'Рассуждения, вызовы инструментов и команды',
+    en: 'Thinking, tool calls and commands',
+  },
   'devt.exportMd': { ru: 'Markdown', en: 'Markdown' },
   'devt.createTitle': { ru: 'Новая задача', en: 'New task' },
   'devt.statement': { ru: 'Постановка', en: 'Statement' },

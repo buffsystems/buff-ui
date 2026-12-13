@@ -120,6 +120,7 @@ export const S = defineStrings({
   'buffcode.actRedo': { ru: 'Вернуть ход', en: 'Redo' },
   'buffcode.actAgent': { ru: 'Сменить агента', en: 'Switch agent' },
   'buffcode.actExport': { ru: 'Экспорт чата', en: 'Export the chat' },
+  'buffcode.export': { ru: 'Экспорт…', en: 'Export…' },
   'buffcode.actCopyId': { ru: 'Скопировать ID', en: 'Copy the chat’s ID' },
   'buffcode.actMcp': { ru: 'MCP-серверы', en: 'MCP servers' },
 })

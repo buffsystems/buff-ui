@@ -10,6 +10,7 @@ import {
   NewQuestionScreen,
   RenameSheet,
   ThreadActionsSheet,
+  ExportSheet,
 } from '../../src/native/screens/cabinet/index.ts'
 import {
   offline,
@@ -68,7 +69,22 @@ export const ThreadActions: Story = {
   render: () => (
     <>
       <AskListScreen shell={shell} status={online} threads={threads} />
-      <ThreadActionsSheet />
+      <ThreadActionsSheet onShare={() => {}} onExport={() => {}} />
+    </>
+  ),
+}
+/** #1122: the thread as a file — Markdown or PDF, with Buff's reasoning or without. */
+export const ThreadExport: Story = {
+  render: () => (
+    <>
+      <AskThreadScreen status={online} thread={thread} />
+      <ExportSheet
+        title="Как устроен деплой на стенд"
+        work
+        onWork={() => {}}
+        onPdf={() => {}}
+        onMarkdown={() => {}}
+      />
     </>
   ),
 }

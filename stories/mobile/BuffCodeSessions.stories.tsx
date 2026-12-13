@@ -106,7 +106,13 @@ export const Actions: Story = {
   render: () => (
     <>
       <SessionsScreen install={machine} status={status} project={project} sessions={sessions} />
-      <SessionActionsSheet session={sessions[1]} />
+      <SessionActionsSheet
+        session={sessions[1]}
+        onRename={() => {}}
+        onMove={() => {}}
+        onExport={() => {}}
+        onDelete={() => {}}
+      />
     </>
   ),
 }

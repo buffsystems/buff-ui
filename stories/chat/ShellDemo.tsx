@@ -49,7 +49,15 @@ function Brand() {
   )
 }
 
-function SignedOutSidebar({ action }: { action: ReactNode; editing?: boolean }) {
+function SignedOutSidebar({
+  action,
+}: {
+  action: ReactNode
+  editing?: boolean
+  footerTop?: ReactNode
+  usageEnd?: ReactNode
+  noUsage?: boolean
+}) {
   const w = useChatWords()
   return (
     <SidebarFrame
@@ -81,7 +89,19 @@ function SignedOutSidebar({ action }: { action: ReactNode; editing?: boolean }) 
   )
 }
 
-function SignedInSidebar({ action, editing }: { action: ReactNode; editing?: boolean }) {
+function SignedInSidebar({
+  action,
+  editing,
+  footerTop,
+  usageEnd,
+  noUsage,
+}: {
+  action: ReactNode
+  editing?: boolean
+  footerTop?: ReactNode
+  usageEnd?: ReactNode
+  noUsage?: boolean
+}) {
   const w = useChatWords()
   return (
     <SidebarFrame
@@ -89,7 +109,18 @@ function SignedInSidebar({ action, editing }: { action: ReactNode; editing?: boo
       action={action}
       footer={
         <Nav label={w.account} density="pointer">
-          <SidebarUsage />
+          {footerTop}
+          {!noUsage &&
+            (usageEnd ? (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <SidebarUsage />
+                </div>
+                {usageEnd}
+              </div>
+            ) : (
+              <SidebarUsage />
+            ))}
           <NavItem icon={CircleUser} end={<Ellipsis aria-hidden />}>
             chat966a
           </NavItem>
@@ -223,6 +254,12 @@ export interface ShellDemoProps {
   /** One chat row is being renamed. */
   renaming?: boolean
   title?: string
+  /** A row over the account row of the sidebar's footer (#976: the invitation, marked out). */
+  footerTop?: ReactNode
+  /** A button to the right of the usage bar (#976: the invitation). */
+  usageEnd?: ReactNode
+  /** No usage row: a window on the person's own models. */
+  noUsage?: boolean
   children?: ReactNode
 }
 
@@ -233,6 +270,9 @@ export function ShellDemo({
   panel = 'empty',
   renaming = false,
   title,
+  footerTop,
+  usageEnd,
+  noUsage,
   children,
 }: ShellDemoProps) {
   const w = useChatWords()
@@ -256,7 +296,15 @@ export function ShellDemo({
   return (
     <AppShell
       mode={mode}
-      sidebar={<Sidebar action={collapse} editing={editing} />}
+      sidebar={
+        <Sidebar
+          action={collapse}
+          editing={editing}
+          footerTop={footerTop}
+          usageEnd={usageEnd}
+          noUsage={noUsage}
+        />
+      }
       rail={<Rail signedIn={signedIn} onExpand={() => setSidebarOpen(true)} />}
       sidebarOpen={sidebarOpen}
       onSidebarOpenChange={setSidebarOpen}

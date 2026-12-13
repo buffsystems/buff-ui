@@ -55,6 +55,7 @@ export const ICON_NAMES = [
   'gitBranch',
   'gitCommit',
   'gitPullRequest',
+  'gift',
   'globe',
   'history',
   'image',

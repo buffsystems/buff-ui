@@ -1,5 +1,5 @@
 /** @jsxRuntime automatic */
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { View } from 'react-native'
 import { Avatar, avatarColorOf } from '../../Avatar.tsx'
 import { Badge } from '../../Badge.tsx'
@@ -94,9 +94,12 @@ export function ProjectsScreen({
   onNewSession,
   onMenu,
   onRepair,
+  notice,
 }: {
   install: Install
   status: InstallStatus
+  /** A quiet card over the lists: the chats coming over from Claude Code and Codex (#1138). */
+  notice?: ReactNode
   /** The projects, already in the picked order. */
   projects: BcProject[]
   loading?: boolean
@@ -175,6 +178,11 @@ export function ProjectsScreen({
           />
         }
       >
+        {notice && (
+          <View style={{ paddingTop: theme.space(3) }}>
+            <Gutter>{notice}</Gutter>
+          </View>
+        )}
         {empty ? (
           <EmptyState
             icon="folderOpen"

@@ -1,12 +1,18 @@
 /** @jsxRuntime automatic */
 import { Platform, ScrollView, TextInput, View } from 'react-native'
 import { tokenColor } from './Code.tsx'
-import { highlight } from './highlight.ts'
+import { sourcePieces } from './source-pieces.ts'
 import { Text } from './Text.tsx'
 import { useTheme } from './theme.tsx'
 
-/** Past this many characters a file is shown plain: colouring it would stall the phone. */
+/** Past this many characters a file is shown plain: even cutting it into tokens would stall the phone. */
 const HIGHLIGHT_MAX = 200_000
+/**
+ * How many coloured tokens one text may carry. Android lays the text out anew for every span and
+ * the time grows far faster than their number — measured on the released app: about 300 coloured
+ * tokens open within a second, 900 take five, and 4 000 kept the phone busy for over ten minutes.
+ */
+const COLOURED_MAX = 300
 
 /**
  * The source of a file as ONE piece of text (#936), so a fragment of several lines — or all of
@@ -22,17 +28,16 @@ export function SourceText({ code, language }: { code: string; language?: string
   const text = code.replace(/\r\n/g, '\n')
   const count = text.split('\n').length
   const mono = { ...theme.text.mono, fontFamily: theme.font.mono, color: theme.colors.foreground }
-  const body =
-    text.length > HIGHLIGHT_MAX
-      ? text
-      : highlight(text, language).map((tokens, i) => [
-          i > 0 ? '\n' : '',
-          ...tokens.map((tok, j) => (
-            <Text key={`${i}.${j}`} variant="mono" style={{ color: tokenColor(theme, tok.kind) }}>
-              {tok.text}
-            </Text>
-          )),
-        ])
+  const pieces = text.length > HIGHLIGHT_MAX ? [text] : sourcePieces(text, language, COLOURED_MAX)
+  const body = pieces.map((piece, i) =>
+    typeof piece === 'string' ? (
+      piece
+    ) : (
+      <Text key={i} variant="mono" style={{ color: tokenColor(theme, piece.kind) }}>
+        {piece.text}
+      </Text>
+    ),
+  )
   return (
     <View style={{ flexDirection: 'row' }}>
       <Text

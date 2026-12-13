@@ -128,6 +128,38 @@ test('the usage row opens the usage page (#1112); without a handler it is no but
   expect(screen.getByText('59 %')).toBeTruthy()
 })
 
+// #976: «Пригласить друга» — a gift button right of the usage bar; without the bar, a marked row.
+test('the invitation: a gift beside the usage bar, or a marked row without it; nothing while off', () => {
+  const pressed: string[] = []
+  const invite = { label: 'Скидка 500 ₽ вам и другу', badge: '−500 ₽' }
+  const usage = { label: '5 часов', value: 0.59, figure: '59 %' }
+  const drawer = (account: MachineDrawerContent['account']) =>
+    wrap(
+      <SidebarDrawer
+        installs={[{ ...laptop, name: 'Облако Buff' }]}
+        currentId="m"
+        content={content({ surface: 'phone-web', ...(account ? { account } : {}) })}
+        onHome={() => {}}
+        onAddInstall={() => {}}
+        onSettings={() => {}}
+        onUsage={() => pressed.push('usage')}
+        onInvite={() => pressed.push('invite')}
+      />,
+    )
+  const view = render(drawer({ name: 'chat966a', usage, invite }))
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Пригласить друга: Скидка 500 ₽ вам и другу' }),
+  )
+  expect(screen.queryByText('−500 ₽')).toBeNull()
+  view.rerender(drawer({ name: 'chat966a', invite }))
+  expect(screen.getByText('−500 ₽')).toBeTruthy()
+  fireEvent.click(screen.getByText('Пригласить друга'))
+  expect(pressed).toEqual(['invite', 'invite'])
+  view.rerender(drawer({ name: 'chat966a', usage }))
+  expect(screen.queryByText('Пригласить друга')).toBeNull()
+  expect(screen.queryByRole('button', { name: /Пригласить друга/ })).toBeNull()
+})
+
 test('the cloud’s drawer has its results and files, and the account’s plate that opens the settings', () => {
   const pressed: string[] = []
   render(

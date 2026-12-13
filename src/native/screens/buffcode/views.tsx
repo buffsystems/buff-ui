@@ -106,6 +106,7 @@ export function ViewMenu({
   onRedo,
   onRename,
   onShare,
+  onExport,
   onClose,
 }: {
   onUsage?: () => void
@@ -117,6 +118,8 @@ export function ViewMenu({
   onRename?: () => void
   /** A public link to the session (#821). */
   onShare?: () => void
+  /** The chat as a Markdown or PDF file, made on the machine (#1122). */
+  onExport?: () => void
   onClose?: () => void
 }) {
   const t = useT()
@@ -163,6 +166,9 @@ export function ViewMenu({
             : []),
           ...(onShare
             ? [{ label: t('share.action'), icon: 'share' as const, onPress: onShare }]
+            : []),
+          ...(onExport
+            ? [{ label: t('buffcode.export'), icon: 'download' as const, onPress: onExport }]
             : []),
         ].map((item) => (
           <Pressable

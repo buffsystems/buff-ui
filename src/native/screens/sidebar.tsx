@@ -105,6 +105,7 @@ export function SidebarDrawer({
   onHome,
   onSettings,
   onUsage,
+  onInvite,
   onAddInstall,
   onPickProject,
   onSelectRecent,
@@ -135,6 +136,8 @@ export function SidebarDrawer({
   onSettings: () => void
   /** A machine's drawer (#1112): the usage row opens the usage page. */
   onUsage?: () => void
+  /** A machine's drawer (#976): «Пригласить друга» beside the usage row opens its section. */
+  onInvite?: () => void
   onAddInstall: () => void
   /** Another project for the open section. */
   onPickProject?: () => void
@@ -195,6 +198,7 @@ export function SidebarDrawer({
               {...(onAllSessions ? { onMoreChats: onAllSessions } : {})}
               onAccount={onSettings}
               {...(onUsage ? { onUsage } : {})}
+              {...(onInvite ? { onInvite } : {})}
               {...(onSelectInstall ? { onSelectInstall } : {})}
               onAddInstall={onAddInstall}
               {...(onClose ? { onClose } : {})}

@@ -19,10 +19,18 @@ import {
 
 describe('the sidebar’s menu', () => {
   it('lists the same order everywhere, with the cloud’s and the computer’s own pages', () => {
-    const cloud = ['search', 'automations', 'workflows', 'results', 'files', 'newChat']
+    const cloud = ['search', 'automations', 'workflows', 'results', 'newChat']
     const computer = ['search', 'automations', 'workflows', 'phone', 'settings', 'newChat']
     assert.deepEqual(sidebarItems('web'), cloud)
-    assert.deepEqual(sidebarItems('phone-web'), cloud)
+    // #1133: the web chat shows what the agent made, never the folders; the phone keeps «Файлы».
+    assert.deepEqual(sidebarItems('phone-web'), [
+      'search',
+      'automations',
+      'workflows',
+      'results',
+      'files',
+      'newChat',
+    ])
     assert.deepEqual(sidebarItems('window'), computer)
     assert.deepEqual(sidebarItems('phone-window'), computer)
   })

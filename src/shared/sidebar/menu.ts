@@ -31,6 +31,8 @@ const ORDER: readonly SidebarItem[] = [
 
 /** Pages only the cloud has: what it made and what it keeps. */
 const CLOUD_ONLY: ReadonlySet<SidebarItem> = new Set(['results', 'files'])
+/** The web chat shows only what the agent made, never the folders (#1133): «Файлы» is the phone's. */
+const PHONE_ONLY: ReadonlySet<SidebarItem> = new Set(['files'])
 /** Pages only a computer's Buff Code has: its phone pairing and its settings. */
 const COMPUTER_ONLY: ReadonlySet<SidebarItem> = new Set(['phone', 'settings'])
 
@@ -38,7 +40,11 @@ const cloud = (surface: SidebarSurface): boolean => surface === 'web' || surface
 
 /** The menu's items for a surface, in their one order. */
 export function sidebarItems(surface: SidebarSurface): SidebarItem[] {
-  return ORDER.filter((item) => (cloud(surface) ? !COMPUTER_ONLY.has(item) : !CLOUD_ONLY.has(item)))
+  return ORDER.filter(
+    (item) =>
+      (cloud(surface) ? !COMPUTER_ONLY.has(item) : !CLOUD_ONLY.has(item)) &&
+      !(surface === 'web' && PHONE_ONLY.has(item)),
+  )
 }
 
 /** The lists under the menu: the projects only in their view; the chats always. */

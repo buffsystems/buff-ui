@@ -22,7 +22,7 @@ import {
   type SidebarItem,
   type SidebarSurface,
 } from '../../shared/sidebar/menu.ts'
-import { StatusDot, toneColors } from '../Badge.tsx'
+import { Badge, StatusDot, toneColors } from '../Badge.tsx'
 import { IconButton } from '../Button.tsx'
 import { Segmented } from '../Field.tsx'
 import { Icon } from '../Icon.tsx'
@@ -103,6 +103,12 @@ export interface MachineDrawerContent {
     name: string
     /** `value` — the share used, 0…1; `tone` — past the warning threshold, or spent. */
     usage?: { label: string; value: number; figure: string; tone?: 'warn' | 'crit' }
+    /**
+     * «Пригласить друга» (#976): a gift button right of the usage bar; without the bar, a marked
+     * row. `label` names it («Скидка 500 ₽ вам и другу»), `badge` marks the row («−500 ₽»).
+     * Absent — the programme is off.
+     */
+    invite?: { label: string; badge: string }
   }
 }
 
@@ -246,6 +252,8 @@ export interface MachineDrawerActions {
   onAccount?: () => void
   /** The usage row above the plate (#1112): the usage page; absent — the row is no button. */
   onUsage?: () => void
+  /** «Пригласить друга» (#976): its section. */
+  onInvite?: () => void
   onSelectInstall?: (id: string) => void
   onAddInstall?: () => void
   onClose?: () => void
@@ -670,50 +678,68 @@ export function MachineDrawer({
           }}
         >
           {content.account.usage && (
-            <Pressable
-              disabled={!on.onUsage}
-              {...(on.onUsage
-                ? {
-                    accessibilityRole: 'button' as const,
-                    accessibilityLabel: t('sidebar.usage', {
-                      label: content.account.usage.label,
-                      figure: content.account.usage.figure,
-                    }),
-                    onPress: on.onUsage,
-                  }
-                : {})}
-              style={({ pressed }) => ({
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: theme.space(3),
-                paddingHorizontal: theme.space(4),
-                minHeight: on.onUsage ? theme.touch : 32,
-                borderRadius: theme.radius.md,
-                backgroundColor: pressed ? c.muted : 'transparent',
-              })}
-            >
-              <Text variant="caption" tone="muted">
-                {content.account.usage.label}
-              </Text>
-              <View style={{ flex: 1, height: 4, borderRadius: 4, backgroundColor: c.muted2 }}>
-                <View
-                  style={{
-                    width: `${Math.round(Math.min(1, Math.max(0, content.account.usage.value)) * 100)}%`,
-                    height: 4,
-                    borderRadius: 4,
-                    backgroundColor:
-                      content.account.usage.tone === 'crit'
-                        ? c.destructive
-                        : content.account.usage.tone === 'warn'
-                          ? c.warning
-                          : c.primary,
-                  }}
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Pressable
+                disabled={!on.onUsage}
+                {...(on.onUsage
+                  ? {
+                      accessibilityRole: 'button' as const,
+                      accessibilityLabel: t('sidebar.usage', {
+                        label: content.account.usage.label,
+                        figure: content.account.usage.figure,
+                      }),
+                      onPress: on.onUsage,
+                    }
+                  : {})}
+                style={({ pressed }) => ({
+                  flex: 1,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: theme.space(3),
+                  paddingHorizontal: theme.space(4),
+                  minHeight: on.onUsage ? theme.touch : 32,
+                  borderRadius: theme.radius.md,
+                  backgroundColor: pressed ? c.muted : 'transparent',
+                })}
+              >
+                <Text variant="caption" tone="muted">
+                  {content.account.usage.label}
+                </Text>
+                <View style={{ flex: 1, height: 4, borderRadius: 4, backgroundColor: c.muted2 }}>
+                  <View
+                    style={{
+                      width: `${Math.round(Math.min(1, Math.max(0, content.account.usage.value)) * 100)}%`,
+                      height: 4,
+                      borderRadius: 4,
+                      backgroundColor:
+                        content.account.usage.tone === 'crit'
+                          ? c.destructive
+                          : content.account.usage.tone === 'warn'
+                            ? c.warning
+                            : c.primary,
+                    }}
+                  />
+                </View>
+                <Text variant="caption" tone="muted">
+                  {content.account.usage.figure}
+                </Text>
+              </Pressable>
+              {content.account.invite && on.onInvite && (
+                <IconButton
+                  icon="gift"
+                  label={`${t('sidebar.invite')}: ${content.account.invite.label}`}
+                  onPress={on.onInvite}
                 />
-              </View>
-              <Text variant="caption" tone="muted">
-                {content.account.usage.figure}
-              </Text>
-            </Pressable>
+              )}
+            </View>
+          )}
+          {!content.account.usage && content.account.invite && on.onInvite && (
+            <DrawerRow
+              icon="gift"
+              label={t('sidebar.invite')}
+              onPress={on.onInvite}
+              trailing={<Badge tone="info">{content.account.invite.badge}</Badge>}
+            />
           )}
           <DrawerRow
             icon="circleUser"

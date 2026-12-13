@@ -41,4 +41,5 @@
 @import './components/markdown.css';
 @import './components/transcript.css';
 @import './components/import.css';
+@import './components/harness-import.css';
 @import './components/run-card.css';

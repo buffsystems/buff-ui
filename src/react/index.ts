@@ -338,4 +338,10 @@ export { CompactionNote } from './chat/CompactionNote.tsx'
 export { ShowWhole, WholeMessage, type Whole } from './chat/ShowWhole.tsx'
 export { useTranscriptFollow, type TranscriptFollow } from './chat/follow.ts'
 export { TranscriptRows } from './chat/Transcript.tsx'
-export { ChatImport } from './import/index.ts'
+export {
+  ChatImport,
+  HarnessImportSection,
+  HarnessOffer,
+  HarnessProgress,
+  HarnessResult,
+} from './import/index.ts'
