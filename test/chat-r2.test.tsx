@@ -263,6 +263,25 @@ test('the plan’s question: one press starts; «revise» asks what to change; d
   expect(onDecline).toHaveBeenCalledOnce()
 })
 
+// The press of a marked file is named the way it reads — «Open 1 notes.txt» — not with the
+// number left out (axe label-content-name-mismatch, v0.42.0 stand check, #1146).
+test('a marked file is opened by a press named with its number', async () => {
+  const onOpen = vi.fn()
+  render(
+    <AttachmentChips
+      label="Files"
+      removeLabel=""
+      openLabel="Open {name}"
+      onOpen={onOpen}
+      items={[{ id: 'a', name: 'notes.txt', kind: 'file', mark: 1 }]}
+    />,
+  )
+  const press = screen.getByRole('button', { name: 'Open 1 notes.txt' })
+  expect(press.textContent?.replace(/\s+/g, ' ').trim()).toBe('1 notes.txt')
+  await userEvent.click(press)
+  expect(onOpen).toHaveBeenCalledWith('a')
+})
+
 test('a picture shows itself; a sent file opens; a removed chip hands the focus on', async () => {
   const onOpen = vi.fn()
   const { rerender } = render(

@@ -84,9 +84,11 @@ export function AttachmentChips({
         const face = (
           <>
             {mark !== undefined && (
-              <span className="ui-attachment__n" aria-hidden>
-                {mark}
-              </span>
+              <>
+                <span className="ui-attachment__n" aria-hidden>
+                  {mark}
+                </span>{' '}
+              </>
             )}
             {state === 'uploading' && !thumb ? (
               <LoaderCircle aria-hidden className="ui-spinner ui-attachment__icon" />
@@ -111,7 +113,11 @@ export function AttachmentChips({
               <button
                 type="button"
                 className="ui-attachment__open"
-                aria-label={(openLabel ?? '{name}').replace('{name}', name)}
+                // Named the way it reads, number first (axe label-content-name-mismatch).
+                aria-label={(openLabel ?? '{name}').replace(
+                  '{name}',
+                  mark === undefined ? name : `${mark} ${name}`,
+                )}
                 onClick={() => onOpen(id)}
               >
                 {face}
