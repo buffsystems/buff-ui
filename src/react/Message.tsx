@@ -19,9 +19,15 @@ export function UserMessage({
   attachments,
   actions,
   marked,
+  marks,
+  onMark,
   className,
 }: {
   text: string
+  /** The numbers of its attachments (#1146): their marks in the text are presses. */
+  marks?: ReadonlySet<number>
+  /** A press on mark `n`: the host opens that attachment. */
+  onMark?: (n: number) => void
   /** Files sent with it (an `AttachmentChips` without remove buttons). */
   attachments?: ReactNode
   /** A `MessageActions`. */
@@ -47,7 +53,12 @@ export function UserMessage({
             )}
           >
             {/* Formulas are for answers: the person's own LaTeX is shown as typed (#1038). */}
-            <Markdown source={text} math={false} />
+            <Markdown
+              source={text}
+              math={false}
+              {...(marks ? { marks } : {})}
+              {...(onMark ? { onMark } : {})}
+            />
           </div>
         )}
         {long && (

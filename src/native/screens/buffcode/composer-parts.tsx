@@ -10,6 +10,7 @@ import { useLocale, useT, useTheme } from '../../theme.tsx'
 import type { PermissionMode } from './model.ts'
 import { MenuButton } from '../../MenuButton.tsx'
 import type { ModeView, WorkMode } from '../../../shared/composer.ts'
+import { linesLabel } from '../../../shared/chat/attachment-marks.ts'
 
 /** An attachment in the composer: a thumbnail or a file mark, the name, the upload progress. */
 
@@ -43,6 +44,7 @@ export function AttachmentChip({
         maxWidth: 220,
       }}
     >
+      {attachment.mark !== undefined && <MarkNumber n={attachment.mark} />}
       {attachment.preview ? (
         // The picture itself, not an icon of a picture (R2-12).
         <Image
@@ -62,7 +64,13 @@ export function AttachmentChip({
           }}
         >
           <Icon
-            name={attachment.kind === 'image' ? 'image' : 'fileText'}
+            name={
+              attachment.kind === 'image'
+                ? 'image'
+                : attachment.kind === 'text' || attachment.kind === 'quote'
+                  ? 'fileText'
+                  : 'file'
+            }
             size={14}
             color={attachment.kind === 'image' ? '#fff' : c.mutedForeground}
           />
@@ -75,7 +83,9 @@ export function AttachmentChip({
         <Text variant="caption" tone="muted" style={{ fontSize: 10, lineHeight: 12 }}>
           {uploading
             ? t('buffcode.uploading', { percent: Math.round((attachment.progress ?? 0) * 100) })
-            : sizeLabel(attachment.size, locale)}
+            : attachment.lines !== undefined
+              ? linesLabel(attachment.lines, locale)
+              : sizeLabel(attachment.size, locale)}
         </Text>
         {uploading && (
           <View style={{ height: 2, backgroundColor: c.muted2, borderRadius: 2, marginTop: 2 }}>
@@ -97,6 +107,38 @@ export function AttachmentChip({
         size="sm"
         disabled={disabled}
       />
+    </View>
+  )
+}
+
+/** The number of an attachment's mark in the text (#1146): «1» for «[Картинка 1]». */
+export function MarkNumber({ n, size = 18 }: { n: number; size?: number }) {
+  const theme = useTheme()
+  return (
+    <View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={{
+        minWidth: size,
+        height: size,
+        paddingHorizontal: 4,
+        borderRadius: 5,
+        backgroundColor: theme.colors.primary,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <Text
+        style={{
+          color: theme.colors.primaryForeground,
+          fontSize: Math.round(size * 0.62),
+          lineHeight: size,
+          fontWeight: '600',
+          fontVariant: ['tabular-nums'],
+        }}
+      >
+        {n}
+      </Text>
     </View>
   )
 }

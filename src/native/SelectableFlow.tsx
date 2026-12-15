@@ -8,6 +8,7 @@ import { InlineMath, useDrawsMath } from './Math.tsx'
 import { ProseAnchorsContext } from './prose-anchors.tsx'
 import { Text } from './Text.tsx'
 import { useHost, useTheme } from './theme.tsx'
+import { MarkedWords } from './prose-marks.tsx'
 
 /** The blocks that read as running text: they join one selectable text (#947). */
 export type FlowBlock = Extract<Block, { kind: 'heading' | 'paragraph' | 'list' }>
@@ -154,7 +155,7 @@ export function InlineSpans({ text, pressable = true }: { text: string; pressabl
     }
     if (part.kind === 'math')
       return <InlineMath key={i} tex={part.text} display={part.display} source={part.source} />
-    return <Fragment key={i}>{part.text}</Fragment>
+    return <MarkedWords key={i} text={part.text} />
   })
 }
 

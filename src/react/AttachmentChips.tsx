@@ -1,6 +1,14 @@
 /** @jsxRuntime automatic */
 import { useRef } from 'react'
-import { AlertCircle, FileText, Image as ImageIcon, LoaderCircle, X } from 'lucide-react'
+import {
+  AlertCircle,
+  FileText,
+  Image as ImageIcon,
+  LoaderCircle,
+  TextAlignStart,
+  TextQuote,
+  X,
+} from 'lucide-react'
 import { cx } from './cx.ts'
 
 export interface AttachmentChip {
@@ -8,7 +16,10 @@ export interface AttachmentChip {
   name: string
   /** «120 КБ» */
   size?: string
-  kind: 'image' | 'file'
+  /** `text` — a pasted text folded into a block (#1146). */
+  kind: 'image' | 'file' | 'text' | 'quote'
+  /** The number of its mark in the text (#1146): «1» for «[Картинка 1]». */
+  mark?: number
   state?: 'uploading' | 'ready' | 'failed'
   /** Why it failed, in the person's words; read out with the name. */
   problem?: string
@@ -59,10 +70,24 @@ export function AttachmentChips({
   if (items.length === 0) return null
   return (
     <ul ref={list} className="ui-attachments" aria-label={label}>
-      {items.map(({ id, name, size, kind, state = 'ready', problem, thumb }, index) => {
-        const Icon = state === 'failed' ? AlertCircle : kind === 'image' ? ImageIcon : FileText
+      {items.map(({ id, name, size, kind, state = 'ready', problem, thumb, mark }, index) => {
+        const Icon =
+          state === 'failed'
+            ? AlertCircle
+            : kind === 'image'
+              ? ImageIcon
+              : kind === 'text'
+                ? TextAlignStart
+                : kind === 'quote'
+                  ? TextQuote
+                  : FileText
         const face = (
           <>
+            {mark !== undefined && (
+              <span className="ui-attachment__n" aria-hidden>
+                {mark}
+              </span>
+            )}
             {state === 'uploading' && !thumb ? (
               <LoaderCircle aria-hidden className="ui-spinner ui-attachment__icon" />
             ) : thumb && state !== 'failed' ? (

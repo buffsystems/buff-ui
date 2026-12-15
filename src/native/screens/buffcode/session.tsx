@@ -142,6 +142,8 @@ export interface SessionScreenProps {
   onMore?: () => void
   onSide?: () => void
   onPrompt?: (text: string) => void
+  /** Where the caret stands in the box (#1146): the next attachment's mark goes there. */
+  onPromptSelection?: (at: number) => void
   onSend?: () => void
   onStop?: () => void
   onAttach?: () => void
@@ -667,6 +669,7 @@ export function SessionScreen(p: SessionScreenProps) {
                   sending={p.sending ?? false}
                   attachments={p.attachments}
                   onChange={p.onPrompt}
+                  {...(p.onPromptSelection ? { onSelection: p.onPromptSelection } : {})}
                   // The person's own send takes the view to the new message (CH-06).
                   onSend={() => (follow.sent(), p.onSend?.())}
                   onStop={p.onStop}

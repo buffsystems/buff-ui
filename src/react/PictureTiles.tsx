@@ -18,6 +18,8 @@ export interface PictureTile {
   onOpen?: () => void
   /** Sits over the tile's lower edge beside the name while the pointer is on it (download). */
   actions?: ReactNode
+  /** The number of its mark in the message's text (#1146): «1» for «[Картинка 1]». */
+  mark?: number
 }
 
 /**
@@ -131,6 +133,11 @@ function Tile({
         >
           {face}
         </button>
+      )}
+      {item.mark !== undefined && (
+        <span className="ui-picture__n" aria-hidden>
+          {item.mark}
+        </span>
       )}
       <span className="ui-picture__bar">
         <span className="ui-picture__name" title={item.name}>

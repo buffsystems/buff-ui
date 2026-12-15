@@ -88,6 +88,7 @@ export function NewSessionScreen({
   starting = false,
   onBack,
   onPrompt,
+  onPromptSelection,
   staged = [],
   onAttach,
   onRemoveStaged,
@@ -107,6 +108,8 @@ export function NewSessionScreen({
   starting?: boolean
   onBack?: () => void
   onPrompt?: (text: string) => void
+  /** Where the caret stands in the box (#1146): the next attachment's mark goes there. */
+  onPromptSelection?: (at: number) => void
   /** Files for the first message (#943); no handler — the page attaches nothing. */
   staged?: Attachment[]
   onAttach?: () => void
@@ -191,6 +194,7 @@ export function NewSessionScreen({
         focusKey={focus}
         placeholder={t(setup ? 'buffcode.setupPrompt' : 'buffcode.promptPlaceholder')}
         onChange={onPrompt}
+        {...(onPromptSelection ? { onSelection: onPromptSelection } : {})}
         onSend={send}
         {...(onAttach ? { onAttach } : {})}
         {...(onRemoveStaged ? { onRemoveAttachment: onRemoveStaged } : {})}

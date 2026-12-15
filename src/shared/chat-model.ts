@@ -153,6 +153,8 @@ export interface PictureFile {
   preview?: string
   pending?: boolean
   ratio?: number
+  /** The number of its mark in the person's message (#1146): «1» for «[Картинка 1]». */
+  mark?: number
 }
 
 export type TimelineItem =

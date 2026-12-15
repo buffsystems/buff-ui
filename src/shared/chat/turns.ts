@@ -3,6 +3,7 @@
 // it handed over, its plan, what it saved to memory, the answer, and how it all ended. The
 // transcript draws one summary line per turn from this; nothing is dropped — every call is a
 // step, or a card (a handed-over file, the plan).
+import { fileMark } from './attachment-marks.ts'
 import type {
   FailureRec,
   MemorySavedRec,
@@ -541,7 +542,8 @@ export function foldChat(
       open.turn.user = {
         id: m.id,
         text: m.text,
-        files: (m.files ?? []).filter((f) => !f.mention),
+        // An @-mention names a file in the words already; a mark («[Картинка 1]», #1146) is shown.
+        files: (m.files ?? []).filter((f) => !f.mention || fileMark(f.mention)),
         clipped: m.clipped === true,
         at: m.time.created,
       }

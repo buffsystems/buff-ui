@@ -22,6 +22,7 @@ import {
   type FlowBlock,
 } from './SelectableFlow.tsx'
 import { Text } from './Text.tsx'
+import { ProseMarksContext, type ProseMarks } from './prose-marks.tsx'
 import { useTheme } from './theme.tsx'
 
 /**
@@ -87,6 +88,8 @@ export interface ProseProps {
   textKey?: string
   /** `false` — formulas are not read (#1038): the person's own message is shown as typed. */
   math?: boolean
+  /** The attachments of the person's message (#1146): their marks in the text are presses. */
+  marks?: ProseMarks
 }
 
 /**
@@ -94,10 +97,12 @@ export interface ProseProps {
   screen's title, never level with it (#692), and a leading heading that only repeats
   `title` is dropped.
 */
-export function Prose({ math = true, ...props }: ProseProps) {
+export function Prose({ math = true, marks, ...props }: ProseProps) {
   return (
     <ProseMathContext.Provider value={math}>
-      <ProseBody {...props} math={math} />
+      <ProseMarksContext.Provider value={marks ?? null}>
+        <ProseBody {...props} math={math} />
+      </ProseMarksContext.Provider>
     </ProseMathContext.Provider>
   )
 }

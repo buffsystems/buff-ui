@@ -105,7 +105,14 @@ export interface Attachment {
   name: string
   /** Bytes, for the size label. */
   size: number
-  kind: 'image' | 'file'
+  /** `text` — a pasted text folded into a block, `quote` — a quoted piece of an answer (#1146). */
+  kind: 'image' | 'file' | 'text' | 'quote'
+  /** The number of its mark in the message's text (#1146): «1» for «[Картинка 1]». */
+  mark?: number
+  /** A text block's length in lines, said in place of a size. */
+  lines?: number
+  /** A text block's or a quote's own words (#1146): a press on its mark shows them in place. */
+  text?: string
   /** A transfer in progress, 0..1. */
   progress?: number
   /** The picture itself (a data: or file: URI), once the host has it: shown, not just named (#27). */

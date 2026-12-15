@@ -36,6 +36,10 @@ export interface MarkdownProps {
   pathExists?: (paths: string[]) => Promise<ReadonlySet<string>>
   /** Reads a picture the text names by path (#1047); absent — pictures are not drawn. */
   readImage?: (path: string) => Promise<Blob>
+  /** The numbers of the attachments the message holds (#1146): their marks are presses. */
+  marks?: ReadonlySet<number>
+  /** A press on mark `n`: the host opens that attachment. */
+  onMark?: (n: number) => void
   className?: string
 }
 
@@ -72,6 +76,8 @@ export function Markdown({
   math: draws = true,
   pathExists,
   readImage,
+  marks,
+  onMark,
   className,
 }: MarkdownProps) {
   const ref = useRef<HTMLDivElement>(null)
@@ -86,6 +92,7 @@ export function Markdown({
   const [math, setMath] = useState(loadedMath)
   // Which blocks plugins draw: a change of this set, not of the app's object, redraws the text.
   const drawn = plugins ? Object.keys(plugins.blocks).sort().join(' ') : ''
+  const held = marks ? [...marks].sort((a, b) => a - b).join(' ') : ''
 
   useEffect(() => {
     const el = ref.current
@@ -98,6 +105,7 @@ export function Markdown({
       ...(files.reads ? { picture: files.picture } : {}),
       ...(drawn ? { plugins: isPlugin } : {}),
       ...(draws ? (math ? { math } : {}) : { typed: true }),
+      ...(marks?.size ? { marks } : {}),
     })
     // The first formula brings the renderer; the text is drawn again once it is here.
     if (!math && html.includes('data-md-math'))
@@ -148,8 +156,19 @@ export function Markdown({
     })
     place()
     files.ask()
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `drawn` stands for `plugins`
-  }, [source, drawn, math, draws, words.copy, words.wrap, words.table, words.code, files.version])
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `drawn` stands for `plugins`, `held` for `marks`
+  }, [
+    source,
+    drawn,
+    math,
+    draws,
+    held,
+    words.copy,
+    words.wrap,
+    words.table,
+    words.code,
+    files.version,
+  ])
 
   const copyOut = (e: ClipboardEvent<HTMLDivElement>) => {
     const text = ref.current ? selectedSource(ref.current) : null
@@ -171,6 +190,8 @@ export function Markdown({
       heading?.scrollIntoView({ behavior: 'smooth', block: 'start' })
       return
     }
+    const mark = target.closest<HTMLButtonElement>('[data-md-mark]')
+    if (mark) return onMark?.(Number(mark.dataset.mdMark))
     const button = target.closest<HTMLButtonElement>('[data-md-action]')
     if (button) {
       const block = button.closest<HTMLElement>('.ui-codeblock')

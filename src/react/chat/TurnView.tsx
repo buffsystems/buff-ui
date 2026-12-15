@@ -17,6 +17,7 @@ import { Markdown } from '../Markdown.tsx'
 import { AssistantMessage, MessageActions, UserMessage, type MessageAction } from '../Message.tsx'
 import { toast } from '../toast.ts'
 import type { MemorySavedRec, SentFileRec } from '../../shared/chat/index.ts'
+import { fileMark } from '../../shared/chat/attachment-marks.ts'
 import { useChatHost } from './host.tsx'
 import type { NoteStatus } from '../../shared/chat/index.ts'
 import {
@@ -135,13 +136,27 @@ const isPicture = (file: SentFileRec): boolean =>
   Boolean(file.data && file.mime?.startsWith('image/'))
 const bytesOf = (data: string): Uint8Array<ArrayBuffer> =>
   Uint8Array.from(atob(data), (c) => c.charCodeAt(0))
+const textOf = (data: string): string => new TextDecoder().decode(bytesOf(data))
 
 /**
  * The files sent with a request: pictures show themselves as tiles and open large (#1033), any
  * other file is a chip that is saved. The transcript holds their bytes back (#1078): pictures are
  * asked for with their message once shown, any other file when it is opened.
  */
-function SentWith({ message, files: listed }: { message: string; files: SentFileRec[] }) {
+function SentWith({
+  message,
+  files: listed,
+  render,
+}: {
+  message: string
+  files: SentFileRec[]
+  /** The message drawn with the files (#1146): their view, the numbers of their marks, a mark's press. */
+  render: (sent: {
+    node: ReactNode
+    marks: ReadonlySet<number>
+    open: (n: number) => void
+  }) => ReactNode
+}) {
   const { t, saveFile = downloadBlob, wholeFiles } = useChatHost()
   const [shown, setShown] = useState<SentFileRec | null>(null)
   const [whole, setWhole] = useState<SentFileRec[] | null>(null)
@@ -164,40 +179,62 @@ function SentWith({ message, files: listed }: { message: string; files: SentFile
     if (got) setWhole(got)
     return got?.[i]
   }
-  const rows = files.map((file, i) => ({ file, id: String(i) }))
+  // #1146: a file put among the words has a mark there — «[Картинка 1]» — and its number here.
+  const rows = files.map((file, i) => ({ file, id: String(i), mark: fileMark(file.mention) }))
   const pictures = rows.filter((row) => isPicture(row.file))
   const others = rows.filter((row) => !isPicture(row.file))
-  return (
+  const save = (i: number) =>
+    void withBytes(i).then((file) => {
+      if (!file?.data) return
+      saveFile(
+        new Blob([bytesOf(file.data)], { type: file.mime ?? 'application/octet-stream' }),
+        file.name || t('msg.file'),
+      )
+    })
+  const marks = new Set(rows.flatMap((row) => (row.mark ? [row.mark.n] : [])))
+  // A text block or a quote opens in place; a picture large; any other file is saved.
+  const show = (i: number) => {
+    const row = rows[i]
+    if (!row) return
+    if (isPicture(row.file)) return setShown(row.file)
+    if (row.mark?.kind !== 'text' && row.mark?.kind !== 'quote') return save(i)
+    void withBytes(i).then((file) => file?.data && setShown(file))
+  }
+  const open = (n: number) => {
+    const i = rows.findIndex((r) => r.mark?.n === n)
+    if (i >= 0) show(i)
+  }
+  const node = (
     <>
       <PictureTiles
         align="end"
         label={t('card.pictures')}
         openLabel={t('card.openImage')}
-        items={pictures.map(({ file, id }) => ({
+        items={pictures.map(({ file, id, mark }) => ({
           id,
           name: file.name || t('msg.file'),
           src: `data:${file.mime};base64,${file.data}`,
           onOpen: () => setShown(file),
+          ...(mark ? { mark: mark.n } : {}),
         }))}
       />
       <AttachmentChips
         label={t('msg.files')}
         removeLabel=""
         openLabel={t('msg.openFile')}
-        items={others.map(({ file, id }) => ({
+        items={others.map(({ file, id, mark }) => ({
           id,
           name: file.name || t('msg.file'),
-          kind: file.mime?.startsWith('image/') ? 'image' : 'file',
+          kind:
+            mark?.kind === 'text' || mark?.kind === 'quote'
+              ? mark.kind
+              : file.mime?.startsWith('image/')
+                ? 'image'
+                : 'file',
+          ...(mark ? { mark: mark.n } : {}),
+          ...(mark?.detail && mark.kind !== 'file' ? { size: mark.detail } : {}),
         }))}
-        onOpen={(id) =>
-          void withBytes(Number(id)).then((file) => {
-            if (!file?.data) return
-            saveFile(
-              new Blob([bytesOf(file.data)], { type: file.mime ?? 'application/octet-stream' }),
-              file.name || t('msg.file'),
-            )
-          })
-        }
+        onOpen={(id) => show(Number(id))}
       />
       <Dialog
         open={shown !== null}
@@ -206,17 +243,22 @@ function SentWith({ message, files: listed }: { message: string; files: SentFile
         size="lg"
       >
         <DialogBody>
-          {shown && (
-            <img
-              className="ui-picture-whole"
-              src={`data:${shown.mime};base64,${shown.data}`}
-              alt={shown.name || t('msg.file')}
-            />
-          )}
+          {shown &&
+            (isPicture(shown) ? (
+              <img
+                className="ui-picture-whole"
+                src={`data:${shown.mime};base64,${shown.data}`}
+                alt={shown.name || t('msg.file')}
+              />
+            ) : (
+              // A pasted block or a quote (#1146) is read in place, as it was put in.
+              <pre className="ui-pasted-whole">{textOf(shown.data ?? '')}</pre>
+            ))}
         </DialogBody>
       </Dialog>
     </>
   )
+  return render({ node, marks, open })
 }
 
 /**
@@ -483,44 +525,55 @@ export const TurnView = memo(function TurnView({
   const edit = actions.canEdit?.(turn) === false ? undefined : actions.edit
   const retries = turn.failure?.type !== 'provider.quota'
 
+  const user = turn.user
+  // The person's message; with its files, their view and the presses of their marks (#1146).
+  const said = (
+    sent: { node: ReactNode; marks: ReadonlySet<number>; open: (n: number) => void } | null,
+  ) =>
+    user && (
+      <UserMessage
+        text={user.text}
+        {...(editing ? { marked: t('msg.editingMark') } : {})}
+        {...(sent ? { marks: sent.marks, onMark: sent.open } : {})}
+        attachments={
+          (sent || user.clipped) && (
+            <>
+              {sent?.node}
+              {user.clipped && <ShowWhole message={user.id} whole={actions.whole} />}
+            </>
+          )
+        }
+        actions={
+          <MessageActions
+            label={t('msg.user')}
+            aside={<time title={whole(user.at)}>{time(user.at)}</time>}
+            items={[
+              copyAction(user.text),
+              ...(edit
+                ? [
+                    {
+                      id: 'edit',
+                      icon: Pencil,
+                      label: waitFirst(t('msg.edit')),
+                      disabled: busy,
+                      onSelect: () => edit?.(turn),
+                    },
+                  ]
+                : []),
+            ]}
+          />
+        }
+      />
+    )
+
   return (
     <TurnBox last={last} id={`turn-${turn.id}`}>
-      {turn.user && (
-        <UserMessage
-          text={turn.user.text}
-          {...(editing ? { marked: t('msg.editingMark') } : {})}
-          attachments={
-            (turn.user.files.length > 0 || turn.user.clipped) && (
-              <>
-                {turn.user.files.length > 0 && (
-                  <SentWith message={turn.user.id} files={turn.user.files} />
-                )}
-                {turn.user.clipped && <ShowWhole message={turn.user.id} whole={actions.whole} />}
-              </>
-            )
-          }
-          actions={
-            <MessageActions
-              label={t('msg.user')}
-              aside={<time title={whole(turn.user.at)}>{time(turn.user.at)}</time>}
-              items={[
-                copyAction(turn.user.text),
-                ...(edit
-                  ? [
-                      {
-                        id: 'edit',
-                        icon: Pencil,
-                        label: waitFirst(t('msg.edit')),
-                        disabled: busy,
-                        onSelect: () => edit?.(turn),
-                      },
-                    ]
-                  : []),
-              ]}
-            />
-          }
-        />
-      )}
+      {user &&
+        (user.files.length > 0 ? (
+          <SentWith message={user.id} files={user.files} render={said} />
+        ) : (
+          said(null)
+        ))}
       {pieces.map((piece) =>
         piece.kind === 'work' ? (
           <Work

@@ -314,6 +314,66 @@ test('the person’s own pictures are tiles by the message that open large; a do
   expect(screen.getByRole('dialog', { name: 'photo.png' }).querySelector('img')).toBeTruthy()
 })
 
+// #1146: a file put among the words keeps its mark there; the mark is a press that opens it, and the
+// tile or the chip carries the same number. An @-mention is named in the words already: no chip.
+test('marks of the person’s attachments are presses; the files carry their numbers (#1146)', async () => {
+  const pasted = btoa(unescape(encodeURIComponent('строка 1\nстрока 2\nстрока 3')))
+  const text = 'На [Картинка 1] ошибка, лог [Текст 2: 3 строки], и @a.ts'
+  const messages: MessageRec[] = [
+    {
+      type: 'user',
+      id: 'u1',
+      text,
+      files: [
+        {
+          mime: 'image/png',
+          name: 'shot.png',
+          data: 'AA==',
+          mention: { start: 3, end: 15, text: '[Картинка 1]' },
+        },
+        {
+          mime: 'text/plain',
+          name: 'Вставленный текст',
+          data: pasted,
+          mention: { start: 28, end: 48, text: '[Текст 2: 3 строки]' },
+        },
+        {
+          mime: 'text/plain',
+          name: 'a.ts',
+          data: 'AA==',
+          mention: { start: 52, end: 57, text: '@a.ts' },
+        },
+      ],
+      time: { created: 0 },
+    },
+    {
+      type: 'assistant',
+      id: 'a1',
+      content: [{ type: 'text', text: 'Вижу.' }],
+      time: { created: 1, completed: 2 },
+    },
+    { type: 'idle', id: 'i1', outcome: 'succeeded', time: { created: 3 } },
+  ]
+  const { container } = render(wrap(view(turnOf(messages))))
+  const marks = [...container.querySelectorAll<HTMLButtonElement>('button.ui-mark')]
+  expect(marks.map((m) => m.getAttribute('aria-label'))).toEqual([
+    'Картинка 1',
+    'Текст 2: 3 строки',
+  ])
+  expect(container.querySelector('.ui-picture__n')?.textContent).toBe('1')
+  const chips = screen.getByRole('list', { name: 'Файлы сообщения' })
+  expect(chips.querySelectorAll('li')).toHaveLength(1)
+  expect(chips.querySelector('.ui-attachment__n')?.textContent).toBe('2')
+  fireEvent.click(marks[0]!)
+  expect(screen.getByRole('dialog', { name: 'shot.png' }).querySelector('img')).toBeTruthy()
+  fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
+  fireEvent.click(marks[1]!)
+  expect(
+    (await screen.findByRole('dialog', { name: 'Вставленный текст' })).querySelector('pre')
+      ?.textContent,
+  ).toBe('строка 1\nстрока 2\nстрока 3')
+})
+
 // #1056/#1057: a helper's call is a card between the work before it and the work after it;
 // folded at first, its head folds and opens it, «Подробнее» under it leads to its chat.
 test("a helper's card: in its place, folded, opened by its head, «Подробнее» to its chat", () => {

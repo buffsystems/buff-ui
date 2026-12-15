@@ -9,6 +9,7 @@ import {
   tileRatio,
 } from '../../../shared/chat/pictures.ts'
 import type { PictureFile } from '../../../shared/chat-model.ts'
+import { MarkNumber } from './composer-parts.tsx'
 import { useWide } from '../../wide.ts'
 import { Icon } from '../../Icon.tsx'
 import { Text } from '../../Text.tsx'
@@ -184,6 +185,11 @@ function PictureTile({
         />
       ) : (
         <Icon name="image" size={20} color={c.mutedForeground} />
+      )}
+      {file.mark !== undefined && (
+        <View style={{ position: 'absolute', top: 6, left: 6 }}>
+          <MarkNumber n={file.mark} size={20} />
+        </View>
       )}
     </Pressable>
   )

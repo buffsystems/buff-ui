@@ -1,6 +1,6 @@
 /** @jsxRuntime automatic */
 import { useEffect, useRef, useState } from 'react'
-import { View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import { StatusDot } from '../../Badge.tsx'
 import { Button } from '../../Button.tsx'
 import { Card } from '../../Card.tsx'
@@ -11,7 +11,9 @@ import { MessageActions } from '../../MessageActions.tsx'
 import type { Attachment } from '../../model.ts'
 import { Prose } from '../../Prose.tsx'
 import { Text } from '../../Text.tsx'
-import { useT, useTheme } from '../../theme.tsx'
+import { useLocale, useT, useTheme } from '../../theme.tsx'
+import { linesLabel } from '../../../shared/chat/attachment-marks.ts'
+import { MarkNumber } from './composer-parts.tsx'
 import type { FileChoice, TimelineItem } from './model.ts'
 import { Activity } from './activity.tsx'
 import { MemorySaved } from './memory.tsx'
@@ -29,10 +31,13 @@ export function UserTurn({
   onCopy,
   onShare,
   onOpenPicture,
+  onOpenFile,
 }: {
   text: string
   when: string
   attachments?: Attachment[]
+  /** A file of the message was tapped, by its chip or its mark in the text (#1146). */
+  onOpenFile?: (attachment: Attachment) => void
   /** A picture of the message was tapped (#1033): the host shows it whole. */
   onOpenPicture?: (picture: { name: string; uri: string }) => void
   /** Copy the message: the host gets its text. */
@@ -40,7 +45,28 @@ export function UserTurn({
   onShare?: () => void
 }) {
   const theme = useTheme()
+  const locale = useLocale()
   const pictures = attachments.filter((a) => a.preview)
+  const numbered = attachments.filter((a) => a.mark !== undefined)
+  // A text block shown in place under the words (#1146); a second press folds it.
+  const [reading, setReading] = useState<string | null>(null)
+  // A mark opens what it names: a picture whole, a text block in place, any other file the host's way.
+  const open = (a: Attachment) =>
+    a.preview && onOpenPicture
+      ? onOpenPicture({ name: a.name, uri: a.preview })
+      : a.text !== undefined
+        ? setReading((id) => (id === a.id ? null : a.id))
+        : onOpenFile?.(a)
+  const read = attachments.find((a) => a.id === reading)
+  const marks = numbered.length
+    ? {
+        held: new Set(numbered.map((a) => a.mark!)),
+        onMark: (n: number) => {
+          const a = numbered.find((x) => x.mark === n)
+          if (a) open(a)
+        },
+      }
+    : undefined
   return (
     <View style={{ alignItems: 'flex-end', gap: 4 }}>
       <View
@@ -55,7 +81,7 @@ export function UserTurn({
       >
         {/* The person's words read as Markdown, like an answer (#1002) — but formulas are for
             answers: their own LaTeX is shown as typed (#1038). */}
-        <Prose markdown={text} math={false} />
+        <Prose markdown={text} math={false} {...(marks ? { marks } : {})} />
         {/* A sent picture is shown, not named (R2-12) — a tile like the agent's pictures (#1033). */}
         {pictures.length > 0 && (
           <SentPictures
@@ -66,6 +92,7 @@ export function UserTurn({
               mime: 'image/*',
               bytes: a.size,
               preview: a.preview!,
+              ...(a.mark !== undefined ? { mark: a.mark } : {}),
             }))}
             {...(onOpenPicture
               ? { onOpen: (file) => onOpenPicture({ name: file.name, uri: file.preview! }) }
@@ -75,17 +102,44 @@ export function UserTurn({
         {attachments
           .filter((a) => !a.preview)
           .map((a) => (
-            <View key={a.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Pressable
+              key={a.id}
+              accessibilityRole="button"
+              disabled={!onOpenFile && a.text === undefined}
+              onPress={() => open(a)}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
+            >
+              {a.mark !== undefined && <MarkNumber n={a.mark} size={16} />}
               <Icon
-                name={a.kind === 'image' ? 'image' : 'paperclip'}
+                name={
+                  a.kind === 'text' || a.kind === 'quote'
+                    ? 'fileText'
+                    : a.kind === 'image'
+                      ? 'image'
+                      : 'paperclip'
+                }
                 size={14}
                 color={theme.colors.fg2}
               />
               <Text variant="caption" style={{ color: theme.colors.fg2 }}>
-                {a.name}
+                {a.lines !== undefined ? `${a.name} · ${linesLabel(a.lines, locale)}` : a.name}
               </Text>
-            </View>
+            </Pressable>
           ))}
+        {read?.text !== undefined && (
+          <Text
+            selectable
+            variant="caption"
+            style={{
+              fontFamily: theme.font.mono,
+              backgroundColor: theme.colors.card,
+              borderRadius: theme.radius.sm,
+              padding: theme.space(2),
+            }}
+          >
+            {read.text}
+          </Text>
+        )}
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space(1) }}>
         <Text variant="caption" tone="muted">

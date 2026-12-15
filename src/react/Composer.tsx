@@ -1,6 +1,7 @@
 /** @jsxRuntime automatic */
 import { useLayoutEffect, useRef, type KeyboardEvent, type ReactNode, type Ref } from 'react'
 import { ArrowUp, ListPlus, Square, type LucideIcon } from 'lucide-react'
+import { markPieces } from '../shared/chat/attachment-marks.ts'
 import { enterSends, isSendKey } from '../shared/send-key.ts'
 import { cx } from './cx.ts'
 import { Tooltip } from './Tooltip.tsx'
@@ -40,6 +41,11 @@ export interface ComposerProps {
    * focus stays in the text.
    */
   suggest?: { listId: string; activeId?: string }
+  /**
+   * The numbers of the attachments this message holds (#1146): their marks in the text
+   * («[Картинка 1]») are tinted, so a picture's place among the words is seen.
+   */
+  marks?: ReadonlySet<number>
   className?: string
 }
 
@@ -64,9 +70,11 @@ export function Composer({
   autoFocus = false,
   textareaRef,
   suggest,
+  marks,
   className,
 }: ComposerProps) {
   const own = useRef<HTMLTextAreaElement | null>(null)
+  const under = useRef<HTMLDivElement | null>(null)
   useLayoutEffect(() => {
     const el = own.current
     if (!el) return
@@ -99,27 +107,37 @@ export function Composer({
     >
       {header && <div className="ui-composer__header">{header}</div>}
       {input ?? (
-        <textarea
-          ref={setRef}
-          className="ui-composer__input"
-          rows={1}
-          value={value}
-          placeholder={placeholder}
-          aria-label={label}
-          disabled={disabled}
-          autoFocus={autoFocus}
-          enterKeyHint={touch ? 'enter' : 'send'}
-          {...(suggest
-            ? {
-                'aria-haspopup': 'listbox' as const,
-                'aria-autocomplete': 'list' as const,
-                'aria-controls': suggest.listId,
-                'aria-activedescendant': suggest.activeId,
-              }
-            : {})}
-          onChange={(e) => onChange?.(e.target.value)}
-          onKeyDown={key}
-        />
+        <div className="ui-composer__field">
+          {marks && marks.size > 0 && (
+            <div ref={under} className="ui-composer__marks" aria-hidden>
+              <MarkedWords text={value} marks={marks} />
+            </div>
+          )}
+          <textarea
+            ref={setRef}
+            className="ui-composer__input"
+            rows={1}
+            value={value}
+            placeholder={placeholder}
+            aria-label={label}
+            disabled={disabled}
+            autoFocus={autoFocus}
+            enterKeyHint={touch ? 'enter' : 'send'}
+            {...(suggest
+              ? {
+                  'aria-haspopup': 'listbox' as const,
+                  'aria-autocomplete': 'list' as const,
+                  'aria-controls': suggest.listId,
+                  'aria-activedescendant': suggest.activeId,
+                }
+              : {})}
+            onChange={(e) => onChange?.(e.target.value)}
+            onKeyDown={key}
+            onScroll={(e) => {
+              if (under.current) under.current.scrollTop = e.currentTarget.scrollTop
+            }}
+          />
+        </div>
       )}
       <div className="ui-composer__row">
         <div className="ui-composer__leading">{leading}</div>
@@ -129,6 +147,25 @@ export function Composer({
         </div>
       </div>
     </form>
+  )
+}
+
+/** The text under the box's text, letter for letter: only the marks are painted (#1146). */
+function MarkedWords({ text, marks }: { text: string; marks: ReadonlySet<number> }) {
+  return (
+    <>
+      {markPieces(text, marks).map((piece, i) =>
+        piece.kind === 'mark' ? (
+          <mark key={i} className="ui-composer__mark">
+            {piece.label}
+          </mark>
+        ) : (
+          piece.text
+        ),
+      )}
+      {/* A last empty line still takes its height. */}
+      {'\u200b'}
+    </>
   )
 }
 

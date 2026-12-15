@@ -9,6 +9,7 @@
 import MarkdownIt from 'markdown-it'
 import hljs from 'highlight.js/lib/common'
 import { headingAnchors } from '../shared/markdown.ts'
+import { markRules } from './markdown-marks.ts'
 import { mathRules, type MathRenderer } from './markdown-math.ts'
 
 export interface MarkdownWords {
@@ -41,6 +42,11 @@ export interface MarkdownOptions {
    * not there (its path, as without this option).
    */
   picture?: (path: string) => string | null | undefined
+  /**
+   * The numbers of the attachments the message holds (#1146): their marks in the text
+   * («[Картинка 1]») are presses, `button.ui-mark[data-md-mark]`.
+   */
+  marks?: ReadonlySet<number>
 }
 
 interface Env {
@@ -60,6 +66,7 @@ export interface PluginBlockSource {
 const md: MarkdownIt = new MarkdownIt({ html: false, linkify: true, breaks: true })
 const esc = (text: string): string => md.utils.escapeHtml(text)
 mathRules(md, (env) => ((env as Env).options?.typed ? 'typed' : (env as Env).options?.math))
+markRules(md, (env) => (env as Env).options?.marks)
 
 const readable = (href: string): string => {
   try {

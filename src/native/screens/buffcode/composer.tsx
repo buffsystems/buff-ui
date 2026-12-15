@@ -8,6 +8,7 @@ import type { Attachment } from '../../model.ts'
 import { sendOnEnter } from '../../send-key.ts'
 import { useT, useTheme } from '../../theme.tsx'
 import { AttachmentChip, PermissionButton, WorkButton } from './composer-parts.tsx'
+import { MarkedSpans, MarksUnder, WEB_NO_SCROLLBAR, marksInside } from './composer-marks.tsx'
 import type { ModeView, WorkMode } from '../../../shared/composer.ts'
 import { SendAction } from './composer-send.tsx'
 import type { PermissionMode } from './model.ts'
@@ -38,6 +39,8 @@ export interface ComposerProps {
   /** «+»: what can be added to the message — files, a command (`AttachSourceSheet`). */
   onAttach?: () => void
   onRemoveAttachment?: (id: string) => void
+  /** Where the caret stands in the text (#1146): a file attached next goes there as its mark. */
+  onSelection?: (at: number) => void
   onSend?: () => void
   onStop?: () => void
   /** The box's words when empty; the chat's own by default. */
@@ -71,6 +74,7 @@ export function Composer({
   onChange,
   onAttach,
   onRemoveAttachment,
+  onSelection,
   onSend,
   onStop,
   placeholder,
@@ -117,6 +121,52 @@ export function Composer({
       {...(onStop ? { onStop } : {})}
     />
   )
+  const [scrolled, setScrolled] = useState(0)
+  const boxStyle = {
+    flex: 1,
+    // A sent message empties the box, and iOS keeps it as tall as the text it held
+    // (#1134): an empty box is its one line, told outright.
+    ...(value === '' ? { height: open ? 44 : 36 } : {}),
+    minHeight: open ? 44 : 36,
+    maxHeight: open ? 120 : 36,
+    paddingHorizontal: 6,
+    paddingTop: open ? 8 : 7,
+    fontFamily: theme.font.sans,
+    fontSize: 15,
+    lineHeight: 21,
+    color: c.foreground,
+    ...NO_WEB_OUTLINE,
+    ...(marksInside ? {} : WEB_NO_SCROLLBAR),
+    textAlignVertical: 'top',
+  } as const
+  // The numbers the attachments hold (#1146): their marks in the text are tinted.
+  const marks = new Set(attachments.flatMap((a) => (a.mark === undefined ? [] : [a.mark])))
+  const marked = marks.size > 0
+  // A phone's field draws its marks itself; a browser's field takes no children (#1146).
+  const spans = marked && marksInside ? marks : null
+  const field = (
+    <TextInput
+      ref={input}
+      multiline
+      editable={writable}
+      {...(spans ? {} : { value })}
+      onChangeText={onChange}
+      {...(onSelection
+        ? { onSelectionChange: (e) => onSelection(e.nativeEvent.selection.start) }
+        : {})}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+      // A browser with a keyboard (#964): Enter sends, Shift+Enter breaks the line.
+      {...sendOnEnter(onSend, canSend)}
+      placeholder={placeholder ?? t('buffcode.promptPlaceholder')}
+      placeholderTextColor={c.mutedForeground}
+      accessibilityLabel={placeholder ?? t('buffcode.promptPlaceholder')}
+      style={boxStyle}
+      {...(marksInside ? {} : { onScroll: (e) => setScrolled(e.nativeEvent.contentOffset.y) })}
+    >
+      {spans && <MarkedSpans text={value} marks={spans} />}
+    </TextInput>
+  )
   return (
     <View style={{ padding: theme.space(3), gap: theme.space(2) }}>
       {attachments.length > 0 && (
@@ -149,36 +199,17 @@ export function Composer({
         {/* The box keeps its place in the tree as the composer opens: the focus stays in it. */}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
           {!open && plus}
-          <TextInput
-            ref={input}
-            multiline
-            editable={writable}
-            value={value}
-            onChangeText={onChange}
-            onFocus={() => setFocused(true)}
-            onBlur={() => setFocused(false)}
-            // A browser with a keyboard (#964): Enter sends, Shift+Enter breaks the line.
-            {...sendOnEnter(onSend, canSend)}
-            placeholder={placeholder ?? t('buffcode.promptPlaceholder')}
-            placeholderTextColor={c.mutedForeground}
-            accessibilityLabel={placeholder ?? t('buffcode.promptPlaceholder')}
-            style={{
-              flex: 1,
-              // A sent message empties the box, and iOS keeps it as tall as the text it held
-              // (#1134): an empty box is its one line, told outright.
-              ...(value === '' ? { height: open ? 44 : 36 } : {}),
-              minHeight: open ? 44 : 36,
-              maxHeight: open ? 120 : 36,
-              paddingHorizontal: 6,
-              paddingTop: open ? 8 : 7,
-              fontFamily: theme.font.sans,
-              fontSize: 15,
-              lineHeight: 21,
-              color: c.foreground,
-              ...NO_WEB_OUTLINE,
-              textAlignVertical: 'top',
-            }}
-          />
+          {/* A browser's field always sits in the same box: the focus survives the first mark. */}
+          {!marksInside ? (
+            <View style={{ flex: 1, justifyContent: 'center' }}>
+              {marked && (
+                <MarksUnder text={value} marks={marks} style={boxStyle} scrolled={scrolled} />
+              )}
+              <View style={{ flex: 1, zIndex: 1 }}>{field}</View>
+            </View>
+          ) : (
+            field
+          )}
           {!open && subagents > 0 && (
             <SubagentsButton count={subagents} disabled={disabled} onPress={onSubagents} />
           )}
