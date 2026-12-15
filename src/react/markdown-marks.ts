@@ -27,10 +27,12 @@ export function markRules(
   md.renderer.rules.attachment_mark = (tokens, idx) => {
     const mark = tokens[idx]!.meta as MarkSpan
     const esc = md.utils.escapeHtml
+    // Named by what it shows — the number, then the word (axe label-content-name-mismatch): a
+    // label of its own («Картинка 1») read in another order than the eye. The space between them
+    // is not drawn (a flex box) but keeps the two apart in the name.
     return (
-      `<button type="button" class="ui-mark ui-mark--${mark.kind}" data-md-mark="${mark.n}"` +
-      ` aria-label="${esc(mark.label.slice(1, -1))}"><span class="ui-mark__n" aria-hidden="true">` +
-      `${mark.n}</span>${esc(markName(mark))}</button>`
+      `<button type="button" class="ui-mark ui-mark--${mark.kind}" data-md-mark="${mark.n}">` +
+      `<span class="ui-mark__n">${mark.n}</span> ${esc(markName(mark))}</button>`
     )
   }
 }

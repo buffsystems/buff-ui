@@ -356,10 +356,10 @@ test('marks of the person’s attachments are presses; the files carry their num
   ]
   const { container } = render(wrap(view(turnOf(messages))))
   const marks = [...container.querySelectorAll<HTMLButtonElement>('button.ui-mark')]
-  expect(marks.map((m) => m.getAttribute('aria-label'))).toEqual([
-    'Картинка 1',
-    'Текст 2: 3 строки',
-  ])
+  // The press is named by what it shows (axe label-content-name-mismatch): number, then word.
+  expect(marks.map((m) => m.hasAttribute('aria-label'))).toEqual([false, false])
+  expect(screen.getByRole('button', { name: '1 Картинка' })).toBe(marks[0])
+  expect(screen.getByRole('button', { name: '2 Текст · 3 строки' })).toBe(marks[1])
   expect(container.querySelector('.ui-picture__n')?.textContent).toBe('1')
   const chips = screen.getByRole('list', { name: 'Файлы сообщения' })
   expect(chips.querySelectorAll('li')).toHaveLength(1)
