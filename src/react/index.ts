@@ -321,6 +321,7 @@ export {
 // The chat's turn as every client draws it (#972): the web client and the desktop window.
 export { ChatHostProvider, downloadBlob, useChatHost, type ChatHost } from './chat/host.tsx'
 export { TurnView, type TurnActions } from './chat/TurnView.tsx'
+export { RevertDialog, RevertedBar } from './chat/Revert.tsx'
 export {
   ExpandAll,
   FAMILY_ICON,

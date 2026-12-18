@@ -69,7 +69,7 @@ test('a link to a file there opens it; to one that is not, it is plain text', ()
   fireEvent.click(screen.getByText('приложение'))
   expect(opened).toEqual(['/p/appendices/inv.md'])
   expect(screen.queryByRole('link', { name: 'нет' })).toBeNull()
-  expect(screen.getByText(/и нет/)).toBeTruthy()
+  expect(screen.getByTestId('prose-flow').textContent).toBe('приложение и нет')
 })
 
 test('a document shown on its own reads the names in it from its own folder', async () => {

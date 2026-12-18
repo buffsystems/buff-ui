@@ -260,28 +260,42 @@ export function Sheet({
   )
 }
 
-/** A yes/no question in a sheet: title, text, a primary (or destructive) action and cancel. */
+/**
+ * A yes/no question in a sheet: title, text, a primary (or destructive) action and cancel. A third
+ * way out that is neither («Только переписку») goes between them; `children` — what the action
+ * needs between the text and the actions (the files a rewind brings back).
+ */
 export function ConfirmSheet({
   title,
   text,
   confirmLabel,
   destructive = false,
+  secondaryLabel,
   onConfirm,
+  onSecondary,
   onClose,
+  children,
 }: {
   title: string
   text?: string
   confirmLabel: string
   destructive?: boolean
+  secondaryLabel?: string
   onConfirm?: () => void
+  onSecondary?: () => void
   onClose?: () => void
+  children?: ReactNode
 }) {
   const t = useT()
   return (
     <Sheet title={title} onClose={onClose}>
       {text && <Text tone="fg2">{text}</Text>}
+      {children}
       <View style={{ gap: 8, paddingTop: 8 }}>
         <SheetAction label={confirmLabel} primary destructive={destructive} onPress={onConfirm} />
+        {secondaryLabel && onSecondary && (
+          <SheetAction label={secondaryLabel} onPress={onSecondary} />
+        )}
         <SheetAction label={t('common.cancel')} onPress={onClose} />
       </View>
     </Sheet>

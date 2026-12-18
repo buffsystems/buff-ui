@@ -13,7 +13,13 @@ import {
   type ComponentType,
   type ReactNode,
 } from 'react'
-import { AccessibilityInfo, Platform, View, type ViewStyle } from 'react-native'
+import {
+  AccessibilityInfo,
+  Platform,
+  View,
+  type TextProps as RNTextProps,
+  type ViewStyle,
+} from 'react-native'
 import { tokens, type Palette } from '../tokens/tokens.ts'
 import type { IconSet } from './icons.ts'
 import { type Locale, type Translate, makeTranslate } from './i18n.ts'
@@ -138,6 +144,12 @@ export interface NativeHost {
    * react-native-svg in the app. Without it a formula is shown as its source.
    */
   svg?: ComponentType<{ xml: string; width: number; height: number; color: string }>
+  /**
+   * Text that selects any part of itself with handles on iOS (#1153): `UITextView` of
+   * react-native-uitextview in the app — the platform's own text view, sized as text. React
+   * Native's text copies only whole there. Without it an iOS text copies whole.
+   */
+  selectableText?: ComponentType<RNTextProps & { uiTextView?: boolean }>
 }
 
 interface NativeContextValue {

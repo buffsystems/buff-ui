@@ -30,6 +30,8 @@ import {
 } from './chat-composer.tsx'
 import type { ModelChoice } from './composer-model.tsx'
 import { QueuedMessages, type QueuedMessage } from './queue.tsx'
+import { RevertedBar, RevertSheet } from './revert.tsx'
+import type { RevertPreview } from '../../../shared/chat/revert.ts'
 import { GoalBar, GoalTaskSheet } from './goal-bar.tsx'
 import { SlashSuggestions } from './commands.tsx'
 import { PermissionDock } from './docks.tsx'
@@ -53,7 +55,7 @@ import type {
   TrustItem,
   Usage,
 } from './model.ts'
-import { PlanDock, QuestionDock } from './question-dock.tsx'
+import { LongChatDock, PlanDock, QuestionDock, type LongChatRemember } from './question-dock.tsx'
 import { JumpToLatest, ReadOnlyNote, WaitingAboveNote } from './session-parts.tsx'
 import { isLive, MachineShell } from './shell.tsx'
 import { SubagentsLine, SubagentsSheet } from './subagents.tsx'
@@ -183,6 +185,8 @@ export interface SessionScreenProps {
   onTrustHide?: () => void
   onDecide?: (decision: 'once' | 'always' | 'reject', reason?: string) => void
   onReply?: (answers: string[]) => void
+  /** The long-chat question's answer and how long it is kept (#1157). */
+  onLongChatReply?: (answer: string, remember: LongChatRemember) => void
   onMcpSend?: (values: McpValues) => void
   onMcpDecline?: () => void
   /** A link in a form (#765): the app opens it outside. */
@@ -220,6 +224,17 @@ export interface SessionScreenProps {
   onCopyMessage?: (text: string) => void
   /** Share a message (#947): a public link with this message picked. */
   onShareMessage?: (id: string) => void
+  /** Rewind the chat to the person's message (#1159); the host then opens `revert`. */
+  onRevertMessage?: (id: string) => void
+  /** Branch a new chat from an answer (#1159). */
+  onBranchMessage?: (id: string) => void
+  /** The rewind asked about: what it does with the files, as the machine sees it. */
+  revert?: RevertPreview
+  /** The answer to it: with the files, only the conversation, or not at all (null). */
+  onRevertChoice?: (files: boolean | null) => void
+  /** The chat is rewound and the rewind can still be taken back: how many files came back. */
+  reverted?: { files: number }
+  onBringBack?: () => void
   onCloseFile?: () => void
   onRepair?: () => void
 }
@@ -229,6 +244,7 @@ function DockView({
   disabled,
   onDecide,
   onReply,
+  onLongChatReply,
   onMcpSend,
   onMcpDecline,
   onMcpOpen,
@@ -239,6 +255,7 @@ function DockView({
   | 'dock'
   | 'onDecide'
   | 'onReply'
+  | 'onLongChatReply'
   | 'onMcpSend'
   | 'onMcpDecline'
   | 'onMcpOpen'
@@ -251,6 +268,14 @@ function DockView({
       return <PermissionDock request={dock.request} disabled={disabled} onDecide={onDecide} />
     case 'question':
       if (dock.plan) return <PlanDock disabled={disabled} onReply={onReply} />
+      if (dock.longChat && dock.questions[0])
+        return (
+          <LongChatDock
+            question={dock.questions[0]}
+            disabled={disabled}
+            onReply={onLongChatReply}
+          />
+        )
       return (
         <QuestionDock
           // A new question starts clean: the picks of the last one do not carry over.
@@ -341,6 +366,8 @@ export function SessionScreen(p: SessionScreenProps) {
       onShowAll={p.onShowAll}
       onCopyMessage={p.onCopyMessage}
       onShareMessage={p.onShareMessage}
+      {...(p.onRevertMessage && !p.readOnly ? { onRevertMessage: p.onRevertMessage } : {})}
+      {...(p.onBranchMessage && !p.readOnly ? { onBranchMessage: p.onBranchMessage } : {})}
       {...(p.working?.elapsed ? { elapsed: p.working.elapsed } : {})}
       {...(p.onForgetMemory && !p.readOnly ? { onForgetMemory: p.onForgetMemory } : {})}
     />
@@ -584,6 +611,7 @@ export function SessionScreen(p: SessionScreenProps) {
           disabled={!live}
           onDecide={p.onDecide}
           onReply={p.onReply}
+          {...(p.onLongChatReply ? { onLongChatReply: p.onLongChatReply } : {})}
           onMcpSend={p.onMcpSend}
           onMcpOpen={p.onMcpOpen}
           onMcpDecline={p.onMcpDecline}
@@ -626,6 +654,11 @@ export function SessionScreen(p: SessionScreenProps) {
                   }}
                 >
                   <GitChip state={p.git} disabled={!live} onPress={p.onGit} />
+                </View>
+              )}
+              {p.reverted && p.onBringBack && (
+                <View style={{ paddingHorizontal: t.space(3), paddingTop: t.space(2) }}>
+                  <RevertedBar files={p.reverted.files} onBringBack={p.onBringBack} />
                 </View>
               )}
               <QueuedMessages
@@ -784,6 +817,13 @@ export function SessionScreen(p: SessionScreenProps) {
           confirmLabel={tr('buffcode.sideOpen')}
           onConfirm={() => (setSideAsked(false), p.onSide?.())}
           onClose={() => setSideAsked(false)}
+        />
+      )}
+      {p.revert && p.onRevertChoice && (
+        <RevertSheet
+          preview={p.revert}
+          onRevert={(files) => p.onRevertChoice?.(files)}
+          onClose={() => p.onRevertChoice?.(null)}
         />
       )}
       {goalTask && p.goal?.text ? (

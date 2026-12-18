@@ -393,6 +393,23 @@ export const PermissionSubagentEdit: Story = {
 export const QuestionDock: Story = {
   render: () => <SessionScreen {...base} dock={{ kind: 'question', questions, index: 0 }} />,
 }
+/** #1157: вопрос о длинном чате после перерыва — два ответа ядра и «больше не спрашивать». */
+const longChat = {
+  text: 'Этот разговор длинный, а вы давно в него не писали. Продолжение обойдётся дороже обычного: помощнику придётся заново прочитать весь разговор. Можно сначала сократить разговор до краткого пересказа — так продолжение будет дешевле, но мелкие подробности из начала могут потеряться.',
+  options: [
+    { value: 'compress', label: 'Сократить и продолжить' },
+    { value: 'continue', label: 'Продолжить как есть' },
+  ],
+}
+export const LongChatQuestion: Story = {
+  render: () => (
+    <SessionScreen
+      {...base}
+      running={false}
+      dock={{ kind: 'question', questions: [longChat], index: 0, longChat: true }}
+    />
+  ),
+}
 /** #935: вопрос длиннее экрана — заголовок и кнопки на месте, содержимое прокручивается. */
 export const QuestionLong: Story = {
   render: () => (

@@ -437,6 +437,16 @@ export const S = defineStrings({
   'buffcode.planRemark': { ru: 'Что изменить в плане', en: 'What to change in the plan' },
   'buffcode.planCard': { ru: 'План', en: 'Plan' },
   'buffcode.questionTitle': { ru: 'Вопрос агента', en: 'Agent question' },
+  'buffcode.longChatTitle': { ru: 'Длинный чат', en: 'Long chat' },
+  'buffcode.longChatNotHere': {
+    ru: 'Больше не спрашивать в этом чате',
+    en: 'Don’t ask again in this chat',
+  },
+  'buffcode.longChatNever': { ru: 'Больше не спрашивать', en: 'Don’t ask again' },
+  'buffcode.longChatNeverHint': {
+    ru: 'Ответ будет применяться во всех чатах. Вернуть вопрос — Настройки → Экспериментальное.',
+    en: 'The answer will apply in every chat. To get the question back: Settings → Experimental.',
+  },
   'buffcode.questionOf': { ru: '{n} из {total}', en: '{n} of {total}' },
   'buffcode.ownAnswer': { ru: 'Свой ответ', en: 'Own answer' },
   'buffcode.ownAnswerPlaceholder': { ru: 'Напишите ответ…', en: 'Write an answer…' },

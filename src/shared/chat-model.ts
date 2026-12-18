@@ -384,7 +384,14 @@ export interface WebSearchRequest {
 export type Dock =
   | { kind: 'permission'; request: PermissionRequest }
   /** `plan` — the approval of a plan (R2-13): one clear «go ahead», or a remark on what to change. */
-  | { kind: 'question'; questions: Question[]; index: number; plan?: boolean }
+  | {
+      kind: 'question'
+      questions: Question[]
+      index: number
+      plan?: boolean
+      /** The engine's long-chat question (#1157): answered with «don't ask again». */
+      longChat?: boolean
+    }
   | { kind: 'mcp'; request: McpRequest }
   | { kind: 'websearch'; request: WebSearchRequest }
 

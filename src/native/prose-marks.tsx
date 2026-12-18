@@ -1,7 +1,7 @@
 /** @jsxRuntime automatic */
-import { createContext, Fragment, useContext } from 'react'
+import { createContext, useContext } from 'react'
 import { markPieces } from '../shared/chat/attachment-marks.ts'
-import { Text } from './Text.tsx'
+import { Span, Text } from './Text.tsx'
 import { useTheme } from './theme.tsx'
 
 /**
@@ -19,9 +19,9 @@ export const ProseMarksContext = createContext<ProseMarks | null>(null)
 export function MarkedWords({ text }: { text: string }) {
   const marks = useContext(ProseMarksContext)
   const c = useTheme().colors
-  if (!marks) return <Fragment>{text}</Fragment>
+  if (!marks) return <Span>{text}</Span>
   return markPieces(text, marks.held).map((piece, i) => {
-    if (piece.kind === 'text') return <Fragment key={i}>{piece.text}</Fragment>
+    if (piece.kind === 'text') return <Span key={i}>{piece.text}</Span>
     const press = marks.onMark
     return (
       <Text

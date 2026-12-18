@@ -42,7 +42,8 @@ export interface FileRowProps {
   open?: boolean
   /** The file shown in the preview. */
   current?: boolean
-  onOpen: () => void
+  /** Without it the row only names the file (a list to read, not to open). */
+  onOpen?: () => void
   /** At the row's end: a «…» menu. */
   actions?: ReactNode
   /** The name is a field (rename, a new folder). */
@@ -93,7 +94,7 @@ export function FileRow({
               onCancel={onCancelRename}
             />
           </span>
-        ) : (
+        ) : onOpen ? (
           <button
             type="button"
             className="ui-file-row__open"
@@ -107,6 +108,13 @@ export function FileRow({
             {size && <span className="ui-file-row__size">{size}</span>}
             {date && <span className="ui-file-row__date">{date}</span>}
           </button>
+        ) : (
+          <span className="ui-file-row__open">
+            <Icon aria-hidden className="ui-file-row__icon" />
+            <span className="ui-file-row__name">{name}</span>
+            {size && <span className="ui-file-row__size">{size}</span>}
+            {date && <span className="ui-file-row__date">{date}</span>}
+          </span>
         )}
         {!editing && actions && <span className="ui-file-row__actions">{actions}</span>}
       </div>

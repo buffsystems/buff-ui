@@ -1,5 +1,5 @@
 /** @jsxRuntime automatic */
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { StatusDot } from '../../Badge.tsx'
 import { Button } from '../../Button.tsx'
@@ -9,6 +9,7 @@ import { Callout } from '../../Feedback.tsx'
 import { Icon } from '../../Icon.tsx'
 import { MessageActions } from '../../MessageActions.tsx'
 import type { Attachment } from '../../model.ts'
+import { parseMarkdown } from '../../markdown.ts'
 import { Prose } from '../../Prose.tsx'
 import { Text } from '../../Text.tsx'
 import { useLocale, useT, useTheme } from '../../theme.tsx'
@@ -30,6 +31,7 @@ export function UserTurn({
   attachments = [],
   onCopy,
   onShare,
+  onRevert,
   onOpenPicture,
   onOpenFile,
 }: {
@@ -43,6 +45,8 @@ export function UserTurn({
   /** Copy the message: the host gets its text. */
   onCopy?: (text: string) => void
   onShare?: () => void
+  /** Rewind the chat to this message (#1159): the host asks first. */
+  onRevert?: () => void
 }) {
   const theme = useTheme()
   const locale = useLocale()
@@ -58,6 +62,13 @@ export function UserTurn({
         ? setReading((id) => (id === a.id ? null : a.id))
         : onOpenFile?.(a)
   const read = attachments.find((a) => a.id === reading)
+  // A bubble holding a block that scrolls sideways (code, a table) is as wide as a bubble gets
+  // (#1153): sized to its content, iOS laid it out far taller than its words — an empty tail down
+  // to the composer that hid the agent's work.
+  const wide = useMemo(
+    () => parseMarkdown(text, { math: false }).some((b) => b.kind === 'code' || b.kind === 'table'),
+    [text],
+  )
   const marks = numbered.length
     ? {
         held: new Set(numbered.map((a) => a.mark!)),
@@ -70,8 +81,9 @@ export function UserTurn({
   return (
     <View style={{ alignItems: 'flex-end', gap: 4 }}>
       <View
+        testID="user-bubble"
         style={{
-          maxWidth: '88%',
+          ...(wide ? { width: '88%' } : { maxWidth: '88%' }),
           backgroundColor: theme.colors.brandSoft,
           borderRadius: theme.radius.lg,
           borderBottomRightRadius: theme.radius.sm,
@@ -148,6 +160,7 @@ export function UserTurn({
         <MessageActions
           {...(onCopy ? { onCopy: () => onCopy(text) } : {})}
           {...(onShare ? { onShare } : {})}
+          {...(onRevert ? { onRevert } : {})}
         />
       </View>
     </View>
@@ -163,6 +176,7 @@ export function AssistantTurn({
   textKey,
   onCopy,
   onShare,
+  onBranch,
 }: {
   markdown: string
   model?: string
@@ -174,6 +188,8 @@ export function AssistantTurn({
   /** Copy the answer: the host gets its Markdown. */
   onCopy?: (markdown: string) => void
   onShare?: () => void
+  /** Branch a new chat from this answer (#1159). */
+  onBranch?: () => void
 }) {
   const theme = useTheme()
   if (said) return <Prose markdown={markdown} {...(textKey ? { textKey } : {})} />
@@ -186,6 +202,7 @@ export function AssistantTurn({
           <MessageActions
             {...(onCopy ? { onCopy: () => onCopy(markdown) } : {})}
             {...(onShare ? { onShare } : {})}
+            {...(onBranch ? { onBranch } : {})}
           />
         )}
         {/* While it is written the turn's own line says so (#1024): the dot alone marks the text. */}
@@ -244,6 +261,10 @@ type PartProps = {
   onCopyMessage?: (text: string) => void
   /** Share a message (#947): a public link with this message picked. */
   onShareMessage?: (id: string) => void
+  /** Rewind the chat to the person's message (#1159); `id` — that message. */
+  onRevertMessage?: (id: string) => void
+  /** Branch a new chat from an answer (#1159); `id` — that answer. */
+  onBranchMessage?: (id: string) => void
   /** The running turn's clock, for its activity line (#972). */
   elapsed?: string
   /** A stopped or failed turn is asked again (#972); `id` — its activity item. */
@@ -317,6 +338,8 @@ function PartBody({
   onOpenCompaction,
   onCopyMessage,
   onShareMessage,
+  onRevertMessage,
+  onBranchMessage,
   elapsed,
   onForgetMemory,
   onOpenRow,
@@ -343,6 +366,7 @@ function PartBody({
           attachments={item.attachments}
           {...(onOpenPicture && !disabled ? { onOpenPicture } : {})}
           {...actions(item.id)}
+          {...(onRevertMessage && !disabled ? { onRevert: () => onRevertMessage(item.id) } : {})}
         />
       )
     case 'assistant':
@@ -354,6 +378,9 @@ function PartBody({
           said={item.said}
           textKey={item.id}
           {...actions(item.id)}
+          {...(onBranchMessage && !disabled && !item.said
+            ? { onBranch: () => onBranchMessage(item.id) }
+            : {})}
         />
       )
     case 'activity':

@@ -1,12 +1,11 @@
 /** @jsxRuntime automatic */
 import { createContext, Fragment, useContext, type ReactNode } from 'react'
-import { Linking, Platform, Pressable, TextInput, View, type TextStyle } from 'react-native'
+import { Linking, Platform, type TextStyle } from 'react-native'
 import { InlineCode } from './Code.tsx'
-import { Icon } from './Icon.tsx'
 import { parseAddresses, parseInline, type Block } from './markdown.ts'
 import { InlineMath, useDrawsMath } from './Math.tsx'
 import { ProseAnchorsContext } from './prose-anchors.tsx'
-import { Text } from './Text.tsx'
+import { FlowSpanContext, Span, Text, type SelectableTextView } from './Text.tsx'
 import { useHost, useTheme } from './theme.tsx'
 import { MarkedWords } from './prose-marks.tsx'
 
@@ -111,14 +110,13 @@ const MARKED: Record<'bold' | 'italic' | 'strike', TextStyle> = {
 
 /**
  * Inline: **bold**, *italic*, ~~struck~~, `code` and links (R2-35) — a web address, and a
- * file's name where the screen knows its files. `pressable: false` paints the links without
- * their press: inside an iOS text field a piece of text takes no touch, so the flow lists its
- * links under itself.
+ * file's name where the screen knows its files. Every piece is a text: inside a native selectable
+ * text (#1153) it is one of its pieces, a link among them pressed as a link.
  */
-export function InlineSpans({ text, pressable = true }: { text: string; pressable?: boolean }) {
+export function InlineSpans({ text }: { text: string }) {
   const theme = useTheme()
   const links = useLinks()(text)
-  const open = (key: string) => (pressable ? links.find((l) => l.key === key)?.open : undefined)
+  const open = (key: string) => links.find((l) => l.key === key)?.open
   const files = useContext(ProseFilesContext)
   const math = useContext(ProseMathContext)
   return parseInline(text, { math }).map((part, i) => {
@@ -137,10 +135,10 @@ export function InlineSpans({ text, pressable = true }: { text: string; pressabl
         </InlineCode>
       )
     }
-    if (part.kind === 'image') return <Fragment key={i}>{part.alt || part.src}</Fragment>
+    if (part.kind === 'image') return <Span key={i}>{part.alt || part.src}</Span>
     // A link to a file that is not there (#1048) is its words: nothing to press, nothing to fail.
     if (part.kind === 'link' && part.file && !links.some((l) => l.key === part.url))
-      return <Fragment key={i}>{part.text}</Fragment>
+      return <Span key={i}>{part.text}</Span>
     if (part.kind === 'link') {
       const press = open(part.url)
       return (
@@ -164,61 +162,15 @@ const textOf = (block: FlowBlock): string =>
 
 const hasMath = (text: string): boolean => parseInline(text).some((part) => part.kind === 'math')
 
-/** The links of a flow as presses of their own, under it: where the text itself takes no touch. */
-function FlowLinks({ blocks }: { blocks: FlowBlock[] }) {
-  const theme = useTheme()
-  const found = useLinks()
-  const links = [
-    ...new Map(blocks.flatMap((b) => found(textOf(b))).map((l) => [l.key, l])).values(),
-  ]
-  if (!links.length) return null
-  return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.space(2), marginTop: 6 }}>
-      {links.map((link) => (
-        <Pressable
-          key={link.key}
-          accessibilityRole="link"
-          accessibilityLabel={link.label}
-          onPress={link.open}
-          hitSlop={6}
-          style={({ pressed }) => ({
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 4,
-            minHeight: 32,
-            maxWidth: '100%',
-            paddingHorizontal: theme.space(2),
-            borderRadius: theme.radius.full,
-            borderWidth: 1,
-            borderColor: theme.colors.border,
-            opacity: pressed ? 0.7 : 1,
-          })}
-        >
-          <Icon
-            name={link.file ? 'fileText' : 'externalLink'}
-            size={13}
-            color={theme.colors.primary}
-          />
-          <Text
-            variant="caption"
-            numberOfLines={1}
-            style={{ color: theme.colors.primary, flexShrink: 1 }}
-          >
-            {link.label}
-          </Text>
-        </Pressable>
-      ))}
-    </View>
-  )
-}
-
 /**
  * Headings, paragraphs and lists in a row as ONE text (#947): a selection with handles runs from
  * any character to any other across them, as in Claude and ChatGPT; a text per block let it reach
  * only that block's end. The space between blocks is an empty line of its own height.
  *
- * Android selects inside a `selectable` text; iOS copies such a text only whole, and gives a
- * selection with handles to a read-only text field — so on iOS the flow is one (as #936's source).
+ * Android selects inside a `selectable` text. iOS's own text copies only whole; a part with
+ * handles is selected in the platform's text view, which the host gives (#1153): the flow is drawn
+ * as that, sized as text. A text field did it before and was sized by its own rules — the person's
+ * bubble with a code block grew far past its words (#1153), an answer spilled (#1027, #1023).
  */
 export function SelectableFlow({
   blocks,
@@ -229,17 +181,13 @@ export function SelectableFlow({
   streaming?: boolean
 }) {
   const theme = useTheme()
-  // iOS sizes a read-only field by the text it was drawn with: text added later spills past its
-  // height — the chat ended above its real end and the next message lay over it (#1027, #1023).
-  // So a text being written is plain text, and the field is drawn once the text is whole, anew
-  // (by its text) whenever that changes.
-  // A drawn formula is a picture, and a text field holds text only (#1029): a flow with one is
-  // a text on iOS too.
+  const { selectableText } = useHost()
+  // A drawn formula is a picture, and the platform's text view holds text only (#1029): a flow
+  // with one is React Native's text. A text being written is too: nothing is selected in it yet.
   const math = useContext(ProseMathContext)
   const pictures =
     useDrawsMath() && math && blocks.some((b) => b.kind !== 'heading' && hasMath(textOf(b)))
-  const field = Platform.OS === 'ios' && !streaming && !pictures
-  const pressable = !field
+  const native = Platform.OS === 'ios' && !streaming && !pictures ? selectableText : undefined
   const gap = (key: string, height: number): ReactNode => (
     <Text key={key} style={{ fontSize: height * 0.6, lineHeight: height }}>
       {'\n\n'}
@@ -266,11 +214,11 @@ export function SelectableFlow({
             {lead}
             {block.items.map((item, j) => (
               <Fragment key={j}>
-                {j > 0 && gap}
+                {j > 0 && <Span>{gap}</Span>}
                 <Text tone="muted">
                   {block.ordered ? `${(block.start ?? 1) + j}.\u00a0` : '•\u00a0\u00a0'}
                 </Text>
-                <InlineSpans text={item} pressable={pressable} />
+                <InlineSpans text={item} />
               </Fragment>
             ))}
           </Fragment>
@@ -280,56 +228,55 @@ export function SelectableFlow({
         return (
           <Fragment key={i}>
             {lead}
-            <InlineSpans text={block.text} pressable={pressable} />
+            <InlineSpans text={block.text} />
           </Fragment>
         )
     }
   })
-  if (field)
+  return (
+    <Selectable view={native} testID="prose-flow">
+      {body}
+    </Selectable>
+  )
+}
+
+/** One selectable text: the platform's text view where the host gives it, its pieces its own. */
+function Selectable({
+  view,
+  testID,
+  style,
+  children,
+}: {
+  view: SelectableTextView | undefined
+  testID?: string
+  style?: TextStyle
+  children: ReactNode
+}) {
+  const props = { ...(testID ? { testID } : {}), ...(style ? { style } : {}) }
+  if (!view)
     return (
-      <View>
-        <TextInput
-          key={blocks.map(textOf).join('\n')}
-          testID="prose-flow"
-          multiline
-          editable={false}
-          scrollEnabled={false}
-          style={[theme.text.body, { color: theme.colors.foreground, padding: 0 }]}
-        >
-          <Text>{body}</Text>
-        </TextInput>
-        <FlowLinks blocks={blocks} />
-      </View>
+      <Text selectable {...props}>
+        {children}
+      </Text>
     )
   return (
-    <Text testID="prose-flow" selectable>
-      {body}
-    </Text>
+    <FlowSpanContext.Provider value={view}>
+      <Text selectable uiTextView {...props}>
+        {children}
+      </Text>
+    </FlowSpanContext.Provider>
   )
 }
 
 /**
  * Plain text with the same selection (#947): the person's own message in its bubble. A web
- * address in it opens (C1-12): by a press on Android, by iOS's own link detection in its field.
+ * address in it opens by a press (C1-12).
  */
 export function SelectableText({ text, color }: { text: string; color: string }) {
-  const theme = useTheme()
-  const { openUrl } = useHost()
+  const { openUrl, selectableText } = useHost()
   const style: TextStyle = { color }
-  if (Platform.OS === 'ios')
-    return (
-      <TextInput
-        multiline
-        editable={false}
-        scrollEnabled={false}
-        dataDetectorTypes="link"
-        style={[theme.text.body, style, { padding: 0 }]}
-      >
-        <Text style={style}>{text}</Text>
-      </TextInput>
-    )
   return (
-    <Text selectable style={style}>
+    <Selectable view={Platform.OS === 'ios' ? selectableText : undefined} style={style}>
       {parseAddresses(text).map((part, i) =>
         part.kind === 'link' ? (
           <Text
@@ -342,12 +289,10 @@ export function SelectableText({ text, color }: { text: string; color: string })
           >
             {part.text}
           </Text>
-        ) : part.kind === 'image' ? (
-          part.alt
         ) : (
-          part.text
+          <Span key={i}>{part.kind === 'image' ? part.alt : part.text}</Span>
         ),
       )}
-    </Text>
+    </Selectable>
   )
 }

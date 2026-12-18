@@ -3,7 +3,16 @@
 // (its steps open under it), the plan, what it handed over, the answer with its actions, and —
 // when the turn did not end with an answer — how it ended and what to do next.
 import { memo, useEffect, useState, type ReactNode } from 'react'
-import { Brain, Copy, GitBranch, Hourglass, ListChecks, Pencil, RotateCcw } from 'lucide-react'
+import {
+  Brain,
+  Copy,
+  GitBranch,
+  Hourglass,
+  ListChecks,
+  Pencil,
+  RotateCcw,
+  Undo2,
+} from 'lucide-react'
 import { ActivityProgress, ActivitySummary } from '../Activity.tsx'
 import { AttachmentChips } from '../AttachmentChips.tsx'
 import { Button } from '../Button.tsx'
@@ -52,6 +61,8 @@ export interface TurnActions {
   edit?: (turn: Turn) => void
   /** Absent on a machine that cannot branch, and in a helper's chat. */
   branch?: (turn: Turn) => void
+  /** Rewind the chat to this turn's request (#1159). Absent where it cannot, and in a helper's chat. */
+  revert?: (turn: Turn) => void
   /** Absent on a machine without memory notes. */
   forget?: (note: MemorySavedRec) => Promise<void>
   /** What became of a saved note since; null — not known yet. */
@@ -557,6 +568,17 @@ export const TurnView = memo(function TurnView({
                       label: waitFirst(t('msg.edit')),
                       disabled: busy,
                       onSelect: () => edit?.(turn),
+                    },
+                  ]
+                : []),
+              ...(actions.revert
+                ? [
+                    {
+                      id: 'revert',
+                      icon: Undo2,
+                      label: waitFirst(t('msg.revert')),
+                      disabled: busy,
+                      onSelect: () => actions.revert?.(turn),
                     },
                   ]
                 : []),

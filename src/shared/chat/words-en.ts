@@ -271,4 +271,28 @@ export const wordsEn: Record<keyof typeof wordsRu, string> = {
   'chat.toEnd': 'Jump to the latest message',
   'chat.earlier': 'Show earlier messages',
   'chat.loading': 'Loading the chat',
+  'msg.revert': 'Rewind to here',
+  'revert.title': 'Rewind to this message?',
+  'revert.text':
+    'This message and everything after it leave the chat and the assistant’s memory, and the message’s text goes back into the box — fix it and send it again.',
+  'revert.files': 'Files the assistant changed after it go back to how they were:',
+  'revert.filesEdited':
+    'Files the assistant changed after it go back to how they were. Edits made to them outside the chat are overwritten:',
+  'revert.confirm': 'Rewind',
+  'revert.confirmEdited': 'Rewind and overwrite the edits',
+  'revert.chatOnly': 'Only the conversation',
+  'reverted.chat': 'The chat is rewound to the message.',
+  'reverted.files.one': 'The chat is rewound, {n} file is back to how it was.',
+  'reverted.files.few': 'The chat is rewound, {n} files are back to how they were.',
+  'reverted.files.many': 'The chat is rewound, {n} files are back to how they were.',
+  'reverted.files.other': 'The chat is rewound, {n} files are back to how they were.',
+  'reverted.final': 'A new message makes the rewind final.',
+  'reverted.back': 'Bring it back',
+  'revert.titleChat': 'Rewind the conversation?',
+  'revert.noSnapshots':
+    'The files stay as they are: their earlier state is not kept here (the folder is not under git).',
+  'revert.noFiles': 'No files were changed after this message.',
+  'revert.new': 'new',
+  'revert.deleted': 'deleted',
+  'revert.external': 'changed outside the chat',
 }

@@ -33,6 +33,8 @@ export function Choice({
     <Pressable
       accessibilityRole={multiple ? 'checkbox' : 'radio'}
       accessibilityState={{ checked: picked, disabled }}
+      // RN-web drops accessibilityState: the web reads the mark from aria-checked (#1157).
+      aria-checked={picked}
       accessibilityLabel={label}
       disabled={disabled}
       onPress={onPress}
