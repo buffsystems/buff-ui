@@ -59,7 +59,7 @@ test('a guest with nothing connected: the composer, the starters and the card to
   expect(onConnect).toHaveBeenCalledOnce()
   fireEvent.click(screen.getByText('Найти и сравнить'))
   expect(onIdea).toHaveBeenCalledWith('compare', 'Найди и сравни: ')
-  // Review M5: no starter needs a file — the start screen attaches none.
+  // Review M5: no starter needs a file.
   expect(screen.queryByText('Разобрать файл')).toBeNull()
   expect(screen.getByLabelText('Кому: Buff')).toBeTruthy()
   // No commands on the start screen: there is no chat to run one in yet.
@@ -482,4 +482,34 @@ test('offers not known yet — no starters at all, not the built-in ones', () =>
   render(wrap(<StartScreen guest installs={[]} value="" target={BUFF} offers={null} />))
   expect(screen.getByText('Чем займёмся?')).toBeTruthy()
   expect(screen.queryByText('Найти и сравнить')).toBeNull()
+})
+
+// #1208: the start screen's box takes files as a chat's does.
+test('files are attached on the start screen: «+», the chips and where the caret stands', () => {
+  const onAttach = vi.fn()
+  const onRemoveAttachment = vi.fn()
+  const onSelection = vi.fn()
+  render(
+    wrap(
+      <StartScreen
+        guest
+        installs={[]}
+        value="что тут [Картинка 1]"
+        target={BUFF}
+        attachments={[{ id: 'a', name: 'IMG_1.HEIC', size: 10, kind: 'image', mark: 1 }]}
+        onAttach={onAttach}
+        onRemoveAttachment={onRemoveAttachment}
+        onSelection={onSelection}
+      />,
+    ),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Добавить' }))
+  expect(onAttach).toHaveBeenCalledOnce()
+  expect(screen.getByText('IMG_1.HEIC')).toBeTruthy()
+  fireEvent.click(screen.getByLabelText('Убрать вложение'))
+  expect(onRemoveAttachment).toHaveBeenCalledWith('a')
+  const box = screen.getByRole<HTMLTextAreaElement>('textbox')
+  box.setSelectionRange(3, 3)
+  fireEvent.select(box)
+  expect(onSelection).toHaveBeenLastCalledWith(3)
 })

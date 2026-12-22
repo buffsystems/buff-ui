@@ -103,6 +103,7 @@ function Row({ chat, current }: { chat: SidebarChat; current?: boolean }) {
           : {})}
       {...(chat.state ? { state: chat.state } : {})}
       {...(chat.state && chat.state !== 'done' ? { stateLabel: STATE_WORDS[chat.state] } : {})}
+      {...(chat.backgroundTasks ? { backgroundTasks: chat.backgroundTasks } : {})}
       {...(chat.scheduled ? { hint: SCHEDULES[chat.id] } : { time: timeWords(chat.changedAt) })}
       menu={<IconButton icon={Ellipsis} aria-label={w.chatActions} size="sm" variant="ghost" />}
     >

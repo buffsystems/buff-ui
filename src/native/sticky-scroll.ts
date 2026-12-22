@@ -10,6 +10,8 @@ export interface StickyFrame {
   y: Animated.Value
   content: () => unknown
   laidOut: number
+  /** A card whose top is at `top` is being folded: the view goes back to it if it is above. */
+  fold: (top: number) => void
 }
 
 export const StickyScroll = createContext<StickyFrame | null>(null)

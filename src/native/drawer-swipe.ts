@@ -7,6 +7,11 @@ import { PanResponder, type GestureResponderHandlers } from 'react-native'
 
 /** How far a finger goes before a swipe counts. */
 export const SWIPE_MIN = 60
+/**
+ * How far a finger goes before the swipe takes the touch from what is under it (#1218). A thumb
+ * rolls up to some 20 points while it presses: taken sooner, the press of a button was lost.
+ */
+export const SWIPE_START = 32
 /** Left this close to the screen's edge, the touch is the system's «back» (iOS). */
 export const EDGE = 20
 
@@ -19,7 +24,7 @@ export interface Move {
 
 /** The swipe has begun: clearly sideways, in the given direction, not from the very edge. */
 export function swipeStarts(m: Move, to: 'right' | 'left'): boolean {
-  const sideways = Math.abs(m.dx) > 12 && Math.abs(m.dx) > Math.abs(m.dy) * 2
+  const sideways = Math.abs(m.dx) > SWIPE_START && Math.abs(m.dx) > Math.abs(m.dy) * 2
   const way = to === 'right' ? m.dx > 0 : m.dx < 0
   return sideways && way && m.x0 > EDGE
 }

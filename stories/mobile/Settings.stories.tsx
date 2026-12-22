@@ -68,6 +68,7 @@ export const App: Story = {
       store="Google Play"
       onRate={() => undefined}
       onShare={() => undefined}
+      onSuggest={() => undefined}
       onContact={() => undefined}
       onSite={() => undefined}
     />

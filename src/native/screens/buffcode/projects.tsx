@@ -77,6 +77,7 @@ export function ProjectsScreen({
   sort = 'recent',
   onSort,
   recents = [],
+  archived = [],
   recentsLoading = false,
   query = '',
   onQuery,
@@ -94,6 +95,8 @@ export function ProjectsScreen({
   onNewSession,
   onMenu,
   onRepair,
+  refreshing,
+  onRefresh,
   notice,
 }: {
   install: Install
@@ -109,6 +112,8 @@ export function ProjectsScreen({
   onSort?: (sort: ProjectSort) => void
   /** The recent sessions that match the search, the latest first; each names its project. */
   recents?: BcSession[]
+  /** The chats of all the projects in the archive (#1219), under the recent ones. */
+  archived?: BcSession[]
   recentsLoading?: boolean
   query?: string
   onQuery?: (text: string) => void
@@ -116,7 +121,7 @@ export function ProjectsScreen({
   onSearch?: () => void
   onOpen?: (id: string) => void
   onOpenSession?: (projectId: string, id: string) => void
-  /** The «…» of a recent session's row: rename, delete (IA-10). */
+  /** The «…» of a recent session's row: rename, archive (IA-10, #1219). */
   onSessionMore?: (projectId: string, id: string) => void
   /** What the search found in the chats' text (IA-11). */
   search?: TextSearch
@@ -135,6 +140,9 @@ export function ProjectsScreen({
   onNewSession?: () => void
   onMenu?: () => void
   onRepair?: () => void
+  /** Pull to refresh (#1220): `refreshing` — while the person's own pull is being answered. */
+  refreshing?: boolean
+  onRefresh?: () => void
 }) {
   const t = useT()
   const theme = useTheme()
@@ -152,6 +160,7 @@ export function ProjectsScreen({
     !recentsLoading &&
     projects.length === 0 &&
     recents.length === 0 &&
+    archived.length === 0 &&
     !query
   const view = first ? 'recent' : onView ? asked : 'projects'
   // #1008: a cloud machine still starting — its projects show as soon as it answers, and a new
@@ -168,7 +177,10 @@ export function ProjectsScreen({
         )}
         onMenu={onMenu}
         onRepair={onRepair}
-        scroll={!empty}
+        scroll={!empty || !!onRefresh}
+        fill={empty}
+        refreshing={refreshing}
+        onRefresh={onRefresh}
         actions={
           <IconButton
             icon="plus"
@@ -209,6 +221,7 @@ export function ProjectsScreen({
             {view === 'recent' ? (
               <Recents
                 sessions={recents}
+                archived={archived}
                 loading={loading || recentsLoading}
                 query={query}
                 onQuery={onQuery}

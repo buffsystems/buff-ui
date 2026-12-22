@@ -94,3 +94,20 @@ test('a stopped newest turn is asked again from under its answer', () => {
   show({ view: 'session', items })
   expect(screen.queryByRole('button', { name: 'Повторить' })).toBeNull()
 })
+
+// #1205: the turn's line may be far above — why it stopped by itself is said by the button.
+test('a turn that stopped by itself says why beside «Повторить»', () => {
+  const items: SessionScreenProps['items'] = [
+    {
+      kind: 'activity',
+      id: 'u:a2:r0:activity',
+      state: 'stopped',
+      line: 'Работал',
+      rows: [],
+      retry: true,
+      reason: 'Прервано: долго не было ответа',
+    },
+  ]
+  show({ view: 'session', items, onRetry: () => undefined })
+  expect(screen.getByText('Прервано: долго не было ответа')).toBeTruthy()
+})

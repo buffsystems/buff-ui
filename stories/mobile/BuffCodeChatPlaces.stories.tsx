@@ -72,7 +72,6 @@ export const Connections: Story = {
     <ConnectionsScreen
       install={cloud}
       status={online}
-      max={5}
       connections={[
         { name: 'draw', enabled: true, status: 'connected', managed: true },
         {
@@ -95,7 +94,17 @@ export const Connections: Story = {
           enabled: false,
           status: 'disabled',
           managed: false,
-          hasHeader: true,
+          headers: ['Authorization', 'X-Org'],
+        },
+        {
+          name: 'solidcraft',
+          kind: 'local',
+          command: ['npx', '-y', 'solidcraft-mcp'],
+          cwd: 'tools',
+          environment: ['API_KEY'],
+          enabled: true,
+          status: 'connected',
+          managed: false,
         },
       ]}
     />
@@ -414,5 +423,45 @@ export const LimitUsedUp: Story = {
         closed: true,
       }}
     />
+  ),
+}
+
+/** A connection went silent and the work was stopped (#1205): the step says why, so does the end. */
+const idled = (english: boolean): TimelineItem[] => [
+  { kind: 'user', id: 'u', text: 'Сделай рендер детали', when: '14:02' },
+  {
+    kind: 'activity',
+    id: 'u:activity',
+    state: 'stopped',
+    line: english ? 'Stopped: no reply for long · 1h' : 'Прервано: долго не было ответа · 1 ч',
+    rows: [
+      {
+        kind: 'step',
+        id: 's',
+        icon: 'connection',
+        verb: english ? 'Connection “nx”: nx call' : 'Подключение «nx»: nx call',
+        target: 'render',
+        duration: english ? '1h' : '1 ч',
+        status: 'error',
+        statusLabel: english ? 'failed' : 'не удалось',
+        details: [
+          { label: english ? 'Input' : 'Что получил', text: 'tool: render' },
+          {
+            label: english ? 'Why it failed' : 'Почему не удалось',
+            text: english
+              ? 'The action gave no answer for a long time, and the work was stopped.'
+              : 'Действие долго не отвечало, и работа была остановлена.',
+            prose: true,
+          },
+        ],
+      },
+    ],
+    retry: true,
+    reason: english ? 'Stopped: no reply for long' : 'Прервано: долго не было ответа',
+  },
+]
+export const IdledTurn: Story = {
+  render: (_args, context) => (
+    <SessionScreen {...base} items={idled(en(context))} onRetry={() => undefined} />
   ),
 }

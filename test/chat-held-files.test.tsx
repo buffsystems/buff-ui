@@ -54,11 +54,12 @@ test('a held-back picture is asked for with its message once and shows itself', 
   expect(wholeFiles).toHaveBeenCalledWith('u1')
 })
 
-test('a held-back file is fetched when opened and handed to the person', async () => {
+test('a held-back file is fetched when opened and saved from its preview (#1201)', async () => {
   const saveFile = vi.fn()
   const wholeFiles = vi.fn(async () => whole)
   render(wrap(view(), { wholeFiles, saveFile }))
   fireEvent.click(await screen.findByRole('button', { name: /отчёт\.pdf/ }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Скачать' }))
   await waitFor(() => expect(saveFile).toHaveBeenCalledTimes(1))
   expect(saveFile.mock.calls[0]![1]).toBe('отчёт.pdf')
 })

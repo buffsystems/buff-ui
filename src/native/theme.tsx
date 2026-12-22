@@ -13,15 +13,10 @@ import {
   type ComponentType,
   type ReactNode,
 } from 'react'
-import {
-  AccessibilityInfo,
-  Platform,
-  View,
-  type TextProps as RNTextProps,
-  type ViewStyle,
-} from 'react-native'
+import { AccessibilityInfo, Platform, View, type ViewStyle } from 'react-native'
 import { tokens, type Palette } from '../tokens/tokens.ts'
 import type { IconSet } from './icons.ts'
+import type { NativeMarkdownProps } from './NativeMarkdown.tsx'
 import { type Locale, type Translate, makeTranslate } from './i18n.ts'
 import { notePressStart, onPressStart } from './outside-press.ts'
 
@@ -145,11 +140,11 @@ export interface NativeHost {
    */
   svg?: ComponentType<{ xml: string; width: number; height: number; color: string }>
   /**
-   * Text that selects any part of itself with handles on iOS (#1153): `UITextView` of
-   * react-native-uitextview in the app — the platform's own text view, sized as text. React
-   * Native's text copies only whole there. Without it an iOS text copies whole.
+   * Draws running text natively (#1165): `EnrichedMarkdownText` of react-native-enriched-markdown
+   * in the app, on Android and iOS alike — measured and drawn by one layout, its whole text
+   * selectable with handles. Without it running text is React Native's text.
    */
-  selectableText?: ComponentType<RNTextProps & { uiTextView?: boolean }>
+  markdownText?: ComponentType<NativeMarkdownProps>
 }
 
 interface NativeContextValue {

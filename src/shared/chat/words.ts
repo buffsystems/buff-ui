@@ -342,6 +342,8 @@ export function stepWords(step: Step, t: Translate, verbose: boolean): StepWords
 export interface StepDetailWords {
   label: string
   text: string
+  /** Said to a person (#1205): text that wraps, not a line of code cut at the screen's edge. */
+  prose?: true
 }
 
 /**
@@ -360,7 +362,11 @@ export function stepDetails(step: Step, t: Translate): StepDetailWords[] {
     if (step.input) blocks.push({ label: t('act.input'), text: step.input })
     if (step.output) blocks.push({ label: t('act.output'), text: step.output })
   }
-  if (step.error) blocks.push({ label: t('act.error'), text: step.error })
+  // A failed step always says why (#1205): cut off with the turn — by what; else in its own words.
+  const why = step.cutOff ? t(`act.cutOff.${step.cutOff}`) : step.error
+  if (why) blocks.push({ label: t('act.error'), text: why, prose: true })
+  else if (step.status === 'error' && !step.output)
+    blocks.push({ label: t('act.error'), text: t('act.noReason'), prose: true })
   return blocks
 }
 

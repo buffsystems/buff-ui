@@ -109,6 +109,7 @@ export const SettingsComputer: Story = {
       install={laptop}
       status={online}
       pages={['memory', 'connections', 'plugins', 'import', 'setup']}
+      onSuggest={() => undefined}
     />
   ),
 }

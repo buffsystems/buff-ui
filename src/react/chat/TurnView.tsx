@@ -15,18 +15,21 @@ import {
 } from 'lucide-react'
 import { ActivityProgress, ActivitySummary } from '../Activity.tsx'
 import { AttachmentChips } from '../AttachmentChips.tsx'
+import { AttachmentPreview, type AttachmentShown } from '../AttachmentPreview.tsx'
 import { Button } from '../Button.tsx'
 import { Callout } from '../Callout.tsx'
 import { MemoryChip, PlanCard, TodoCard } from '../ChatCards.tsx'
 import { HelperCard } from '../HelperCard.tsx'
 import { AskedCard } from '../AskedCard.tsx'
 import { Turn as TurnBox, TurnStatus } from '../ChatParts.tsx'
-import { Dialog, DialogBody } from '../Dialog.tsx'
 import { Markdown } from '../Markdown.tsx'
 import { AssistantMessage, MessageActions, UserMessage, type MessageAction } from '../Message.tsx'
 import { toast } from '../toast.ts'
 import type { MemorySavedRec, SentFileRec } from '../../shared/chat/index.ts'
 import { fileMark } from '../../shared/chat/attachment-marks.ts'
+import { viewOf } from '../../shared/chat/attachment-view.ts'
+import { sizeWords } from '../../shared/chat/words.ts'
+import { Moment } from './Moment.tsx'
 import { useChatHost } from './host.tsx'
 import type { NoteStatus } from '../../shared/chat/index.ts'
 import {
@@ -148,6 +151,7 @@ const isPicture = (file: SentFileRec): boolean =>
 const bytesOf = (data: string): Uint8Array<ArrayBuffer> =>
   Uint8Array.from(atob(data), (c) => c.charCodeAt(0))
 const textOf = (data: string): string => new TextDecoder().decode(bytesOf(data))
+const dataOf = (file: SentFileRec): string => `data:${file.mime};base64,${file.data}`
 
 /**
  * The files sent with a request: pictures show themselves as tiles and open large (#1033), any
@@ -168,8 +172,11 @@ function SentWith({
     open: (n: number) => void
   }) => ReactNode
 }) {
-  const { t, saveFile = downloadBlob, wholeFiles } = useChatHost()
-  const [shown, setShown] = useState<SentFileRec | null>(null)
+  const { t, locale, saveFile = downloadBlob, wholeFiles } = useChatHost()
+  // #1201: the file opened — what it shows, and its place in the list for «Скачать».
+  const [opened, setOpened] = useState<{ i: number; name: string; shown: AttachmentShown } | null>(
+    null,
+  )
   const [whole, setWhole] = useState<SentFileRec[] | null>(null)
   const files = whole ?? listed
   const heldPicture = listed.some((f) => f.withheld && f.mime?.startsWith('image/'))
@@ -194,22 +201,37 @@ function SentWith({
   const rows = files.map((file, i) => ({ file, id: String(i), mark: fileMark(file.mention) }))
   const pictures = rows.filter((row) => isPicture(row.file))
   const others = rows.filter((row) => !isPicture(row.file))
+  const nameOf = (file: SentFileRec) => file.name || t('msg.file')
   const save = (i: number) =>
     void withBytes(i).then((file) => {
       if (!file?.data) return
       saveFile(
         new Blob([bytesOf(file.data)], { type: file.mime ?? 'application/octet-stream' }),
-        file.name || t('msg.file'),
+        nameOf(file),
       )
     })
   const marks = new Set(rows.flatMap((row) => (row.mark ? [row.mark.n] : [])))
-  // A text block or a quote opens in place; a picture large; any other file is saved.
+  // #1201: any file opens — a picture large, a text block, a quote or a text file whole, any other
+  // by its size, saved from there. Its bytes are asked for when it opens (#1078).
+  const shownOf = (row: (typeof rows)[number], file: SentFileRec | undefined): AttachmentShown => {
+    if (file?.data && isPicture(file)) return { view: 'picture', src: dataOf(file) }
+    const textual = row.mark?.kind === 'text' || row.mark?.kind === 'quote'
+    if (file?.data && (textual || viewOf(file.mime, nameOf(file)) === 'text'))
+      return { view: 'text', text: textOf(file.data) }
+    const bytes = file?.size ?? (file?.data ? bytesOf(file.data).length : undefined)
+    return bytes === undefined
+      ? { view: 'file' }
+      : { view: 'file', size: sizeWords(bytes, t, locale) }
+  }
   const show = (i: number) => {
     const row = rows[i]
     if (!row) return
-    if (isPicture(row.file)) return setShown(row.file)
-    if (row.mark?.kind !== 'text' && row.mark?.kind !== 'quote') return save(i)
-    void withBytes(i).then((file) => file?.data && setShown(file))
+    const name = nameOf(row.file)
+    if (row.file.data) return setOpened({ i, name, shown: shownOf(row, row.file) })
+    setOpened({ i, name, shown: { view: 'loading' } })
+    void withBytes(i).then((file) =>
+      setOpened((now) => (now?.i === i ? { i, name, shown: shownOf(row, file) } : now)),
+    )
   }
   const open = (n: number) => {
     const i = rows.findIndex((r) => r.mark?.n === n)
@@ -223,9 +245,9 @@ function SentWith({
         openLabel={t('card.openImage')}
         items={pictures.map(({ file, id, mark }) => ({
           id,
-          name: file.name || t('msg.file'),
-          src: `data:${file.mime};base64,${file.data}`,
-          onOpen: () => setShown(file),
+          name: nameOf(file),
+          src: dataOf(file),
+          onOpen: () => show(Number(id)),
           ...(mark ? { mark: mark.n } : {}),
         }))}
       />
@@ -235,7 +257,7 @@ function SentWith({
         openLabel={t('msg.openFile')}
         items={others.map(({ file, id, mark }) => ({
           id,
-          name: file.name || t('msg.file'),
+          name: nameOf(file),
           kind:
             mark?.kind === 'text' || mark?.kind === 'quote'
               ? mark.kind
@@ -247,26 +269,14 @@ function SentWith({
         }))}
         onOpen={(id) => show(Number(id))}
       />
-      <Dialog
-        open={shown !== null}
-        onOpenChange={(open) => !open && setShown(null)}
-        title={shown?.name || t('msg.file')}
-        size="lg"
-      >
-        <DialogBody>
-          {shown &&
-            (isPicture(shown) ? (
-              <img
-                className="ui-picture-whole"
-                src={`data:${shown.mime};base64,${shown.data}`}
-                alt={shown.name || t('msg.file')}
-              />
-            ) : (
-              // A pasted block or a quote (#1146) is read in place, as it was put in.
-              <pre className="ui-pasted-whole">{textOf(shown.data ?? '')}</pre>
-            ))}
-        </DialogBody>
-      </Dialog>
+      {opened && (
+        <AttachmentPreview
+          name={opened.name}
+          shown={opened.shown}
+          onClose={() => setOpened(null)}
+          {...(opened.shown.view === 'loading' ? {} : { onDownload: () => save(opened.i) })}
+        />
+      )}
     </>
   )
   return render({ node, marks, open })
@@ -651,16 +661,21 @@ export const TurnView = memo(function TurnView({
                 label={t('msg.assistant')}
                 always={last}
                 aside={
-                  <time title={whole(turn.answer.at)}>
+                  <>
                     {model && turn.tier !== previousModel ? `${model} · ` : ''}
-                    {time(turn.answer.at)}
+                    {/* The chat's last answer says how long ago it was, too (#1223). */}
+                    {last ? (
+                      <Moment turn={turn} />
+                    ) : (
+                      <time title={whole(turn.answer.at)}>{time(turn.answer.at)}</time>
+                    )}
                     {density === 'verbose' && turn.tokens
                       ? ` · ${t('verbose.tokens', {
                           input: number(turn.tokens.input),
                           output: number(turn.tokens.output),
                         })}`
                       : ''}
-                  </time>
+                  </>
                 }
                 items={[
                   copyAction(turn.answer.text),
@@ -715,10 +730,16 @@ export const TurnView = memo(function TurnView({
           {turn.status === 'done' && actions.after?.(turn)}
         </AssistantMessage>
       )}
+      {/* Work without an answer under it: how long ago the agent last did something (#1223). */}
+      {last && !turn.answer && turn.lastSign && (
+        <p className="ui-turn__moment">
+          <Moment turn={turn} />
+        </p>
+      )}
       {ended && (
         <TurnStatus
           tone={turn.status === 'failed' ? 'failed' : 'stopped'}
-          label={steps ? undefined : (line ?? '')}
+          label={steps ? (turn.idled ? t('act.idled') : undefined) : (line ?? '')}
           actions={
             turn.user &&
             (retry || edit) && (

@@ -1,10 +1,10 @@
 /** @jsxRuntime automatic */
-import { useEffect, useRef, useState, type ComponentRef } from 'react'
-import { Animated, Pressable, View, type LayoutChangeEvent } from 'react-native'
+import { useState } from 'react'
+import { Animated, Pressable, View } from 'react-native'
 import { StatusDot } from '../../Badge.tsx'
 import { Icon } from '../../Icon.tsx'
 import { Prose } from '../../Prose.tsx'
-import { useStickyScroll } from '../../sticky-scroll.ts'
+import { useStickyHead } from '../../sticky-head.ts'
 import { Text } from '../../Text.tsx'
 import { useT, useTheme } from '../../theme.tsx'
 import type { ToolStatus } from './model.ts'
@@ -14,50 +14,6 @@ import { statusTone } from './tool-parts.tsx'
 export function subagentMarkdown(output: string): string {
   const m = /^\s*<([A-Za-z_][\w-]*)(?:\s[^>]*)?>\s*([\s\S]*?)\s*<\/\1>\s*$/.exec(output)
   return (m ? m[2]! : output).trim()
-}
-
-type Host = ComponentRef<typeof View>
-
-/**
- * Where the card's head stands while the chat scrolls through its opened result (#1057): at the
- * card's top, then at the top of the view, then held at the card's bottom edge.
- */
-function useStickyHead(open: boolean) {
-  const frame = useStickyScroll()
-  const card = useRef<ComponentRef<typeof View>>(null)
-  const [box, setBox] = useState<{ top: number; height: number; head: number } | null>(null)
-  const head = useRef(0)
-  const measure = () => {
-    const content = frame?.content() as Parameters<Host['measureLayout']>[0] | undefined
-    const node = card.current
-    // A renderer without layout (tests, the web preview) leaves the head where it is.
-    if (!open || !content || typeof node?.measureLayout !== 'function') return
-    node.measureLayout(
-      content,
-      (_x: number, top: number, _w: number, height: number) =>
-        setBox({ top, height, head: head.current }),
-      () => undefined,
-    )
-  }
-  // The card's place in the chat moves whenever the content above it changes size.
-  useEffect(measure, [open, frame])
-  const range = box ? Math.max(0, box.height - box.head) : 0
-  const shift =
-    frame && box && open && range > 0
-      ? frame.y.interpolate({
-          inputRange: [box.top, box.top + range],
-          outputRange: [0, range],
-          extrapolate: 'clamp',
-        })
-      : 0
-  return {
-    card,
-    shift,
-    onCard: () => measure(),
-    onHead: (e: LayoutChangeEvent) => {
-      head.current = e.nativeEvent.layout.height
-    },
-  }
 }
 
 /**
@@ -147,7 +103,11 @@ export function SubagentCard({
               accessibilityRole="button"
               accessibilityLabel={`${agent ?? t('buffcode.subagentDefault')}: ${title}`}
               accessibilityState={{ expanded: open }}
-              onPress={() => setOpen((v) => !v)}
+              pressRetentionOffset={sticky.retention}
+              onPress={() => {
+                if (open) sticky.onFold()
+                setOpen(!open)
+              }}
             >
               {head}
             </Pressable>

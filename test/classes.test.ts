@@ -30,7 +30,7 @@ const variants: Record<string, string[]> = {
   'ui-status-row--': ['neutral', 'warn', 'crit'],
   'ui-turn-status--': ['stopped', 'failed'],
   'ui-todo__item--': ['pending', 'in_progress', 'completed'],
-  'ui-chat-row__status--': ['running', 'waiting', 'unread'],
+  'ui-chat-row__status--': ['running', 'waiting', 'background', 'unread'],
   'ui-meter--': ['ok', 'warn', 'crit'],
   'ui-shell--': ['desktop', 'tablet-landscape', 'tablet-portrait', 'phone'],
   'ui-btn--': [
@@ -61,7 +61,7 @@ const variants: Record<string, string[]> = {
   'ui-panel--': ['info'],
   'ui-icon-tile--': ['info', 'ok', 'warn', 'crit', 'sm', 'lg', 'xl'],
   'ui-progress-ring--': ['ok', 'warn', 'crit'],
-  'ui-chat-state--': ['running', 'waiting', 'unread', 'done', 'error'],
+  'ui-chat-state--': ['running', 'waiting', 'background', 'unread', 'done', 'error'],
 }
 
 describe('composite classes', () => {

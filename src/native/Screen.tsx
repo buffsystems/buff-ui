@@ -17,6 +17,7 @@ export function Screen({
   padded = false,
   refreshing = false,
   onRefresh,
+  fill = false,
   follow = false,
 }: {
   children: ReactNode
@@ -24,6 +25,8 @@ export function Screen({
   /** Pull to refresh: the screen asks for fresh data and shows the spinner while `refreshing`. */
   refreshing?: boolean
   onRefresh?: () => void
+  /** A short body takes the whole height: an empty state stays centred and is still pulled. */
+  fill?: boolean
   /** Pinned under the body: a composer, a primary action. */
   footer?: ReactNode
   padded?: boolean
@@ -55,6 +58,7 @@ export function Screen({
             ) : undefined
           }
           contentContainerStyle={{
+            ...(fill ? { flexGrow: 1 } : {}),
             padding: pad,
             gap: theme.space(3),
             paddingBottom: theme.space(6),

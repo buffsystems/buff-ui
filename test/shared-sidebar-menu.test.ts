@@ -108,6 +108,8 @@ describe('a chat’s row', () => {
     assert.equal(chatState({ running: true, waiting: true }), 'waiting')
     assert.equal(chatState({ running: true, unread: true }), 'running')
     assert.equal(chatState({ failed: true, unread: true }), 'error')
+    assert.equal(chatState({ running: true, background: true }), 'running')
+    assert.equal(chatState({ background: true, unread: true }), 'background')
     assert.equal(chatState({ unread: true }), 'unread')
     assert.equal(chatState({}), 'done')
   })

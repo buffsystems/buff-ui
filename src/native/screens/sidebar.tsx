@@ -12,7 +12,7 @@ import '../strings/import.ts'
 import '../strings/memory.ts'
 import '../strings/sidebar.ts'
 import { useState } from 'react'
-import { Pressable, ScrollView, View } from 'react-native'
+import { Pressable, RefreshControl, ScrollView, View } from 'react-native'
 import { Avatar } from '../Avatar.tsx'
 import { Badge, StatusDot } from '../Badge.tsx'
 import { IconButton } from '../Button.tsx'
@@ -113,6 +113,8 @@ export function SidebarDrawer({
   onRegister,
   onView,
   onRemoveProject,
+  refreshing = false,
+  onRefresh,
   onClose,
 }: {
   installs: Install[]
@@ -151,6 +153,9 @@ export function SidebarDrawer({
   onView?: (view: ChatsView) => void
   /** «Удалить» of a project's menu; absent — the machine cannot remove projects. */
   onRemoveProject?: (projectId: string) => void
+  /** Pull to refresh the drawer's chats (#1220). */
+  refreshing?: boolean
+  onRefresh?: () => void
   onClose?: () => void
 }) {
   const t = useT()
@@ -201,6 +206,8 @@ export function SidebarDrawer({
               {...(onInvite ? { onInvite } : {})}
               {...(onSelectInstall ? { onSelectInstall } : {})}
               onAddInstall={onAddInstall}
+              refreshing={refreshing}
+              {...(onRefresh ? { onRefresh } : {})}
               {...(onClose ? { onClose } : {})}
             />
           ) : (
@@ -239,6 +246,15 @@ export function SidebarDrawer({
               </View>
               <ScrollView
                 style={{ flex: 1 }}
+                refreshControl={
+                  onRefresh ? (
+                    <RefreshControl
+                      refreshing={refreshing}
+                      onRefresh={onRefresh}
+                      tintColor={c.mutedForeground}
+                    />
+                  ) : undefined
+                }
                 contentContainerStyle={{
                   paddingHorizontal: theme.space(2),
                   paddingBottom: theme.space(2),

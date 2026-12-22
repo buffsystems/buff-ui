@@ -30,10 +30,18 @@ const chat = (
 ): SidebarChat => ({ id, title, changedAt: NOW - ago, ...more })
 
 export const CHATS: SidebarChat[] = [
-  chat('c1', 'Меню на осень', 2 * 60_000, { state: 'running', project: 'site' }),
+  chat('c1', 'Меню на осень', 2 * 60_000, {
+    state: 'running',
+    project: 'site',
+    backgroundTasks: 2,
+  }),
   chat('c2', 'Переезд на новый хостинг', 3 * H, { state: 'waiting', project: 'site' }),
   chat('c3', 'Настроить почту домена', 2 * D, { state: 'done', project: 'site' }),
-  chat('c4', 'Сводная таблица за квартал', 5 * H, { state: 'unread', project: 'report' }),
+  chat('c4', 'Сводная таблица за квартал', 5 * H, {
+    state: 'background',
+    project: 'report',
+    backgroundTasks: 1,
+  }),
   chat('c5', 'План переезда на новую версию', 9 * D, { state: 'done', pinned: true }),
   chat('c6', 'Утренний разбор почты', 6 * H, { state: 'done', scheduled: true }),
   chat('c7', 'Курс валют по пятницам', 1 * D, { state: 'done', scheduled: true }),
@@ -103,6 +111,7 @@ export const ITEM_KEYS: Partial<Record<SidebarItem, string[]>> = {
 export const STATE_WORDS: Record<ChatState, string> = {
   running: 'Работает',
   waiting: 'Ждёт вашего ответа',
+  background: 'Ждёт фоновую задачу',
   unread: 'Готово, не прочитано',
   done: 'Готово',
   error: 'Ошибка',

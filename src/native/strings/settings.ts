@@ -37,6 +37,11 @@ export const S = defineStrings({
   'settings.rateIn': { ru: 'Отзыв в {store}', en: 'A review in {store}' },
   'settings.shareApp': { ru: 'Поделиться приложением', en: 'Share the app' },
   'settings.shareAppHint': { ru: 'Ссылка для коллег', en: 'A link for colleagues' },
+  'settings.suggest': { ru: 'Отзыв или предложение', en: 'Feedback or a suggestion' },
+  'settings.suggestHint': {
+    ru: 'Что понравилось, что улучшить',
+    en: 'What you liked, what to improve',
+  },
   'settings.contact': { ru: 'Написать нам', en: 'Write to us' },
   'settings.contactHint': {
     ru: 'Письмо с версией приложения и системы',

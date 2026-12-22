@@ -17,6 +17,8 @@ export const S = defineStrings({
     en: 'The plugin “{name}” could not show this block — its text is below',
   },
   'common.copied': { ru: 'Скопировано', en: 'Copied' },
+  'common.selectionCopy': { ru: 'Скопировать', en: 'Copy' },
+  'common.selectionCopyMarkdown': { ru: 'Скопировать как Markdown', en: 'Copy as Markdown' },
   'common.save': { ru: 'Сохранить', en: 'Save' },
   'common.delete': { ru: 'Удалить', en: 'Delete' },
   'common.rename': { ru: 'Переименовать', en: 'Rename' },

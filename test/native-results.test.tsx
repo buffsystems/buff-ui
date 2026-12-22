@@ -83,13 +83,15 @@ test('the settings of the menu hold the machine’s pages and the way to the app
         pages={['memory', 'connections', 'plugins', 'import', 'setup']}
         onOpen={(page) => did.push(page)}
         onApp={() => did.push('app')}
+        onSuggest={() => did.push('suggest')}
       />,
     ),
   )
   for (const name of ['Память', 'Подключения', 'Плагины чатов', 'Импорт чатов', 'Самонастройка'])
     fireEvent.click(screen.getByText(name))
   fireEvent.click(screen.getByText('Настройки приложения'))
-  expect(did).toEqual(['memory', 'connections', 'plugins', 'import', 'setup', 'app'])
+  fireEvent.click(screen.getByText('Отзыв или предложение'))
+  expect(did).toEqual(['memory', 'connections', 'plugins', 'import', 'setup', 'app', 'suggest'])
 })
 
 test('the files as a page of the menu: its own name, the hamburger, no project line', () => {

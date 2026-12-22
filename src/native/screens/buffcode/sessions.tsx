@@ -13,6 +13,8 @@ import { Text } from '../../Text.tsx'
 import { useT, useTheme } from '../../theme.tsx'
 import { SearchHits, searchShows, type RecentHit, type TextSearch } from './search-hits.tsx'
 import type { BcProject, BcSession } from './model.ts'
+import { ArchivedSessions } from './archive.tsx'
+import { BackgroundCount } from './background-tasks.tsx'
 import { ProjectAbout } from './project-about.tsx'
 import { foldRunsInPlace, type RunsInPlace } from '../../../shared/sidebar/menu.ts'
 import '../../strings/runs.ts'
@@ -31,6 +33,20 @@ const GROUP_KEY: Record<BcSession['group'], string> = {
   today: 'common.today',
   yesterday: 'common.yesterday',
   older: 'buffcode.older',
+}
+
+/** «работает», or «ждёт фоновую задачу» (#1215): the turn is over, the chat will go on by itself. */
+const stateWord = (t: ReturnType<typeof useT>, session: BcSession) =>
+  session.running
+    ? t('buffcode.running')
+    : session.background
+      ? t('buffcode.waitsBackground')
+      : undefined
+
+/** The dot beside it: it breathes while the agent works and is still while a task is waited for. */
+function StateDot({ session }: { session: BcSession }) {
+  if (session.running) return <StatusDot tone="info" pulse />
+  return session.background ? <StatusDot tone="info" /> : null
 }
 
 /** One session: its title, where it was started, when; running and waiting marks. */
@@ -72,14 +88,15 @@ export function SessionRow({
           ? t('buffcode.importedFrom', { source: session.imported })
           : onComputer && originLabel(t, session.origin),
         session.when,
-        session.running && t('buffcode.running'),
+        stateWord(t, session),
       ]
         .filter(Boolean)
         .join(' · ')}
       trailing={
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
           {session.attention ? <Badge tone="crit">{session.attention}</Badge> : null}
-          {session.running && <StatusDot tone="info" pulse />}
+          <BackgroundCount count={session.backgroundTasks ?? 0} />
+          <StateDot session={session} />
         </View>
       }
       actions={
@@ -119,14 +136,17 @@ function RunsRows({
           t('runs.count', { n: group.runs.length }),
           newest.when,
           newest.runNote && t(newest.runNote === 'paused' ? 'runs.paused' : 'runs.deleted'),
-          newest.running && t('buffcode.running'),
+          stateWord(t, newest),
         ]
           .filter(Boolean)
           .join(' · ')}
         trailing={
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
             {attention ? <Badge tone="crit">{attention}</Badge> : null}
-            {newest.running && <StatusDot tone="info" pulse />}
+            <BackgroundCount
+              count={group.runs.reduce((n, run) => n + (run.backgroundTasks ?? 0), 0)}
+            />
+            <StateDot session={newest} />
           </View>
         }
         actions={
@@ -218,6 +238,7 @@ export function SessionsScreen({
   status,
   project,
   sessions,
+  archived = [],
   loading = false,
   query = '',
   onBack,
@@ -236,12 +257,16 @@ export function SessionsScreen({
   onInstructions,
   onProjectMore,
   onRepair,
+  refreshing,
+  onRefresh,
 }: {
   install: Install
   status: InstallStatus
   /** The project whose sessions these are; none in the Setup place. */
   project?: BcProject
   sessions: BcSession[]
+  /** The project's chats put into the archive (#1219): a folded part under the list. */
+  archived?: BcSession[]
   loading?: boolean
   query?: string
   onBack?: () => void
@@ -274,11 +299,19 @@ export function SessionsScreen({
   /** The project's «…» (#1008) in the top bar: details, instructions, memory, delete. */
   onProjectMore?: () => void
   onRepair?: () => void
+  /** Pull to refresh (#1220): `refreshing` — while the person's own pull is being answered. */
+  refreshing?: boolean
+  onRefresh?: () => void
 }) {
   const t = useT()
   const theme = useTheme()
   const live = isLive(status)
   const empty = !loading && sessions.length === 0
+  // The search looks through the list; the archive stands under it, not among the found.
+  const shelf =
+    archived.length > 0 && !loading && !query ? (
+      <ArchivedSessions sessions={archived} onOpen={onOpen} onMore={live ? onMore : undefined} />
+    ) : null
   const newLabel = t(setup ? 'buffcode.newSetup' : 'buffcode.newSession')
   const about =
     !setup && (onDetails || (onInstructions && instructions !== undefined)) ? (
@@ -327,7 +360,10 @@ export function SessionsScreen({
       onBack={onBack}
       onMenu={onMenu}
       onRepair={onRepair}
-      scroll={!empty}
+      scroll={!empty || !!shelf || !!onRefresh}
+      fill={empty && !shelf}
+      refreshing={refreshing}
+      onRefresh={onRefresh}
       actions={
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           {onProjectMore && !setup && (
@@ -342,7 +378,7 @@ export function SessionsScreen({
         </View>
       }
     >
-      {empty && !query && !places && !about ? (
+      {empty && !query && !places && !about && !shelf ? (
         <EmptyState
           icon={setup ? 'plug' : 'messageSquare'}
           title={t(setup ? 'buffcode.setupHint' : 'buffcode.noSessions')}
@@ -359,7 +395,11 @@ export function SessionsScreen({
         // Not scrolled while empty: the column takes the screen, so the empty state below the
         // project's head has room to centre in (on a phone it collapsed otherwise).
         <View
-          style={{ paddingTop: theme.space(3), gap: theme.space(3), flex: empty ? 1 : undefined }}
+          style={{
+            paddingTop: theme.space(3),
+            gap: theme.space(3),
+            flex: empty && !shelf ? 1 : undefined,
+          }}
         >
           {about}
           {places}
@@ -409,18 +449,24 @@ export function SessionsScreen({
               )}
             </>
           )}
+          {shelf}
         </View>
       )}
     </MachineShell>
   )
 }
 
-/** The «…» of a session row: rename, export, delete — each offered only where the host can do it. */
+/**
+ * The «…» of a session row: rename, move, export, archive — each offered only where the host can do
+ * it. A chat in the archive (#1219) is restored or deleted instead.
+ */
 export function SessionActionsSheet({
   session,
   onRename,
   onMove,
   onExport,
+  onArchive,
+  onRestore,
   onDelete,
   onClose,
 }: {
@@ -429,6 +475,8 @@ export function SessionActionsSheet({
   /** Into a project — a new one too (#999: «Сделать проектом» for a chat outside projects). */
   onMove?: () => void
   onExport?: () => void
+  onArchive?: () => void
+  onRestore?: () => void
   onDelete?: () => void
   onClose?: () => void
 }) {
@@ -439,6 +487,8 @@ export function SessionActionsSheet({
         {onRename && <Row icon="pencil" title={t('common.rename')} onPress={onRename} />}
         {onMove && <Row icon="folderGit" title={t('buffcode.moveToProject')} onPress={onMove} />}
         {onExport && <Row icon="download" title={t('buffcode.actExport')} onPress={onExport} />}
+        {onArchive && <Row icon="archive" title={t('buffcode.toArchive')} onPress={onArchive} />}
+        {onRestore && <Row icon="undo" title={t('buffcode.fromArchive')} onPress={onRestore} />}
         {onDelete && <Row icon="trash" title={t('common.delete')} onPress={onDelete} destructive />}
       </RowGroup>
     </Sheet>

@@ -9,6 +9,7 @@ import {
   type NativeSyntheticEvent,
 } from 'react-native'
 import { Button, IconButton } from '../../Button.tsx'
+import { Text } from '../../Text.tsx'
 import { useKeyboardShown } from '../../keyboard.ts'
 import { OwnChange, useFollowEnd } from '../../follow-end.ts'
 import { NATIVE_DRIVER } from '../../motion.ts'
@@ -41,6 +42,7 @@ import { GitChip } from './git.tsx'
 import { TrustStrip } from './trust.tsx'
 import type {
   BcProject,
+  BackgroundTask,
   BcSession,
   ChangedFile,
   Dock,
@@ -56,8 +58,11 @@ import type {
   Usage,
 } from './model.ts'
 import { LongChatDock, PlanDock, QuestionDock, type LongChatRemember } from './question-dock.tsx'
-import { JumpToLatest, ReadOnlyNote, WaitingAboveNote } from './session-parts.tsx'
+import { ClaudeChatNote, type ClaudeChatNoteProps } from './claude-chat-note.tsx'
+import { BackgroundNote, JumpToLatest, ReadOnlyNote, WaitingAboveNote } from './session-parts.tsx'
+import { LastMoment, momentPlace } from './last-moment.tsx'
 import { isLive, MachineShell } from './shell.tsx'
+import { BackgroundTasksLine, BackgroundTasksSheet } from './background-tasks.tsx'
 import { SubagentsLine, SubagentsSheet } from './subagents.tsx'
 import { TimelinePart } from './timeline-parts.tsx'
 import { ChangesView, UsageView } from './changes-usage.tsx'
@@ -78,6 +83,13 @@ export interface SessionScreenProps {
   running?: boolean
   /** The machine works on the latest turn (#742): the line under the timeline, with the timer. */
   working?: { elapsed?: string }
+  /** When the agent last spoke or did something (#1223), in words: said by the chat's last item. */
+  lastMoment?: string
+  /** The turn is over, a background task of the chat still goes (#1215): it will go on by itself. */
+  background?: boolean
+  /** The chat's background tasks (#1226): their count over the box, a press lists them. */
+  backgroundTasks?: readonly BackgroundTask[]
+  onStopBackgroundTask?: (id: string) => void
   view?: SessionView
   dock?: Dock
   /** The session's goal, shown above the composer (#711). */
@@ -86,6 +98,11 @@ export interface SessionScreenProps {
   subagents?: SubagentRef[]
   /** A subagent's session (#753): no composer and no docks, the parent session answers. */
   readOnly?: boolean
+  /**
+   * A chat started in Claude Code (#1198): followed here, continued only there — its note stands
+   * in place of the composer. A message is still branched from; the chat itself is not changed.
+   */
+  claudeChat?: ClaudeChatNoteProps
   /** Messages sent while the agent worked (#812): they wait for the end of its turn. */
   queued?: QueuedMessage[]
   onQueuedCancel?: (id: string) => void
@@ -150,6 +167,8 @@ export interface SessionScreenProps {
   onStop?: () => void
   onAttach?: () => void
   onRemoveAttachment?: (id: string) => void
+  /** An attachment of the box opened by its chip or its mark (#1201): the host shows it. */
+  onOpenAttachment?: (id: string) => void
   /** Older messages above the loaded ones; absent when the timeline starts here. Also asked by
    *  itself as the reader scrolls up near the top (#766). */
   onEarlier?: () => void
@@ -198,6 +217,8 @@ export interface SessionScreenProps {
   onOpenSent?: (file: { path: string; name: string; mime: string }) => void
   /** A picture the person sent was tapped (#1033): the app shows it whole. */
   onOpenPicture?: (picture: { name: string; uri: string }) => void
+  /** A file the person sent was tapped, by its chip or its mark (#1201): the host shows it. */
+  onOpenSentAttachment?: (attachment: Attachment) => void
   /** A subagent's card or its line in the bar was tapped (#753). */
   onOpenSubagent?: (sessionID: string) => void
   /** A way on after the model refused a request with files (#757). */
@@ -212,6 +233,8 @@ export interface SessionScreenProps {
   limit?: { text: string; lead?: string; closed: boolean }
   /** «Использование» beside that line: the account's usage page. */
   onLimitUsage?: () => void
+  /** What that button says when the limit is not the account's: «Claude Code». */
+  limitAction?: string
   /** Closes the limit's warning (#1050); absent — it cannot be closed (a limit used up). */
   onLimitDismiss?: () => void
   /** «Повторить» under a stopped or failed turn (#972); `id` — its activity item. */
@@ -321,11 +344,19 @@ export function SessionScreen(p: SessionScreenProps) {
   // The timeline opens at the latest message, keeps up with the agent while the reader is at the
   // bottom (#703) and offers a way back to it once scrolled up.
   const follow = useFollowEnd(p.initialScroll === 'top' || p.focusItem ? 'top' : 'end')
-  // Where the chat is scrolled to, for a helper card's head that sticks at its top (#1057).
+  // Where the chat is scrolled to, for a head that sticks at its top: a helper card's (#1057), a
+  // turn's opened steps' (#1216).
   const scrollY = useRef(new Animated.Value(0)).current
   const [laidOut, setLaidOut] = useState(0)
+  const fold = useRef(follow.fold)
+  fold.current = follow.fold
   const sticky = useMemo(
-    () => ({ y: scrollY, content: () => follow.ref.current?.getInnerViewRef?.(), laidOut }),
+    () => ({
+      y: scrollY,
+      content: () => follow.ref.current?.getInnerViewRef?.(),
+      laidOut,
+      fold: (top: number) => fold.current(top),
+    }),
     [scrollY, follow.ref, laidOut],
   )
   // A chat opened from a found place (C2-04) shows that message, once it is in the list.
@@ -354,19 +385,25 @@ export function SessionScreen(p: SessionScreenProps) {
     settle.current()
   }, [earlier])
   const top = useNearTop(p.loadingEarlier ? undefined : p.onEarlier)
+  const lastItem = p.items.at(-1)
+  const moment = p.lastMoment ? momentPlace(lastItem) : null
   const part = (item: TimelineItem) => (
     <TimelinePart
       item={item}
+      {...(moment === 'inline' && item === lastItem ? { when: p.lastMoment } : {})}
       disabled={!live}
       onOpenSent={p.onOpenSent}
       onOpenPicture={p.onOpenPicture}
+      {...(p.onOpenSentAttachment ? { onOpenAttachment: p.onOpenSentAttachment } : {})}
       onOpenSubagent={p.onOpenSubagent}
       onFileChoice={p.onFileChoice}
       onOpenCompaction={p.onOpenCompaction}
       onShowAll={p.onShowAll}
       onCopyMessage={p.onCopyMessage}
       onShareMessage={p.onShareMessage}
-      {...(p.onRevertMessage && !p.readOnly ? { onRevertMessage: p.onRevertMessage } : {})}
+      {...(p.onRevertMessage && !p.readOnly && !p.claudeChat
+        ? { onRevertMessage: p.onRevertMessage }
+        : {})}
       {...(p.onBranchMessage && !p.readOnly ? { onBranchMessage: p.onBranchMessage } : {})}
       {...(p.working?.elapsed ? { elapsed: p.working.elapsed } : {})}
       {...(p.onForgetMemory && !p.readOnly ? { onForgetMemory: p.onForgetMemory } : {})}
@@ -375,6 +412,8 @@ export function SessionScreen(p: SessionScreenProps) {
   // The working subagents (#762): the composer's icon and its list.
   const working = (p.subagents ?? []).filter((x) => x.status === 'running')
   const [subagentsOpen, setSubagentsOpen] = useState(false)
+  const tasks = p.backgroundTasks ?? []
+  const [tasksOpen, setTasksOpen] = useState(false)
   // What the chat runs with, as the composer shows it (#1074); its sheets are drawn over the
   // whole screen, not in the composer's strip at the foot of the chat (#1101).
   const choice: ChatChoice = {
@@ -550,9 +589,15 @@ export function SessionScreen(p: SessionScreenProps) {
                     {part(item)}
                   </View>
                 ))}
+                {moment === 'under' && <LastMoment words={p.lastMoment!} />}
                 {/* Under the turn, where the reading of a stopped answer ends — not over it. */}
                 {retried && (
-                  <View style={{ alignItems: 'flex-start' }}>
+                  <View style={{ alignItems: 'flex-start', gap: t.space(2) }}>
+                    {retried.kind === 'activity' && retried.reason && (
+                      <Text variant="caption" tone="muted">
+                        {retried.reason}
+                      </Text>
+                    )}
                     <Button
                       size="sm"
                       variant="outline"
@@ -595,6 +640,14 @@ export function SessionScreen(p: SessionScreenProps) {
         {p.dock && !p.readOnly && working.length > 0 && (
           <SubagentsLine count={working.length} onPress={() => setSubagentsOpen(true)} />
         )}
+        {tasks.length > 0 && !p.readOnly && (
+          <BackgroundTasksLine
+            count={tasks.length}
+            waits={!p.running && !p.dock}
+            onPress={() => setTasksOpen(true)}
+          />
+        )}
+        {p.background && !p.running && !p.dock && tasks.length === 0 && <BackgroundNote />}
         {p.goal && !p.dock && (
           <GoalBar
             goal={p.goal}
@@ -637,6 +690,8 @@ export function SessionScreen(p: SessionScreenProps) {
             p.dock ? null : (
               <ReadOnlyNote />
             )
+          ) : p.claudeChat ? (
+            <ClaudeChatNote {...p.claudeChat} />
           ) : p.dock ? (
             // A dock waits for the person: the chat input would compete with it. While they type
             // into the dock the note gives its room to it (#935).
@@ -681,7 +736,7 @@ export function SessionScreen(p: SessionScreenProps) {
                     action={
                       p.onLimitUsage ? (
                         <Button size="sm" variant="outline" onPress={p.onLimitUsage}>
-                          {tr('account.usage')}
+                          {p.limitAction ?? tr('account.usage')}
                         </Button>
                       ) : undefined
                     }
@@ -708,6 +763,7 @@ export function SessionScreen(p: SessionScreenProps) {
                   onStop={p.onStop}
                   onAttach={p.onAttach}
                   onRemoveAttachment={p.onRemoveAttachment}
+                  {...(p.onOpenAttachment ? { onOpenAttachment: p.onOpenAttachment } : {})}
                   subagents={working.length}
                   onSubagents={() => setSubagentsOpen(true)}
                   choice={choice}
@@ -830,6 +886,15 @@ export function SessionScreen(p: SessionScreenProps) {
         <GoalTaskSheet text={p.goal.text} onClose={() => setGoalTask(false)} />
       ) : null}
       <ComposerSheets choice={choice} sheets={composerSheets} />
+      {tasksOpen && tasks.length > 0 && (
+        <BackgroundTasksSheet
+          tasks={tasks}
+          disabled={!live}
+          onOpen={(id) => (setTasksOpen(false), p.onOpenSubagent?.(id))}
+          {...(p.onStopBackgroundTask ? { onStop: p.onStopBackgroundTask } : {})}
+          onClose={() => setTasksOpen(false)}
+        />
+      )}
       {subagentsOpen && working.length > 0 && (
         <SubagentsSheet
           subagents={working}

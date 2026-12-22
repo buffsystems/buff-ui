@@ -34,6 +34,7 @@ export function AppSettingsScreen({
   store,
   onRate,
   onShare,
+  onSuggest,
   onContact,
   onSite,
   onBack,
@@ -68,6 +69,8 @@ export function AppSettingsScreen({
   /** The store's page of the app, where a review is left; absent — nowhere to rate. */
   onRate?: () => void
   onShare?: () => void
+  /** A letter with feedback or a suggestion (#1214). */
+  onSuggest?: () => void
   onContact?: () => void
   onSite?: () => void
   onBack?: () => void
@@ -105,6 +108,15 @@ export function AppSettingsScreen({
         title={t('settings.shareApp')}
         subtitle={t('settings.shareAppHint')}
         onPress={onShare}
+      />
+    ),
+    onSuggest && (
+      <Row
+        key="suggest"
+        icon="messageSquare"
+        title={t('settings.suggest')}
+        subtitle={t('settings.suggestHint')}
+        onPress={onSuggest}
       />
     ),
     onContact && (

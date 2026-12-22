@@ -164,6 +164,7 @@ export function activityOf(
     ...(live ? { live: thoughtRow(live, t) } : {}),
     ...(note ? { note } : {}),
     ...(newest && retries(turn) ? { retry: true } : {}),
+    ...(newest && turn.idled ? { reason: t('act.idled') } : {}),
     rows,
     ...(bounded.hidden.length
       ? {

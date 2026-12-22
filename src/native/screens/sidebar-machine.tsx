@@ -5,7 +5,7 @@
 // opens a new chat in the pairing; under it the pairing itself, its state in words and in
 // colour — a press changes the computer.
 import { useState, type ComponentProps, type ReactNode } from 'react'
-import { Pressable, ScrollView, View } from 'react-native'
+import { Pressable, RefreshControl, ScrollView, View } from 'react-native'
 import {
   changedWords,
   foldRuns,
@@ -22,6 +22,7 @@ import {
   type SidebarItem,
   type SidebarSurface,
 } from '../../shared/sidebar/menu.ts'
+import { BackgroundCount } from './buffcode/background-tasks.tsx'
 import { Badge, StatusDot, toneColors } from '../Badge.tsx'
 import { IconButton } from '../Button.tsx'
 import { Segmented } from '../Field.tsx'
@@ -32,6 +33,7 @@ import { Row, RowGroup } from '../Row.tsx'
 import { Sheet } from '../Sheet.tsx'
 import { Spinner } from '../Spinner.tsx'
 import { Text } from '../Text.tsx'
+import { chatWords } from '../../shared/chat/dictionary.ts'
 import { useLocale, useT, useTheme } from '../theme.tsx'
 import { InstallSwitcherSheet } from './home.tsx'
 import { DrawerRow, Heading, Note } from './sidebar-parts.tsx'
@@ -46,6 +48,8 @@ export interface DrawerChat {
   /** When it last changed, ms: its place in the list and the words at its row's end. */
   changedAt: number
   state?: ChatState
+  /** How many background tasks it holds (#1226). */
+  backgroundTasks?: number
   pinned?: boolean
   /** A run of an automation (#1100): folded into that automation's row. */
   run?: RunOf
@@ -141,6 +145,7 @@ const DAY_KEY = {
 const STATE_KEY: Record<ChatState, string> = {
   running: 'sidebar.stateRunning',
   waiting: 'sidebar.stateWaiting',
+  background: 'sidebar.stateBackground',
   unread: 'sidebar.stateUnread',
   done: 'sidebar.stateDone',
   error: 'sidebar.stateError',
@@ -151,6 +156,7 @@ function StateIcon({ state }: { state: ChatState }) {
   const { colors: c } = useTheme()
   if (state === 'running') return <Spinner />
   if (state === 'waiting') return <Icon name="circleHelp" size={16} color={c.warning} />
+  if (state === 'background') return <Icon name="clock" size={16} color={c.mutedForeground} />
   if (state === 'error') return <Icon name="alertTriangle" size={16} color={c.destructive} />
   if (state === 'done') return <Icon name="check" size={16} color={c.mutedForeground} />
   return <View style={{ width: 9, height: 9, borderRadius: 9, backgroundColor: c.primary }} />
@@ -164,7 +170,10 @@ function ChatLine({
   aside,
   onPress,
 }: {
-  chat: Pick<DrawerChat, 'title' | 'state' | 'pinned'> & { end: string; caption?: string }
+  chat: Pick<DrawerChat, 'title' | 'state' | 'pinned' | 'backgroundTasks'> & {
+    end: string
+    caption?: string
+  }
   current?: boolean
   indent?: boolean
   /** A control at the row's very end, beside the row's own press: a runs' row's chevron. */
@@ -175,10 +184,14 @@ function ChatLine({
   const theme = useTheme()
   const c = theme.colors
   const said = chat.state && chat.state !== 'done' ? t(STATE_KEY[chat.state]) : ''
+  const words = chatWords(useLocale())
+  const tasks = chat.backgroundTasks ? words('tasks.count', { n: chat.backgroundTasks }) : ''
   const row = (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[said, chat.title, chat.caption, chat.end].filter(Boolean).join(', ')}
+      accessibilityLabel={[said, chat.title, chat.caption, tasks, chat.end]
+        .filter(Boolean)
+        .join(', ')}
       accessibilityState={{ selected: !!current }}
       onPress={onPress}
       style={({ pressed }) => ({
@@ -211,6 +224,7 @@ function ChatLine({
           </Text>
         )}
       </View>
+      <BackgroundCount count={chat.backgroundTasks ?? 0} />
       {chat.end !== '' && (
         <Text variant="caption" tone="muted" style={{ fontVariant: ['tabular-nums'] }}>
           {chat.end}
@@ -256,6 +270,9 @@ export interface MachineDrawerActions {
   onInvite?: () => void
   onSelectInstall?: (id: string) => void
   onAddInstall?: () => void
+  /** Pull to refresh the chats (#1220). */
+  refreshing?: boolean
+  onRefresh?: () => void
   onClose?: () => void
 }
 
@@ -391,6 +408,7 @@ export function MachineDrawer({
               .filter(Boolean)
               .join(' · '),
             ...(runGroup.state && runGroup.state !== 'done' ? { state: runGroup.state } : {}),
+            backgroundTasks: runGroup.runs.reduce((n, run) => n + (run.backgroundTasks ?? 0), 0),
             end: changedWords(runGroup.changedAt, now, locale),
           }}
           current={newest?.id === content.selectedChat}
@@ -491,6 +509,15 @@ export function MachineDrawer({
       </View>
       <ScrollView
         style={{ flex: 1 }}
+        refreshControl={
+          on.onRefresh ? (
+            <RefreshControl
+              refreshing={!!on.refreshing}
+              onRefresh={on.onRefresh}
+              tintColor={c.mutedForeground}
+            />
+          ) : undefined
+        }
         contentContainerStyle={{ paddingHorizontal: theme.space(2), paddingBottom: theme.space(2) }}
       >
         <Pressable

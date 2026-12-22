@@ -72,6 +72,7 @@ export {
 export { ModelChip, ModelSheet, type ModelChoice } from './composer-model.tsx'
 export { QueuedMessages, type QueuedMessage } from './queue.tsx'
 export { AttachmentChip, ComposerChip } from './composer-parts.tsx'
+export { AttachmentSheet } from './attachment-sheet.tsx'
 export { DockFrame, PermissionDock } from './docks.tsx'
 export { McpDock, WebSearchDock } from './docks-more.tsx'
 export type { McpValues } from './docks-more.tsx'
@@ -108,6 +109,7 @@ export {
   ConnectionsScreen,
   type ConnectionErrors,
   type ConnectionForm,
+  type ConnectionPair,
   type ConnectionRow,
   type ConnectionStatus,
 } from './connections.tsx'
@@ -138,8 +140,23 @@ export type {
 export { ProjectFilesScreen, type ProjectEntry } from './project-files.tsx'
 export { ResultsScreen, type ResultItem } from './results.tsx'
 export { MachineSettingsScreen, type MachinePage } from './machine-settings.tsx'
+export {
+  ClaudeCodeScreen,
+  type ClaudeCodeState,
+  type ClaudeCodeView,
+  type ClaudeCodeWindow,
+  type ClaudeSessionRow,
+} from './claude-code.tsx'
+export { ClaudeChatNote, type ClaudeChatNoteProps } from './claude-chat-note.tsx'
 export { PluginsScreen, type PluginRow } from './plugins.tsx'
 export { ImportScreen } from './imports.tsx'
 export { HarnessOfferSheet, HarnessProgress, HarnessResultSheet } from './harness.tsx'
 export { RunCard } from './run-card.tsx'
 export type { RunCardInfo } from './run-card.tsx'
+export {
+  SendingView,
+  sendingFiles,
+  type SendingFiles,
+  type SendingPhase,
+  type SendingProps,
+} from './sending.tsx'

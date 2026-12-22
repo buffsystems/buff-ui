@@ -61,6 +61,8 @@ export interface Step {
   input?: string
   output?: string
   error?: string
+  /** Cut off with the turn, not failed by itself (#1205): what stopped it. */
+  cutOff?: 'idled' | 'stopped' | 'ended'
   clipped?: boolean
   /** A helper's call (#1056): it is a card between the turn's work, not a step among it. */
   helper?: HelperCall
@@ -144,6 +146,11 @@ export interface Turn {
   failure?: { type?: string; message?: string; words?: FailureRec }
   startedAt: number
   endedAt?: number
+  /**
+   * The agent's last sign in the turn (#1223): when it last spoke, began or ended a step; `live` —
+   * the model is writing right now. Absent until its first message.
+   */
+  lastSign?: { at: number; live?: true }
   steps: number
   failedSteps: number
   /** All the reasoning's time, where the engine sent it. */
@@ -334,12 +341,15 @@ function stepsOf(message: string, part: ToolPartRec): Step[] {
       const dot = name.search(/[._]/)
       const server = dot > 0 ? name.slice(0, dot) : name
       const drawn = server === 'draw'
+      const status = typeof call.status === 'string' ? statusOf(call.status) : base.status
+      // Its own reason, or the outer call's: an interruption is recorded on that one alone (#1205).
+      const error = str(call.error) ?? (status === 'done' ? undefined : part.state.error?.message)
       return {
         ...base,
         id: `${id}:${n}`,
         family: drawn ? ('draw' as const) : ('connection' as const),
         tool: name || part.name,
-        status: typeof call.status === 'string' ? statusOf(call.status) : base.status,
+        status,
         ...(drawn ? {} : { server, call: dot > 0 ? name.slice(dot + 1) : '' }),
         ...(drawn && targetOf(call.input) ? { target: targetOf(call.input)! } : {}),
         ...(!drawn && askedOf(call.input) ? { target: askedOf(call.input)! } : {}),
@@ -347,6 +357,7 @@ function stepsOf(message: string, part: ToolPartRec): Step[] {
         // One nested call: the outer call's time and output are its own.
         ...(calls.length === 1 && ms !== undefined ? { ms } : {}),
         ...(calls.length === 1 && outputOf(part) ? { output: outputOf(part)! } : {}),
+        ...(error ? { error } : {}),
       }
     })
   // A code call that draws, before the drawing call is listed: say «drawing», not «running code».
@@ -400,6 +411,18 @@ function helperOf(part: ToolPartRec): HelperCall {
 export const partSteps = (message: string, part: ToolPartRec): Step[] => stepsOf(message, part)
 
 type Assistant = Extract<MessageRec, { type: 'assistant' }>
+
+/** When a message of the agent last showed a sign of it: its end, else its latest part's. */
+function signOf(m: Assistant): { at: number; live?: true } {
+  if (m.time.completed !== undefined) return { at: m.time.completed }
+  const times = m.content.flatMap((part) => {
+    if (part.type === 'text' || !part.time) return []
+    const ran = part.type === 'tool' ? part.time.ran : undefined
+    return [part.time.completed ?? ran ?? part.time.created]
+  })
+  const writes = m.content.some((part) => part.type !== 'tool' && part.streaming === true)
+  return { at: Math.max(m.time.created, ...times), ...(writes ? { live: true } : {}) }
+}
 
 interface Open {
   turn: Turn
@@ -479,6 +502,9 @@ function addPart(open: Open, m: Assistant, part: PartRec, n: number): void {
   turn.entries.push(...stepsOf(m.id, part))
 }
 
+/** The engine's own words for a call it cut off: a person is told what happened instead (#1205). */
+const CUT_OFF = /^Tool execution interrupted\b/
+
 function close(open: Open, last: boolean, live: { running: boolean; waiting: boolean }): Turn {
   const { turn } = open
   turn.files = uniqueSent(turn.files)
@@ -515,8 +541,14 @@ function close(open: Open, last: boolean, live: { running: boolean; waiting: boo
   else delete turn.idled
   if (!working) {
     turn.endedAt = open.completed ?? turn.startedAt
+    if (turn.lastSign) turn.lastSign = { at: Math.max(turn.lastSign.at, turn.endedAt) }
     // A step the engine left «running» in a turn that is over did not finish.
-    for (const s of steps) if (s.status === 'running') s.status = 'error'
+    const how = turn.status === 'stopped' ? (turn.idled ? 'idled' : 'stopped') : 'ended'
+    for (const s of steps) {
+      if (s.status !== 'running' && !(s.status === 'error' && CUT_OFF.test(s.error ?? ''))) continue
+      s.status = 'error'
+      s.cutOff = how
+    }
     turn.failedSteps = steps.filter((s) => s.status === 'error').length
   }
   return turn
@@ -558,6 +590,7 @@ export function foldChat(
         o.aborted = false
       }
       o.lastAssistant = m
+      o.turn.lastSign = signOf(m)
       m.content.forEach((part, n) => addPart(o, m, part, n))
       if (m.model?.id) o.turn.tier = m.model.id
       if (m.tokens) {

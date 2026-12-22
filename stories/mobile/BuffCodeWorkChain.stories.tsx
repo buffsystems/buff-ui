@@ -147,3 +147,37 @@ export const Finished: Story = {
     />
   ),
 }
+
+/** A long list read from its middle (#1216): the turn's line stays at the top and folds it. */
+export const LongList: Story = {
+  render: () => (
+    <SessionScreen
+      {...base}
+      running={false}
+      items={[
+        ...chain,
+        {
+          kind: 'activity',
+          id: 'u:long:activity',
+          state: 'done',
+          line: 'Работал 1 ч 9 мин',
+          badges: ['74 шага', '132 действия'],
+          kinds: 'Подключения',
+          rows: Array.from({ length: 24 }, (_, i) => [
+            {
+              kind: 'thoughts' as const,
+              id: `lr${i}`,
+              label: `Думал ${i + 2} с`,
+              markdown:
+                'Если геометрия не менялась, совпадает; проверим массу по сетке. Скопируем все папки в рабочую и проверим размер, затем напишем скрипт и сверим результат.',
+            },
+            shell(`l${i}`, `du -sh "work/part-${i}"`, { duration: '1 с' }),
+          ]).flat(),
+        },
+        { kind: 'assistant', id: 'a', markdown: SECOND },
+        { kind: 'user', id: 'u2', text: 'А что дальше?', when: '15:20' },
+        { kind: 'assistant', id: 'a2', markdown: [FIRST, SECOND, THIRD].join('\n\n') },
+      ]}
+    />
+  ),
+}

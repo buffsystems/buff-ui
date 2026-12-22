@@ -149,6 +149,7 @@ export function EnterCodeScreen({
             value={link}
             placeholder="https://buff.systems/pair/…"
             autoCapitalize="none"
+            keyboardType="url"
             autoCorrect={false}
             editable={!busy}
             onChangeText={onChangeLink}

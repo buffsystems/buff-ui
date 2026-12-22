@@ -17,6 +17,8 @@ export interface RunGroupRowProps {
   stateLabel?: string
   /** When the newest run changed. */
   time?: string
+  /** How many background tasks its runs hold (#1226). */
+  backgroundTasks?: number
   open: boolean
   onOpenChange: (open: boolean) => void
   /** Names the fold button: «Запуски: Сводка почты». */
@@ -39,6 +41,7 @@ export function RunGroupRow({
   state,
   stateLabel,
   time,
+  backgroundTasks,
   open,
   onOpenChange,
   toggleLabel,
@@ -56,6 +59,7 @@ export function RunGroupRow({
           mark={resting ? <AlarmClock aria-hidden /> : <ChatStateIcon state={state} />}
           {...(!resting && stateLabel ? { state, stateLabel } : {})}
           time={time}
+          backgroundTasks={backgroundTasks}
         >
           {children}
         </ChatRow>

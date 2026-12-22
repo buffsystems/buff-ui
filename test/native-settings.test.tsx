@@ -119,6 +119,7 @@ test('«Help and feedback» shows the rows the app wires, and each leads where i
         onTour={() => done.push('tour')}
         onRate={() => done.push('rate')}
         onShare={() => done.push('share')}
+        onSuggest={() => done.push('suggest')}
         onContact={() => done.push('contact')}
         onSite={() => done.push('site')}
       />,
@@ -128,11 +129,12 @@ test('«Help and feedback» shows the rows the app wires, and each leads where i
     'Знакомство с Buff',
     'Оценить приложение',
     'Поделиться приложением',
+    'Отзыв или предложение',
     'Написать нам',
     'Сайт Buff',
   ])
     fireEvent.click(screen.getByRole('button', { name: new RegExp(name) }))
-  expect(done).toEqual(['tour', 'rate', 'share', 'contact', 'site'])
+  expect(done).toEqual(['tour', 'rate', 'share', 'suggest', 'contact', 'site'])
   rerender(wrap(<AppSettingsScreen version="1.0.0" installs={1} onShare={() => undefined} />))
   expect(screen.queryByText('Оценить приложение')).toBeNull()
   expect(screen.getByText('Поделиться приложением')).toBeTruthy()

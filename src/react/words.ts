@@ -34,6 +34,9 @@ const WORDS = {
     showMore: 'Показать полностью',
     showLess: 'Свернуть',
     pluginFailed: 'Плагин «{name}» не смог показать этот блок — ниже его текст',
+    download: 'Скачать',
+    expandIntoMessage: 'Развернуть в сообщение',
+    fileNotShown: 'этот файл здесь не показать',
   },
   en: {
     close: 'Close',
@@ -63,6 +66,9 @@ const WORDS = {
     showMore: 'Show more',
     showLess: 'Show less',
     pluginFailed: 'The plugin “{name}” could not show this block — its text is below',
+    download: 'Download',
+    expandIntoMessage: 'Expand into message',
+    fileNotShown: 'this file cannot be shown here',
   },
 } satisfies Record<Locale, Record<string, string>>
 

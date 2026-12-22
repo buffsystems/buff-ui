@@ -5,10 +5,12 @@ import { NO_WEB_OUTLINE } from '../../Field.tsx'
 import { useKeyboardHidden } from '../../keyboard.ts'
 import { IconButton } from '../../Button.tsx'
 import type { Attachment } from '../../model.ts'
+import { StagedScroll } from '../../StagedScroll.tsx'
 import { sendOnEnter } from '../../send-key.ts'
 import { useT, useTheme } from '../../theme.tsx'
 import { AttachmentChip, PermissionButton, WorkButton } from './composer-parts.tsx'
 import { MarkedSpans, MarksUnder, WEB_NO_SCROLLBAR, marksInside } from './composer-marks.tsx'
+import { markUnder } from '../../../shared/chat/attachment-view.ts'
 import type { ModeView, WorkMode } from '../../../shared/composer.ts'
 import { SendAction } from './composer-send.tsx'
 import type { PermissionMode } from './model.ts'
@@ -39,6 +41,8 @@ export interface ComposerProps {
   /** «+»: what can be added to the message — files, a command (`AttachSourceSheet`). */
   onAttach?: () => void
   onRemoveAttachment?: (id: string) => void
+  /** An attachment opened (#1201): by its chip, or by a press inside its mark in the text. */
+  onOpenAttachment?: (id: string) => void
   /** Where the caret stands in the text (#1146): a file attached next goes there as its mark. */
   onSelection?: (at: number) => void
   onSend?: () => void
@@ -74,6 +78,7 @@ export function Composer({
   onChange,
   onAttach,
   onRemoveAttachment,
+  onOpenAttachment,
   onSelection,
   onSend,
   onStop,
@@ -144,15 +149,47 @@ export function Composer({
   const marked = marks.size > 0
   // A phone's field draws its marks itself; a browser's field takes no children (#1146).
   const spans = marked && marksInside ? marks : null
+  // #1201: a press inside a mark opens its attachment. A caret that moved with the text — typing,
+  // a mark erased — is not a press: the open waits a moment and a change of the text cancels it.
+  const pressing = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const unpress = () => {
+    if (pressing.current) clearTimeout(pressing.current)
+    pressing.current = null
+  }
+  useEffect(() => unpress, [])
+  // An attachment opened lets the box go: the keyboard would hide the sheet's actions.
+  const opening = (id: string) => {
+    input.current?.blur()
+    onOpenAttachment?.(id)
+  }
+  const selected = (start: number, end: number) => {
+    onSelection?.(start)
+    unpress()
+    if (!onOpenAttachment || !marked || start !== end) return
+    const n = markUnder(value, start, marks)
+    const id = n === null ? undefined : attachments.find((a) => a.mark === n)?.id
+    if (!id) return
+    pressing.current = setTimeout(() => {
+      pressing.current = null
+      opening(id)
+    }, 120)
+  }
+  const changed = (text: string) => {
+    unpress()
+    onChange?.(text)
+  }
   const field = (
     <TextInput
       ref={input}
       multiline
       editable={writable}
       {...(spans ? {} : { value })}
-      onChangeText={onChange}
-      {...(onSelection
-        ? { onSelectionChange: (e) => onSelection(e.nativeEvent.selection.start) }
+      onChangeText={changed}
+      {...(onSelection || onOpenAttachment
+        ? {
+            onSelectionChange: (e) =>
+              selected(e.nativeEvent.selection.start, e.nativeEvent.selection.end),
+          }
         : {})}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
@@ -170,18 +207,21 @@ export function Composer({
   return (
     <View style={{ padding: theme.space(3), gap: theme.space(2) }}>
       {attachments.length > 0 && (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-          {attachments.map((a) => (
-            <AttachmentChip
-              key={a.id}
-              attachment={a}
-              // Going up with a message, a file is that message's (C7-02): its «✕» would take
-              // the chip away and send the file all the same.
-              disabled={disabled || sending}
-              onRemove={() => onRemoveAttachment?.(a.id)}
-            />
-          ))}
-        </View>
+        <StagedScroll>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+            {attachments.map((a) => (
+              <AttachmentChip
+                key={a.id}
+                attachment={a}
+                // Going up with a message, a file is that message's (C7-02): its «✕» would take
+                // the chip away and send the file all the same.
+                disabled={disabled || sending}
+                onRemove={() => onRemoveAttachment?.(a.id)}
+                {...(onOpenAttachment ? { onOpen: () => opening(a.id) } : {})}
+              />
+            ))}
+          </View>
+        </StagedScroll>
       )}
       <View
         style={{

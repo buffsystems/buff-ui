@@ -94,3 +94,24 @@ test('the person’s own pictures are tiles too and open whole; a document stays
   expect(open).toHaveBeenCalledWith({ name: 'photo.png', uri: PIXEL })
   expect(screen.getByText('notes.pdf')).toBeTruthy()
 })
+
+// #1201: a file the person sent opens — a press on its chip hands it to the host, which shows it;
+// a text block whose words came with the message still reads in place.
+test('a sent file’s chip hands the file to the host; a text block with its words reads in place', () => {
+  const open = vi.fn()
+  const item = {
+    kind: 'user',
+    id: 'u1',
+    text: 'see [File 1: report.pdf] and [Text 2: 2 lines]',
+    when: '',
+    attachments: [
+      { id: 'u1:f0', name: 'report.pdf', size: 3, kind: 'file', mark: 1 },
+      { id: 'u1:f1', name: 'Pasted text', size: 5, kind: 'text', mark: 2, lines: 2, text: 'a\nb' },
+    ],
+  } as TimelineItem
+  render(wrap(<TimelinePart item={item} onOpenAttachment={open} />))
+  fireEvent.click(screen.getAllByRole('button', { name: /report\.pdf/ }).at(-1)!)
+  expect(open).toHaveBeenCalledWith(expect.objectContaining({ id: 'u1:f0' }))
+  fireEvent.click(screen.getAllByRole('button', { name: /Pasted text/ }).at(-1)!)
+  expect(open).toHaveBeenCalledTimes(1)
+})

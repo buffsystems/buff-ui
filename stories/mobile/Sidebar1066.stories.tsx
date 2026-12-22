@@ -39,6 +39,7 @@ const chat = (c: (typeof CHATS)[number]): DrawerChat => ({
   projectId: c.project ?? 'home',
   changedAt: c.changedAt,
   ...(c.state ? { state: c.state } : {}),
+  ...(c.backgroundTasks ? { backgroundTasks: c.backgroundTasks } : {}),
   ...(c.pinned ? { pinned: true } : {}),
   ...(c.run ? { run: c.run } : {}),
 })

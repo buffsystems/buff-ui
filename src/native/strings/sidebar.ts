@@ -50,6 +50,10 @@ export const S = defineStrings({
   'sidebar.projectRemove': { ru: 'Удалить', en: 'Delete' },
   'sidebar.stateRunning': { ru: 'Агент работает', en: 'The agent is working' },
   'sidebar.stateWaiting': { ru: 'Ждёт вашего ответа', en: 'Waiting for your answer' },
+  'sidebar.stateBackground': {
+    ru: 'Ждёт фоновую задачу',
+    en: 'Waiting for a background task',
+  },
   'sidebar.stateUnread': { ru: 'Есть новый ответ', en: 'New answer' },
   'sidebar.stateDone': { ru: 'Готово', en: 'Done' },
   'sidebar.stateError': { ru: 'Ошибка', en: 'Failed' },

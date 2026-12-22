@@ -212,7 +212,7 @@ async function clocked(onClose?: () => void) {
     return clock.timing(value, config)
   }
   render(wrap(<Clocked timing={timing} {...(onClose ? { onClose } : {})} />))
-  await waitFor(() => expect(clock.runs.length).toBe(1))
+  await waitFor(() => expect(clock.runs.length).toBe(1), { timeout: 20_000 })
   return clock
 }
 

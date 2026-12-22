@@ -149,6 +149,7 @@ export type { RunCardProps } from './RunCard.tsx'
 export type { RunGroupRowProps } from './RunGroupRow.tsx'
 export { ChatStateIcon } from './ChatStateIcon.tsx'
 export { Crumbs } from './Crumbs.tsx'
+export { BackgroundTasks, type BackgroundTasksProps } from './BackgroundTasks.tsx'
 export type { ChatRowProps, ChatRowStatus } from './ChatRow.tsx'
 export { Meter, UsageMeter, UsageWindows } from './Usage.tsx'
 export type { MeterTone, UsageMeterProps, UsageWindowView } from './Usage.tsx'
@@ -278,6 +279,8 @@ export { StatusRow } from './StatusRow.tsx'
 export type { StatusRowTone } from './StatusRow.tsx'
 export { AttachmentChips } from './AttachmentChips.tsx'
 export type { AttachmentChip } from './AttachmentChips.tsx'
+export { AttachmentPreview } from './AttachmentPreview.tsx'
+export type { AttachmentShown } from './AttachmentPreview.tsx'
 export { AssistantMessage, MessageActions, UserMessage } from './Message.tsx'
 export type { MessageAction } from './Message.tsx'
 export {
@@ -322,6 +325,7 @@ export {
 export { ChatHostProvider, downloadBlob, useChatHost, type ChatHost } from './chat/host.tsx'
 export { TurnView, type TurnActions } from './chat/TurnView.tsx'
 export { RevertDialog, RevertedBar } from './chat/Revert.tsx'
+export { ClaudeChatNote, type ClaudeChatNoteProps } from './chat/ClaudeChatNote.tsx'
 export {
   ExpandAll,
   FAMILY_ICON,

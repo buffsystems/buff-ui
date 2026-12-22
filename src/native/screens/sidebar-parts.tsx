@@ -7,9 +7,11 @@ import type { IconName } from '../icons.ts'
 import { Text } from '../Text.tsx'
 import { useTheme } from '../theme.tsx'
 
-/** A chat in a drawer list: running pulses, waiting is marked. */
+/** A chat in a drawer list: running pulses, waiting is marked; a still dot — its background task goes. */
 export interface DrawerSession {
   running?: boolean
+  background?: boolean
+  backgroundTasks?: number
   attention?: boolean
 }
 
@@ -127,6 +129,7 @@ export function Note({ children }: { children: string }) {
 export function SessionMark({ session }: { session: DrawerSession }) {
   if (session.running) return <StatusDot tone="info" pulse />
   if (session.attention) return <StatusDot tone="crit" />
+  if (session.background) return <StatusDot tone="info" />
   return null
 }
 

@@ -92,6 +92,7 @@ export function NewSessionScreen({
   staged = [],
   onAttach,
   onRemoveStaged,
+  onOpenStaged,
   onStart,
   onRepair,
 }: {
@@ -114,6 +115,8 @@ export function NewSessionScreen({
   staged?: Attachment[]
   onAttach?: () => void
   onRemoveStaged?: (id: string) => void
+  /** A file for the first message opened by its chip or its mark (#1201): the host shows it. */
+  onOpenStaged?: (id: string) => void
   onStart?: () => void
   onRepair?: () => void
 }) {
@@ -198,6 +201,7 @@ export function NewSessionScreen({
         onSend={send}
         {...(onAttach ? { onAttach } : {})}
         {...(onRemoveStaged ? { onRemoveAttachment: onRemoveStaged } : {})}
+        {...(onOpenStaged ? { onOpenAttachment: onOpenStaged } : {})}
         choice={shown}
       />
     </MachineShell>

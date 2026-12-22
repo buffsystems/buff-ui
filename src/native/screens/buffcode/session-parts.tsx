@@ -83,6 +83,31 @@ export function JumpToLatest({
   )
 }
 
+/**
+ * The turn is over, yet a background task of the chat still goes (#1215): the chat is not finished,
+ * it goes on by itself when the task ends.
+ */
+export function BackgroundNote() {
+  const t = useT()
+  const theme = useTheme()
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: theme.space(2),
+        paddingHorizontal: theme.space(4),
+        paddingVertical: theme.space(2),
+      }}
+    >
+      <Icon name="clock" size={16} color={theme.colors.mutedForeground} />
+      <Text variant="caption" tone="muted" style={{ flex: 1 }}>
+        {t('buffcode.waitsBackgroundNote')}
+      </Text>
+    </View>
+  )
+}
+
 /** In place of the composer while a dock waits for the person's answer. */
 export function WaitingAboveNote() {
   const t = useT()

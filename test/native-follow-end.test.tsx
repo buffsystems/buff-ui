@@ -252,3 +252,24 @@ test('a window that gets lower keeps the end in sight for a reader who is at the
   act(() => hook.result.current.onLayout(layout(300)))
   expect(scrollToEnd).toHaveBeenCalledTimes(1)
 })
+
+// #1216: a long list of steps is folded by its head, held at the top of the view: the view goes
+// back to the head's own place, and stays there while what was below it moves up.
+test('something folded from its middle leaves the view at its head', () => {
+  const { hook, scrollTo, scrollToEnd } = mount()
+  act(() => hook.result.current.onScroll(scrolled(4000, 6000)))
+  act(() => hook.result.current.onScroll(scrolled(3000, 6000)))
+  act(() => hook.result.current.fold(200))
+  expect(scrollTo).toHaveBeenCalledWith({ y: 200, animated: false })
+  act(() => hook.result.current.onContentSizeChange(300, 1500))
+  expect(hook.result.current.atEnd).toBe(false)
+  act(() => hook.result.current.onContentSizeChange(300, 1600))
+  expect(scrollToEnd).not.toHaveBeenCalled()
+})
+
+test('something folded with its head in sight moves nothing', () => {
+  const { hook, scrollTo } = mount()
+  act(() => hook.result.current.onScroll(scrolled(100, 6000)))
+  act(() => hook.result.current.fold(200))
+  expect(scrollTo).not.toHaveBeenCalled()
+})

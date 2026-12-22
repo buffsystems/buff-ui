@@ -10,7 +10,7 @@ export interface ToolPartRec {
     status: 'streaming' | 'running' | 'completed' | 'error'
     input?: unknown
     content?: { type: string; text?: string }[]
-    error?: { message?: string }
+    error?: { type?: string; message?: string }
     metadata?: unknown
   }
   /** When the call was made, started running and settled — a step's duration is `completed - ran`. */

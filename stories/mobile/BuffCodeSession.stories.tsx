@@ -55,6 +55,11 @@ export const base: SessionScreenProps = {
   onShareMessage: () => {},
 }
 
+/** The turn is over, its background task still goes (#1215): the chat will go on by itself. */
+export const WaitsBackground: Story = {
+  render: () => <SessionScreen {...base} running={false} background />,
+}
+
 /** The machine works on the turn: the breathing brain and the timer under the timeline (#742). */
 export const Running: Story = {
   render: () => <SessionScreen {...base} working={{ elapsed: '0:42' }} />,

@@ -38,6 +38,17 @@ export interface StarterOffer {
   prompt: string
 }
 
+/** A background task of a chat (#1226): a command or an agent that goes on beside the turn. */
+export interface BackgroundTask {
+  id: string
+  kind: 'command' | 'agent'
+  title: string
+  /** When it started, ms: the list shows how long it goes. */
+  started?: number
+  /** An agent's own chat. */
+  sessionID?: string
+}
+
 export interface BcSession {
   id: string
   projectId: string
@@ -48,6 +59,10 @@ export interface BcSession {
   /** The project's name, where the list spans projects (#891: the machine's Setup place). */
   project?: string
   running?: boolean
+  /** The turn is over, its background task still goes (#1215): the chat will go on by itself. */
+  background?: boolean
+  /** How many background tasks the chat holds (#1226), the turn over or not. */
+  backgroundTasks?: number
   /** Waits for the person: a permission, a question. */
   attention?: number
   /** Brought over from another AI service (#973): its name — «ChatGPT». */
@@ -111,7 +126,7 @@ export interface ActivityStep {
   /** Said aloud where the icon alone shows the status: «не удалось», «выполняется». */
   statusLabel?: string
   /** What the step took and gave, each under its caption; shown when the row is opened. */
-  details?: { label: string; text: string }[]
+  details?: { label: string; text: string; prose?: true }[]
   /** The screen holds only the start of the details (#903): opening the row asks for the whole. */
   clipped?: boolean
 }
@@ -215,6 +230,8 @@ export type TimelineItem =
       rows: ActivityRow[]
       /** The turn was stopped or failed and may be asked again: «Повторить» under its line. */
       retry?: boolean
+      /** Why it stopped by itself (#1205), said beside «Повторить»: the line may be far above. */
+      reason?: string
       /** A long list shows its start and its end: the rows from `from` up to `to` wait a press. */
       fold?: { from: number; to: number; label: string }
     }

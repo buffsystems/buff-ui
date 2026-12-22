@@ -1,14 +1,25 @@
 /** @jsxRuntime automatic */
 import type { ReactNode } from 'react'
-import { TextInput, View } from 'react-native'
+import { Platform, TextInput, View } from 'react-native'
+import { NO_WEB_OUTLINE } from './Field.tsx'
 import { Icon } from './Icon.tsx'
 import { Text } from './Text.tsx'
 import { QR_CELLS, qrRows } from '../shared/qr-pattern.ts'
 import { useTheme } from './theme.tsx'
 
 /**
+ * How the field that takes the keyboard stays out of sight over the code's cells (#1195). iOS
+ * gives no touch to a view with no opacity — there the field is there and its text is
+ * transparent. Android draws a transparent text colour as the default one, the typed code in
+ * black over the cells — there, and on the web, the field has no opacity and is touched all the same.
+ */
+export function codeFieldCloak(os: string): { opacity?: number; color?: string } {
+  return os === 'ios' ? { color: 'transparent' } : { opacity: 0 }
+}
+
+/**
  * The 8-character pairing code, grouped 4+4, as the person types it or reads it back. With
- * `onChange` it is typeable: an invisible field over the cells takes the keyboard.
+ * `onChange` it is typeable: a field over the cells, out of sight (codeFieldCloak), takes the keyboard.
  */
 export function CodeInput({
   value,
@@ -33,6 +44,7 @@ export function CodeInput({
     >
       {onChange && (
         <TextInput
+          testID="pair-code"
           value={value}
           onChangeText={(text) =>
             onChange(
@@ -45,8 +57,11 @@ export function CodeInput({
           editable={editable}
           autoCapitalize="characters"
           autoCorrect={false}
+          // The code is Latin letters and digits: an iPhone in Russian would open its Russian keys.
+          keyboardType={Platform.OS === 'ios' ? 'ascii-capable' : 'default'}
           caretHidden
           contextMenuHidden
+          selectionColor="transparent"
           maxLength={length + 2}
           style={{
             position: 'absolute',
@@ -54,7 +69,8 @@ export function CodeInput({
             bottom: 0,
             left: 0,
             right: 0,
-            opacity: 0,
+            ...codeFieldCloak(Platform.OS),
+            ...NO_WEB_OUTLINE,
             zIndex: 1,
           }}
         />

@@ -73,7 +73,7 @@ const shell = (command: string, took?: number, done?: boolean) =>
 const read = (path: string) => tool('read', { path }, 1)
 const said = (text: string): PartRec => ({ type: 'text', text })
 
-type State = 'running' | 'finished'
+type State = 'running' | 'finished' | 'long'
 
 function partsOf(state: State, w: (typeof WORDS)[Locale]): PartRec[] {
   clock = 2 * SEC
@@ -93,6 +93,17 @@ function partsOf(state: State, w: (typeof WORDS)[Locale]): PartRec[] {
     said(w.third),
     shell('npx lighthouse https://stand/ --throttling-method=devtools', 39),
   ]
+  if (state === 'long') {
+    const steps = Array.from({ length: 30 }, (_, i): PartRec[] => [
+      {
+        type: 'reasoning',
+        text: `${w.thought} ${w.thought}`,
+        time: { created: clock, completed: (clock += 6 * SEC) },
+      },
+      shell(`npx lighthouse https://stand/article-${i}`, 20),
+    ])
+    return [said(w.first), ...steps.flat(), said(w.answer)]
+  }
   return state === 'running'
     ? [...work, shell('sleep 120; npx lighthouse https://stand/article --preset=desktop', 9, false)]
     : [...work, shell('npx lighthouse https://stand/article --preset=desktop', 37), said(w.answer)]
@@ -101,7 +112,7 @@ function partsOf(state: State, w: (typeof WORDS)[Locale]): PartRec[] {
 function Chain({ state }: { state: State }) {
   const locale = useLocale()
   const w = WORDS[locale]
-  const over = state === 'finished'
+  const over = state !== 'running'
   const content = partsOf(state, w)
   const ended = clock + 4 * SEC
   const messages: MessageRec[] = [
@@ -146,3 +157,5 @@ function Chain({ state }: { state: State }) {
 export const Running: Story = { render: () => <Chain state="running" /> }
 /** Over: the same order stays; the text after the last step is the answer. */
 export const Finished: Story = { render: () => <Chain state="finished" /> }
+/** A long list read from its middle (#1216): the turn's line stays at the top and folds it. */
+export const LongList: Story = { render: () => <Chain state="long" /> }

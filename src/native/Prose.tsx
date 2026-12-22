@@ -139,15 +139,15 @@ function ProseBody({
             if (block.indent)
               return (
                 <View key={i} style={{ marginLeft: ITEM_INDENT }}>
-                  <SelectableFlow blocks={block.blocks} streaming={streaming} />
+                  <SelectableFlow blocks={block.blocks} />
                 </View>
               )
             return anchor ? (
               <View key={i} onLayout={(e) => anchors!.at(anchor, e.nativeEvent.layout.y)}>
-                <SelectableFlow blocks={block.blocks} streaming={streaming} />
+                <SelectableFlow blocks={block.blocks} />
               </View>
             ) : (
-              <SelectableFlow key={i} blocks={block.blocks} streaming={streaming} />
+              <SelectableFlow key={i} blocks={block.blocks} />
             )
           }
           case 'image':

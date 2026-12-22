@@ -8,19 +8,21 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react'
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, Layers } from 'lucide-react'
 import { Slot, Slottable } from '@radix-ui/react-slot'
+import { chatWords } from '../shared/chat/dictionary.ts'
 import type { ChatState } from '../shared/sidebar/menu.ts'
 import { ChatStateIcon } from './ChatStateIcon.tsx'
 import { cx } from './cx.ts'
 import { InlineInput } from './InlineInput.tsx'
+import { useLocale } from './locale.tsx'
 
 /** How long a finger rests on a row before its menu opens, ms. */
 const LONG_PRESS = 500
 /** A finger that moved this far is scrolling the list, px. */
 const SLOP = 10
 
-export type ChatRowStatus = 'running' | 'waiting' | 'unread'
+export type ChatRowStatus = 'running' | 'waiting' | 'background' | 'unread'
 
 export interface ChatRowProps extends Omit<HTMLAttributes<HTMLDivElement>, 'title' | 'children'> {
   /** The row's name; while `editing`, the text the field starts with. */
@@ -29,7 +31,8 @@ export interface ChatRowProps extends Omit<HTMLAttributes<HTMLDivElement>, 'titl
   children: ReactElement
   /** The chat on screen. */
   current?: boolean
-  /** A dot at the row's end: the agent works, waits for the person, or finished unseen. */
+  /** A dot at the row's end: the agent works, waits for the person or for its background
+   *  task, or finished unseen. */
   status?: ChatRowStatus
   /** What the dot says, for assistive tech: «Работает». */
   statusLabel?: string
@@ -50,6 +53,8 @@ export interface ChatRowProps extends Omit<HTMLAttributes<HTMLDivElement>, 'titl
    * place while the row is pointed at.
    */
   time?: string
+  /** How many background tasks the chat holds (#1226): a mark with the count. */
+  backgroundTasks?: number
   /** The row's «…» control (an icon button, usually a menu's trigger). */
   menu?: ReactNode
   /** The name is a field: Enter or leaving it commits, Escape cancels. */
@@ -86,6 +91,7 @@ export function ChatRow({
   mark: ownMark,
   hint,
   time,
+  backgroundTasks = 0,
   menu,
   editing = false,
   onRename,
@@ -102,6 +108,7 @@ export function ChatRow({
   onPointerCancel,
   ...props
 }: ChatRowProps) {
+  const words = chatWords(useLocale())
   const field = useRef<HTMLInputElement>(null)
   const press = useRef<{ timer: ReturnType<typeof setTimeout>; x: number; y: number } | null>(null)
   const held = useRef(false)
@@ -232,6 +239,16 @@ export function ChatRow({
       )}
       {!editing && state && stateLabel && (
         <span className="ui-sr-only" role="img" aria-label={stateLabel} />
+      )}
+      {!editing && backgroundTasks > 0 && (
+        <span
+          className="ui-chat-row__tasks"
+          role="img"
+          aria-label={words('tasks.count', { n: backgroundTasks })}
+        >
+          <Layers aria-hidden />
+          {backgroundTasks}
+        </span>
       )}
       {!editing && time && <span className="ui-chat-row__time">{time}</span>}
       {!editing && menu && <span className="ui-chat-row__menu">{menu}</span>}

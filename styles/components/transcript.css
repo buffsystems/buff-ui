@@ -1,7 +1,7 @@
 /*
   The chat transcript (#969).
     .ui-chat > a.ui-skip? + header.ui-chat-header? + .ui-chat__scroll (> .__column.__transcript + .__float + .__dock > .__column) + p.ui-sr-only×2 + .ui-drop?
-    section.ui-turn(.ui-turn--last)
+    section.ui-turn(.ui-turn--last) > p.ui-turn__moment?
     .ui-msg.ui-msg--user > .__bubble (> p.__text(--folded) + button.__more) + .ui-msg-actions
     .ui-msg.ui-msg--assistant > .__body + .ui-msg-actions(--always) > .__bar[role=toolbar] + .__aside
     p.ui-work-caption;   .ui-activity.ui-activity--running|done|waiting|stopped|failed[data-open] > .__head (> .__line (> __icon + __label + __meta? + __chevron) + .__action) + .__steps
@@ -173,6 +173,13 @@
   /* The newest exchange can stand at the top of the window: room is kept under it. */
   .ui-turn--last {
     min-height: var(--ui-chat-room, 0px);
+  }
+  /* When the agent last did something (#1223), as quiet as the time beside an answer. */
+  .ui-turn__moment {
+    margin: 0;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    color: var(--muted-foreground);
   }
 
   .ui-msg {
@@ -984,6 +991,11 @@
     display: inline-flex;
     flex: none;
     pointer-events: auto;
+  }
+  /* A file opened that cannot be shown (#1201): its size and why. */
+  .ui-attachment-preview__file {
+    margin: 0;
+    color: var(--muted-foreground);
   }
   /* The whole picture in a dialog: as large as fits, never cut. */
   .ui-picture-whole {

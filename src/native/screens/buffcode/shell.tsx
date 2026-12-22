@@ -59,6 +59,9 @@ export function MachineShell({
   footer,
   scroll = true,
   padded = false,
+  refreshing,
+  onRefresh,
+  fill,
   children,
 }: {
   install: Install
@@ -73,6 +76,10 @@ export function MachineShell({
   footer?: ReactNode
   scroll?: boolean
   padded?: boolean
+  /** Pull to refresh, as `Screen` takes it. */
+  refreshing?: boolean
+  onRefresh?: () => void
+  fill?: boolean
   children: ReactNode
 }) {
   const t = useT()
@@ -98,7 +105,14 @@ export function MachineShell({
           )
         }
       />
-      <Screen scroll={scroll} footer={footer} padded={padded}>
+      <Screen
+        scroll={scroll}
+        footer={footer}
+        padded={padded}
+        refreshing={refreshing}
+        onRefresh={onRefresh}
+        fill={fill}
+      >
         <InstallBanner status={status} onRepair={onRepair} />
         {install.reading && isLive(status) && <ReadingBanner />}
         {children}

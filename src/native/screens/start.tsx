@@ -267,9 +267,11 @@ export function StartScreen({
   refreshing,
   onRefresh,
   onChange,
+  onSelection,
   onIdea,
   onAttach,
   onRemoveAttachment,
+  onOpenAttachment,
   onPickTarget,
   onSend,
   onMenu,
@@ -303,12 +305,16 @@ export function StartScreen({
   refreshing?: boolean
   onRefresh?: () => void
   onChange?: (text: string) => void
+  /** Where the caret stands in the box (#1208): the next attachment's mark goes there. */
+  onSelection?: (at: number) => void
   /** The host's starter offers (#993); none — the built-in starters; null — not known yet. */
   offers?: StarterOffer[] | null
   /** A starter is tapped: which one (a built-in idea or an offer's id) and the words for the box. */
   onIdea?: (idea: string, words: string) => void
   onAttach?: () => void
   onRemoveAttachment?: (id: string) => void
+  /** An attachment opened by its chip or its mark (#1201): the host shows it. */
+  onOpenAttachment?: (id: string) => void
   onPickTarget?: () => void
   onSend?: () => void
   onMenu?: () => void
@@ -412,8 +418,10 @@ export function StartScreen({
             : t('start.placeholder')
         }
         onChange={onChange}
+        {...(onSelection ? { onSelection } : {})}
         onAttach={onAttach}
         onRemoveAttachment={onRemoveAttachment}
+        {...(onOpenAttachment ? { onOpenAttachment } : {})}
         onSend={onSend}
         choice={{
           ...choice,

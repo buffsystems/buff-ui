@@ -72,7 +72,7 @@ export const pairingTone = (state: PairingState): 'ok' | 'warn' | 'crit' =>
   state === 'online' ? 'ok' : state === 'connecting' ? 'warn' : 'crit'
 
 /** A chat's state as its row's icon says it. */
-export type ChatState = 'running' | 'waiting' | 'unread' | 'done' | 'error'
+export type ChatState = 'running' | 'waiting' | 'background' | 'unread' | 'done' | 'error'
 
 export interface SidebarChat {
   id: string
@@ -80,6 +80,8 @@ export interface SidebarChat {
   /** When it last changed, ms. */
   changedAt: number
   state?: ChatState
+  /** How many background tasks it holds (#1226). */
+  backgroundTasks?: number
   pinned?: boolean
   /** Runs by a schedule: listed under «Запланированные». */
   scheduled?: boolean
@@ -104,17 +106,20 @@ const startOfDay = (at: number): number => {
 
 /**
  * A chat's state from what a machine knows of it: the first that holds — the agent works, it
- * waits for the person, the turn failed, the answer was not seen yet — else it is done.
+ * waits for the person, the turn failed, its background task still goes and the chat will go on by
+ * itself (#1215), the answer was not seen yet — else it is done.
  */
 export function chatState(chat: {
   running?: boolean
   waiting?: boolean
   failed?: boolean
+  background?: boolean
   unread?: boolean
 }): ChatState {
   if (chat.waiting) return 'waiting'
   if (chat.running) return 'running'
   if (chat.failed) return 'error'
+  if (chat.background) return 'background'
   return chat.unread ? 'unread' : 'done'
 }
 

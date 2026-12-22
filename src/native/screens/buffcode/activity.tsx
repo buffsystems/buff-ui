@@ -1,7 +1,7 @@
 /** @jsxRuntime automatic */
 import '../../strings/buffcode.ts'
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react'
-import { Pressable, ScrollView, View } from 'react-native'
+import { Animated, Pressable, ScrollView, View } from 'react-native'
 import { plainText } from '../../../shared/chat/words.ts'
 import { Badge } from '../../Badge.tsx'
 import { CodeBlock } from '../../Code.tsx'
@@ -10,6 +10,7 @@ import { Icon } from '../../Icon.tsx'
 import type { IconName } from '../../icons.ts'
 import { Prose } from '../../Prose.tsx'
 import { Spinner } from '../../Spinner.tsx'
+import { useStickyHead } from '../../sticky-head.ts'
 import { Text } from '../../Text.tsx'
 import { useT, useTheme } from '../../theme.tsx'
 import type { ActivityRow, ActivityStep, StepKind, TimelineItem } from './model.ts'
@@ -156,7 +157,13 @@ function StepRow({ step, onOpen }: { step: ActivityStep; onOpen?: (id: string) =
               <Text variant="caption" tone="muted">
                 {detail.label}
               </Text>
-              <CodeBlock code={detail.text} />
+              {detail.prose ? (
+                <Text selectable variant="caption">
+                  {detail.text}
+                </Text>
+              ) : (
+                <CodeBlock code={detail.text} />
+              )}
             </View>
           ))}
         </View>
@@ -309,6 +316,8 @@ export function ThoughtPeek({
  * button that opens them under itself: steps in words, alike ones folded, a long list bounded to
  * its start and its end, the reasoning as one block. Errors the agent recovered from never
  * colour the line. What the person opened stays open by id while the list changes under it.
+ * Opened, the line stays at the top of the view while its rows scroll past, so a long list is
+ * folded from anywhere in it (#1216).
  */
 export function Activity({
   item,
@@ -353,6 +362,7 @@ export function Activity({
   )
   const fold = !whole && item.fold ? item.fold : null
   const opens = item.rows.length > 0
+  const sticky = useStickyHead(open && opens)
   const lineHeight = theme.text.label.lineHeight
   const head = (
     <>
@@ -429,79 +439,94 @@ export function Activity({
           {item.caption}
         </Text>
       )}
-      {/* The running line is said when it changes: what is being done, not every second. */}
-      <View accessibilityLiveRegion={running ? 'polite' : 'none'}>
-        {opens ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={said}
-            accessibilityState={{ expanded: open }}
-            onPress={() => (own(), setOpen((v) => !v))}
-            style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
+      <View ref={sticky.card} onLayout={sticky.onCard}>
+        {/* The running line is said when it changes: what is being done, not every second. */}
+        <Animated.View
+          accessibilityLiveRegion={running ? 'polite' : 'none'}
+          onLayout={sticky.onHead}
+          style={{
+            zIndex: 1,
+            backgroundColor: c.background,
+            transform: [{ translateY: sticky.shift }],
+          }}
+        >
+          {opens ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={said}
+              accessibilityState={{ expanded: open }}
+              pressRetentionOffset={sticky.retention}
+              onPress={() => {
+                if (open) sticky.onFold()
+                own()
+                setOpen(!open)
+              }}
+              style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
+            >
+              <View style={headStyle}>{head}</View>
+              {counts}
+            </Pressable>
+          ) : (
+            // Not a button, but said the same way: without the clock, which ticks each second.
+            <View accessible accessibilityLabel={said}>
+              <View style={headStyle}>{head}</View>
+              {counts}
+            </View>
+          )}
+        </Animated.View>
+        {running && !open && (item.progress || item.live) && (
+          // Closed, a running turn still says how far it got and what the model thinks (#1016).
+          <View style={{ paddingLeft: theme.space(5), gap: theme.space(1) }}>
+            {item.progress && (
+              <Text variant="caption" tone="muted" numberOfLines={2}>
+                {[item.progress.steps, item.progress.latest].filter(Boolean).join(' · ')}
+              </Text>
+            )}
+            {item.live && (
+              <ThoughtPeek
+                thought={item.live}
+                whole={liveWhole}
+                onWhole={() => (own(), setLiveWhole((v) => !v))}
+              />
+            )}
+          </View>
+        )}
+        {open && opens && (
+          // The opened list hangs on a rule under the line's mark, as on the web.
+          <View
+            style={{
+              marginLeft: 6,
+              paddingLeft: theme.space(2),
+              borderLeftWidth: 1,
+              borderLeftColor: c.border,
+            }}
           >
-            <View style={headStyle}>{head}</View>
-            {counts}
-          </Pressable>
-        ) : (
-          // Not a button, but said the same way: without the clock, which ticks each second.
-          <View accessible accessibilityLabel={said}>
-            <View style={headStyle}>{head}</View>
-            {counts}
+            {item.note && (
+              <Text variant="caption" tone="muted" style={{ paddingVertical: theme.space(1) }}>
+                {item.note}
+              </Text>
+            )}
+            {fold ? (
+              <>
+                {item.rows.slice(0, fold.from).map(draw)}
+                <RowLine
+                  icon="ellipsis"
+                  label={fold.label}
+                  open={false}
+                  onPress={() => (own(), setWhole(true))}
+                >
+                  <Text variant="caption" tone="fg2">
+                    {fold.label}
+                  </Text>
+                </RowLine>
+                {item.rows.slice(fold.to).map(draw)}
+              </>
+            ) : (
+              item.rows.map(draw)
+            )}
           </View>
         )}
       </View>
-      {running && !open && (item.progress || item.live) && (
-        // Closed, a running turn still says how far it got and what the model thinks (#1016).
-        <View style={{ paddingLeft: theme.space(5), gap: theme.space(1) }}>
-          {item.progress && (
-            <Text variant="caption" tone="muted" numberOfLines={2}>
-              {[item.progress.steps, item.progress.latest].filter(Boolean).join(' · ')}
-            </Text>
-          )}
-          {item.live && (
-            <ThoughtPeek
-              thought={item.live}
-              whole={liveWhole}
-              onWhole={() => (own(), setLiveWhole((v) => !v))}
-            />
-          )}
-        </View>
-      )}
-      {open && opens && (
-        // The opened list hangs on a rule under the line's mark, as on the web.
-        <View
-          style={{
-            marginLeft: 6,
-            paddingLeft: theme.space(2),
-            borderLeftWidth: 1,
-            borderLeftColor: c.border,
-          }}
-        >
-          {item.note && (
-            <Text variant="caption" tone="muted" style={{ paddingVertical: theme.space(1) }}>
-              {item.note}
-            </Text>
-          )}
-          {fold ? (
-            <>
-              {item.rows.slice(0, fold.from).map(draw)}
-              <RowLine
-                icon="ellipsis"
-                label={fold.label}
-                open={false}
-                onPress={() => (own(), setWhole(true))}
-              >
-                <Text variant="caption" tone="fg2">
-                  {fold.label}
-                </Text>
-              </RowLine>
-              {item.rows.slice(fold.to).map(draw)}
-            </>
-          ) : (
-            item.rows.map(draw)
-          )}
-        </View>
-      )}
     </View>
   )
 }

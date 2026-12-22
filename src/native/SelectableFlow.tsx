@@ -1,13 +1,15 @@
 /** @jsxRuntime automatic */
 import { createContext, Fragment, useContext, type ReactNode } from 'react'
-import { Linking, Platform, type TextStyle } from 'react-native'
+import { Linking, type TextStyle } from 'react-native'
 import { InlineCode } from './Code.tsx'
 import { parseAddresses, parseInline, type Block } from './markdown.ts'
 import { InlineMath, useDrawsMath } from './Math.tsx'
 import { ProseAnchorsContext } from './prose-anchors.tsx'
-import { FlowSpanContext, Span, Text, type SelectableTextView } from './Text.tsx'
+import { flowMarkdown, plainMarkdown } from './flow-markdown.ts'
+import { NativeMarkdown } from './NativeMarkdown.tsx'
+import { Span, Text } from './Text.tsx'
 import { useHost, useTheme } from './theme.tsx'
-import { MarkedWords } from './prose-marks.tsx'
+import { MarkedWords, ProseMarksContext } from './prose-marks.tsx'
 
 /** The blocks that read as running text: they join one selectable text (#947). */
 export type FlowBlock = Extract<Block, { kind: 'heading' | 'paragraph' | 'list' }>
@@ -110,8 +112,8 @@ const MARKED: Record<'bold' | 'italic' | 'strike', TextStyle> = {
 
 /**
  * Inline: **bold**, *italic*, ~~struck~~, `code` and links (R2-35) — a web address, and a
- * file's name where the screen knows its files. Every piece is a text: inside a native selectable
- * text (#1153) it is one of its pieces, a link among them pressed as a link.
+ * file's name where the screen knows its files. Every piece is a text, a link among them pressed
+ * as a link.
  */
 export function InlineSpans({ text }: { text: string }) {
   const theme = useTheme()
@@ -165,29 +167,28 @@ const hasMath = (text: string): boolean => parseInline(text).some((part) => part
 /**
  * Headings, paragraphs and lists in a row as ONE text (#947): a selection with handles runs from
  * any character to any other across them, as in Claude and ChatGPT; a text per block let it reach
- * only that block's end. The space between blocks is an empty line of its own height.
+ * only that block's end.
  *
- * Android selects inside a `selectable` text. iOS's own text copies only whole; a part with
- * handles is selected in the platform's text view, which the host gives (#1153): the flow is drawn
- * as that, sized as text. A text field did it before and was sized by its own rules — the person's
- * bubble with a code block grew far past its words (#1153), an answer spilled (#1027, #1023).
+ * Where the host draws Markdown natively (#1165) the flow is that view on Android and iOS alike:
+ * one layout measures and draws it, so nothing is cut — React Native's text measured an answer by
+ * one layout and drew it by another, and on Android lost its last lines; iOS's own text copies
+ * only whole. A drawn formula is a picture, and the view holds text only (#1029): a flow with one
+ * is React Native's text, as is every flow where the host gives no such view.
  */
-export function SelectableFlow({
-  blocks,
-  streaming = false,
-}: {
-  blocks: FlowBlock[]
-  /** The text is still being written. */
-  streaming?: boolean
-}) {
+export function SelectableFlow({ blocks }: { blocks: FlowBlock[] }) {
   const theme = useTheme()
-  const { selectableText } = useHost()
-  // A drawn formula is a picture, and the platform's text view holds text only (#1029): a flow
-  // with one is React Native's text. A text being written is too: nothing is selected in it yet.
+  const { markdownText } = useHost()
+  const files = useContext(ProseFilesContext)
+  const marks = useContext(ProseMarksContext)
   const math = useContext(ProseMathContext)
   const pictures =
     useDrawsMath() && math && blocks.some((b) => b.kind !== 'heading' && hasMath(textOf(b)))
-  const native = Platform.OS === 'ios' && !streaming && !pictures ? selectableText : undefined
+  if (markdownText && !pictures)
+    return (
+      <NativeMarkdown
+        markdown={flowMarkdown(blocks, { math, fileOf: files?.fileOf, marks: marks?.held })}
+      />
+    )
   const gap = (key: string, height: number): ReactNode => (
     <Text key={key} style={{ fontSize: height * 0.6, lineHeight: height }}>
       {'\n\n'}
@@ -234,37 +235,9 @@ export function SelectableFlow({
     }
   })
   return (
-    <Selectable view={native} testID="prose-flow">
+    <Text selectable testID="prose-flow">
       {body}
-    </Selectable>
-  )
-}
-
-/** One selectable text: the platform's text view where the host gives it, its pieces its own. */
-function Selectable({
-  view,
-  testID,
-  style,
-  children,
-}: {
-  view: SelectableTextView | undefined
-  testID?: string
-  style?: TextStyle
-  children: ReactNode
-}) {
-  const props = { ...(testID ? { testID } : {}), ...(style ? { style } : {}) }
-  if (!view)
-    return (
-      <Text selectable {...props}>
-        {children}
-      </Text>
-    )
-  return (
-    <FlowSpanContext.Provider value={view}>
-      <Text selectable uiTextView {...props}>
-        {children}
-      </Text>
-    </FlowSpanContext.Provider>
+    </Text>
   )
 }
 
@@ -273,10 +246,11 @@ function Selectable({
  * address in it opens by a press (C1-12).
  */
 export function SelectableText({ text, color }: { text: string; color: string }) {
-  const { openUrl, selectableText } = useHost()
+  const { openUrl, markdownText } = useHost()
+  if (markdownText) return <NativeMarkdown markdown={plainMarkdown(text)} color={color} />
   const style: TextStyle = { color }
   return (
-    <Selectable view={Platform.OS === 'ios' ? selectableText : undefined} style={style}>
+    <Text selectable style={style}>
       {parseAddresses(text).map((part, i) =>
         part.kind === 'link' ? (
           <Text
@@ -293,6 +267,6 @@ export function SelectableText({ text, color }: { text: string; color: string })
           <Span key={i}>{part.kind === 'image' ? part.alt : part.text}</Span>
         ),
       )}
-    </Selectable>
+    </Text>
   )
 }

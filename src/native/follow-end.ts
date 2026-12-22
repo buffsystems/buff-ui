@@ -206,6 +206,17 @@ export function useFollowEnd(start: 'end' | 'top' = 'end') {
   const own = () => {
     ownAt.current = Date.now()
   }
+  /**
+   * The person folds something they read from the middle (#1216): its head was held at the view's
+   * top, its place is above. The view goes to that place before the content gets shorter.
+   */
+  const fold = (top: number) => {
+    own()
+    if (offset.current <= top) return
+    place.current = null
+    offset.current = top
+    ref.current?.scrollTo({ y: top, animated: false })
+  }
   return {
     ref,
     atEnd: !shown.away,
@@ -221,5 +232,6 @@ export function useFollowEnd(start: 'end' | 'top' = 'end') {
     settle,
     sent,
     own,
+    fold,
   }
 }

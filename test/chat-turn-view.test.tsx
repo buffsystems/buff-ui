@@ -2,7 +2,7 @@
 // The chat's turn as every client draws it (#972): one component for the web client and the
 // desktop window — the request, the turn's line that opens its steps in words, the answer, and
 // what a stopped or failed turn offers. The app gives its words and its few abilities.
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { ChatHostProvider, TranscriptRows, TurnView, type ChatHost } from '../src/react/index.ts'
@@ -372,6 +372,44 @@ test('marks of the person’s attachments are presses; the files carry their num
     (await screen.findByRole('dialog', { name: 'Вставленный текст' })).querySelector('pre')
       ?.textContent,
   ).toBe('строка 1\nстрока 2\nстрока 3')
+})
+
+// #1201: a sent file opens before it is saved — a text file is read whole, any other is named with
+// its size and saved from there.
+test('a sent file opens: a text file whole, any other by its size with «Скачать» (#1201)', async () => {
+  const saveFile = vi.fn()
+  const notes = btoa('a = 1\nb = 2')
+  const messages: MessageRec[] = [
+    {
+      type: 'user',
+      id: 'u1',
+      text: 'Смотри',
+      files: [
+        { mime: 'application/octet-stream', name: 'conf.toml', data: notes },
+        { mime: 'application/pdf', name: 'notes.pdf', data: 'AAAA' },
+      ],
+      time: { created: 0 },
+    },
+    {
+      type: 'assistant',
+      id: 'a1',
+      content: [{ type: 'text', text: 'Ок.' }],
+      time: { created: 1, completed: 2 },
+    },
+    { type: 'idle', id: 'i1', outcome: 'succeeded', time: { created: 3 } },
+  ]
+  render(wrap(view(turnOf(messages)), { saveFile }))
+  fireEvent.click(screen.getByRole('button', { name: /conf\.toml/ }))
+  expect(
+    (await screen.findByRole('dialog', { name: 'conf.toml' })).querySelector('pre')?.textContent,
+  ).toBe('a = 1\nb = 2')
+  fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
+  fireEvent.click(screen.getByRole('button', { name: /notes\.pdf/ }))
+  const dialog = await screen.findByRole('dialog', { name: 'notes.pdf' })
+  expect(saveFile).not.toHaveBeenCalled()
+  expect(dialog.textContent).toMatch(/3 Б/)
+  fireEvent.click(screen.getByRole('button', { name: 'Скачать' }))
+  await waitFor(() => expect(saveFile).toHaveBeenCalledTimes(1))
 })
 
 // #1056/#1057: a helper's call is a card between the work before it and the work after it;

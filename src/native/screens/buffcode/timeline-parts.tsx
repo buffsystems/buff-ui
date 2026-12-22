@@ -171,6 +171,7 @@ export function UserTurn({
 export function AssistantTurn({
   markdown,
   model,
+  when,
   streaming = false,
   said = false,
   textKey,
@@ -180,6 +181,8 @@ export function AssistantTurn({
 }: {
   markdown: string
   model?: string
+  /** When it came (#1223): the chat's last answer says it. */
+  when?: string
   streaming?: boolean
   /** Said on its way, between the parts of the work (#1064): the text alone. */
   said?: boolean
@@ -208,7 +211,7 @@ export function AssistantTurn({
         {/* While it is written the turn's own line says so (#1024): the dot alone marks the text. */}
         {!streaming && (
           <Text variant="caption" tone="muted" style={{ flexShrink: 1 }}>
-            {model ?? ''}
+            {[model, when].filter(Boolean).join(' · ')}
           </Text>
         )}
       </View>
@@ -246,11 +249,15 @@ function ServiceNotice({ label, summary }: { label: string; summary?: string }) 
 
 type PartProps = {
   item: TimelineItem
+  /** When the chat's last answer came (#1223), beside its actions. */
+  when?: string
   disabled?: boolean
   /** A file the agent handed over was tapped (#708). */
   onOpenSent?: (file: { path: string; name: string; mime: string }) => void
   /** A picture the person sent was tapped (#1033): its bytes are in the message. */
   onOpenPicture?: (picture: { name: string; uri: string }) => void
+  /** Another file the person sent was tapped, by its chip or its mark (#1201): the host shows it. */
+  onOpenAttachment?: (attachment: Attachment) => void
   /** A subagent's card was tapped (#753): its session opens read-only. */
   onOpenSubagent?: (sessionID: string) => void
   /** A way on after the model refused a request with files (#757); `id` — the error item. */
@@ -330,9 +337,11 @@ export function TimelinePart({
 
 function PartBody({
   item,
+  when,
   disabled = false,
   onOpenSent,
   onOpenPicture,
+  onOpenAttachment,
   onOpenSubagent,
   onFileChoice,
   onOpenCompaction,
@@ -365,6 +374,7 @@ function PartBody({
           when={item.when}
           attachments={item.attachments}
           {...(onOpenPicture && !disabled ? { onOpenPicture } : {})}
+          {...(onOpenAttachment && !disabled ? { onOpenFile: onOpenAttachment } : {})}
           {...actions(item.id)}
           {...(onRevertMessage && !disabled ? { onRevert: () => onRevertMessage(item.id) } : {})}
         />
@@ -374,6 +384,7 @@ function PartBody({
         <AssistantTurn
           markdown={item.markdown}
           model={item.model}
+          when={when}
           streaming={item.streaming}
           said={item.said}
           textKey={item.id}

@@ -111,6 +111,32 @@ export const Actions: Story = {
         onRename={() => {}}
         onMove={() => {}}
         onExport={() => {}}
+        onArchive={() => {}}
+      />
+    </>
+  ),
+}
+/** Архив (#1219): под чатами проекта, свёрнут; из него чат возвращают или удаляют. */
+export const Archive: Story = {
+  render: () => (
+    <SessionsScreen
+      install={machine}
+      status={status}
+      project={project}
+      sessions={sessions.slice(0, 2)}
+      archived={sessions.slice(3, 5)}
+      onMore={() => {}}
+    />
+  ),
+}
+export const ArchivedActions: Story = {
+  render: () => (
+    <>
+      <SessionsScreen install={machine} status={status} project={project} sessions={sessions} />
+      <SessionActionsSheet
+        session={sessions[3]!}
+        onExport={() => {}}
+        onRestore={() => {}}
         onDelete={() => {}}
       />
     </>

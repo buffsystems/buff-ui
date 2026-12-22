@@ -110,6 +110,12 @@ export function Input({
       <TextInput
         placeholderTextColor={c.mutedForeground}
         multiline={!!rows}
+        // A long value without spaces — a link — unfocused: iOS wraps by word and shows only the
+        // part before the last «/», as if the rest were not there (#1195). Cut at the end instead.
+        lineBreakModeIOS={rows ? undefined : 'tail'}
+        // The same on Android (#1197): a value set from outside is scrolled to its end, and a
+        // link shows its tail without its start. Unfocused, the field is held at its start.
+        selection={startHeld(Platform.OS, focused, !!rows)}
         numberOfLines={rows}
         {...props}
         onFocus={(e) => {
@@ -137,6 +143,18 @@ export function Input({
       {trailing}
     </View>
   )
+}
+
+/**
+ * Where an unfocused one-line field on Android is held: at its start (#1197). Focused, or
+ * elsewhere, the selection is the person's and the system's own.
+ */
+export function startHeld(
+  os: string,
+  focused: boolean,
+  multiline: boolean,
+): { start: number; end: number } | undefined {
+  return os === 'android' && !focused && !multiline ? { start: 0, end: 0 } : undefined
 }
 
 /** A picker that looks like an input and opens a sheet: project, model, period. */

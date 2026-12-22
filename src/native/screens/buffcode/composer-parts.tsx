@@ -18,10 +18,13 @@ export function AttachmentChip({
   attachment,
   disabled = false,
   onRemove,
+  onOpen,
 }: {
   attachment: Attachment
   disabled?: boolean
   onRemove?: () => void
+  /** A press on the chip opens the attachment (#1201). */
+  onOpen?: () => void
 }) {
   const t = useT()
   const locale = useLocale()
@@ -44,62 +47,73 @@ export function AttachmentChip({
         maxWidth: 220,
       }}
     >
-      {attachment.mark !== undefined && <MarkNumber n={attachment.mark} />}
-      {attachment.preview ? (
-        // The picture itself, not an icon of a picture (R2-12).
-        <Image
-          source={{ uri: attachment.preview }}
-          accessibilityIgnoresInvertColors
-          style={{ width: 26, height: 26, borderRadius: 6 }}
-        />
-      ) : (
-        <View
-          style={{
-            width: 26,
-            height: 26,
-            borderRadius: 6,
-            backgroundColor: attachment.kind === 'image' ? c.primary : c.muted2,
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <Icon
-            name={
-              attachment.kind === 'image'
-                ? 'image'
-                : attachment.kind === 'text' || attachment.kind === 'quote'
-                  ? 'fileText'
-                  : 'file'
+      <Pressable
+        {...(onOpen
+          ? {
+              accessibilityRole: 'button' as const,
+              accessibilityLabel: t('buffcode.openAttachment', { name: attachment.name }),
+              onPress: onOpen,
             }
-            size={14}
-            color={attachment.kind === 'image' ? '#fff' : c.mutedForeground}
+          : { disabled: true })}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 }}
+      >
+        {attachment.mark !== undefined && <MarkNumber n={attachment.mark} />}
+        {attachment.preview ? (
+          // The picture itself, not an icon of a picture (R2-12).
+          <Image
+            source={{ uri: attachment.preview }}
+            accessibilityIgnoresInvertColors
+            style={{ width: 26, height: 26, borderRadius: 6 }}
           />
-        </View>
-      )}
-      <View style={{ flexShrink: 1 }}>
-        <Text variant="caption" numberOfLines={1}>
-          {attachment.name}
-        </Text>
-        <Text variant="caption" tone="muted" style={{ fontSize: 10, lineHeight: 12 }}>
-          {uploading
-            ? t('buffcode.uploading', { percent: Math.round((attachment.progress ?? 0) * 100) })
-            : attachment.lines !== undefined
-              ? linesLabel(attachment.lines, locale)
-              : sizeLabel(attachment.size, locale)}
-        </Text>
-        {uploading && (
-          <View style={{ height: 2, backgroundColor: c.muted2, borderRadius: 2, marginTop: 2 }}>
-            <View
-              style={{
-                width: `${Math.round((attachment.progress ?? 0) * 100)}%`,
-                height: 2,
-                backgroundColor: c.primary,
-                borderRadius: 2,
-              }}
+        ) : (
+          <View
+            style={{
+              width: 26,
+              height: 26,
+              borderRadius: 6,
+              backgroundColor: attachment.kind === 'image' ? c.primary : c.muted2,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Icon
+              name={
+                attachment.kind === 'image'
+                  ? 'image'
+                  : attachment.kind === 'text' || attachment.kind === 'quote'
+                    ? 'fileText'
+                    : 'file'
+              }
+              size={14}
+              color={attachment.kind === 'image' ? '#fff' : c.mutedForeground}
             />
           </View>
         )}
-      </View>
+        <View style={{ flexShrink: 1 }}>
+          <Text variant="caption" numberOfLines={1}>
+            {attachment.name}
+          </Text>
+          <Text variant="caption" tone="muted" style={{ fontSize: 10, lineHeight: 12 }}>
+            {uploading
+              ? t('buffcode.uploading', { percent: Math.round((attachment.progress ?? 0) * 100) })
+              : attachment.lines !== undefined
+                ? linesLabel(attachment.lines, locale)
+                : sizeLabel(attachment.size, locale)}
+          </Text>
+          {uploading && (
+            <View style={{ height: 2, backgroundColor: c.muted2, borderRadius: 2, marginTop: 2 }}>
+              <View
+                style={{
+                  width: `${Math.round((attachment.progress ?? 0) * 100)}%`,
+                  height: 2,
+                  backgroundColor: c.primary,
+                  borderRadius: 2,
+                }}
+              />
+            </View>
+          )}
+        </View>
+      </Pressable>
       <IconButton
         icon="x"
         label={t('buffcode.removeAttachment')}

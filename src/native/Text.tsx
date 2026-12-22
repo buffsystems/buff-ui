@@ -1,5 +1,4 @@
 /** @jsxRuntime automatic */
-import { createContext, useContext, type ComponentType } from 'react'
 import {
   Platform,
   StyleSheet,
@@ -24,23 +23,11 @@ export interface TextProps extends RNTextProps {
   variant?: TextVariant
   tone?: TextTone
   align?: TextStyle['textAlign']
-  /** The root of a native selectable text (#1153): the host's text draws it selectable. */
-  uiTextView?: boolean
 }
-
-/** The host's selectable text (#1153): `UITextView` of react-native-uitextview in the app. */
-export type SelectableTextView = ComponentType<RNTextProps & { uiTextView?: boolean }>
-
-/**
- * Inside a native selectable text every piece is the host's own text component (#1153) — its
- * pieces join one text there; elsewhere a piece is React Native's text.
- */
-export const FlowSpanContext = createContext<SelectableTextView | null>(null)
 
 /** A piece of running text with no look of its own: it reads as the text around it. */
 export function Span(props: RNTextProps) {
-  const Piece = useContext(FlowSpanContext) ?? RNText
-  return <Piece {...props} />
+  return <RNText {...props} />
 }
 
 export function toneColor(theme: NativeTheme, tone: TextTone): string {
@@ -86,9 +73,8 @@ function nativeFace(
 export function Text({ variant = 'body', tone = 'fg', align, style, ...props }: TextProps) {
   const theme = useTheme()
   const spec = theme.text[variant]
-  const Piece = useContext(FlowSpanContext) ?? RNText
   return (
-    <Piece
+    <RNText
       {...props}
       style={[
         {

@@ -6,7 +6,14 @@ import { Text } from './Text.tsx'
 import { useLocale, useT, useTheme } from './theme.tsx'
 
 /** A thin bar filled to the share that came (#809). */
-export function ProgressBar({ value }: { value: number }) {
+export function ProgressBar({
+  value,
+  tone,
+}: {
+  value: number
+  /** A bar that warns: close to its end, or at it. */
+  tone?: 'warn' | 'crit'
+}) {
   const theme = useTheme()
   const c = theme.colors
   const percent = Math.round(Math.min(1, Math.max(0, value)) * 100)
@@ -17,7 +24,14 @@ export function ProgressBar({ value }: { value: number }) {
       aria-valuenow={percent}
       style={{ height: 6, borderRadius: 3, backgroundColor: c.muted2, overflow: 'hidden' }}
     >
-      <View style={{ width: `${percent}%`, height: '100%', backgroundColor: c.primary }} />
+      <View
+        style={{
+          width: `${percent}%`,
+          height: '100%',
+          backgroundColor:
+            tone === 'crit' ? c.destructive : tone === 'warn' ? c.warning : c.primary,
+        }}
+      />
     </View>
   )
 }

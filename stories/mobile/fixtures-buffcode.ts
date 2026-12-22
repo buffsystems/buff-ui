@@ -67,6 +67,7 @@ export const sessions: BcSession[] = [
     group: 'today',
     running: true,
     attention: 1,
+    backgroundTasks: 2,
   },
   {
     id: 's2',
@@ -75,6 +76,8 @@ export const sessions: BcSession[] = [
     origin: 'phone',
     when: '40 мин назад',
     group: 'today',
+    background: true,
+    backgroundTasks: 1,
   },
   {
     id: 's3',

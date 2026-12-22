@@ -1,6 +1,7 @@
 /** @jsxRuntime automatic */
 // The start screen's part of the drawer (#994): a new chat, the search, the latest chats of Buff
 // and of the computers — each says where it runs — and for a guest what an account gives.
+import '../strings/buffcode.ts'
 import '../strings/start.ts'
 import '../strings/sidebar.ts'
 import '../strings/project.ts'
@@ -10,6 +11,7 @@ import { Button, IconButton } from '../Button.tsx'
 import { Card } from '../Card.tsx'
 import { Text } from '../Text.tsx'
 import { useT, useTheme } from '../theme.tsx'
+import { BackgroundCount } from './buffcode/background-tasks.tsx'
 import { DrawerRow, Heading, Note, SessionMark } from './sidebar-parts.tsx'
 
 /** A chat of the start drawer: where it runs (Buff or a computer) and how to open it. */
@@ -22,6 +24,10 @@ export interface StartRecent {
   installId: string
   projectId: string
   running?: boolean
+  /** The turn is over, its background task still goes (#1215). */
+  background?: boolean
+  /** How many background tasks it holds (#1226). */
+  backgroundTasks?: number
   attention?: boolean
 }
 
@@ -126,8 +132,15 @@ export function StartDrawerPart({
         <DrawerRow
           key={`${r.installId}/${r.id}`}
           label={r.title}
-          caption={`${r.place} · ${r.when}`}
-          trailing={<SessionMark session={r} />}
+          caption={[r.place, r.when, !r.running && r.background && t('buffcode.waitsBackground')]
+            .filter(Boolean)
+            .join(' · ')}
+          trailing={
+            <>
+              <BackgroundCount count={r.backgroundTasks} />
+              <SessionMark session={r} />
+            </>
+          }
           onPress={() => onSelectRecent?.(r.installId, r.projectId, r.id)}
         />
       ))}

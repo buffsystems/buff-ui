@@ -6,6 +6,7 @@ import { Input } from '../../Field.tsx'
 import { Text } from '../../Text.tsx'
 import { useT, useTheme } from '../../theme.tsx'
 import type { BcSession, StarterOffer } from './model.ts'
+import { ArchivedSessions } from './archive.tsx'
 import { SessionGroups } from './sessions.tsx'
 import { SearchHits, searchShows, type RecentHit, type TextSearch } from './search-hits.tsx'
 import { SearchField } from './chat-search.tsx'
@@ -23,6 +24,7 @@ const STARTERS = [
 /** The «Recent» view of the machine's main screen (#938): a search over the sessions of all the projects, then the sessions. */
 export function Recents({
   sessions,
+  archived = [],
   loading,
   query,
   onQuery,
@@ -38,6 +40,8 @@ export function Recents({
   cloud = false,
 }: {
   sessions: BcSession[]
+  /** The chats of all the projects in the archive (#1219): a folded part under the list. */
+  archived?: BcSession[]
   loading: boolean
   query: string
   onQuery?: (text: string) => void
@@ -61,9 +65,21 @@ export function Recents({
 }) {
   const t = useT()
   const theme = useTheme()
+  const inProject = (act?: (projectId: string, id: string) => void) => (id: string) => {
+    const found = [...sessions, ...archived].find((s) => s.id === id)
+    if (found) act?.(found.projectId, id)
+  }
+  const shelf =
+    archived.length > 0 && !loading && !query ? (
+      <ArchivedSessions
+        sessions={archived}
+        onOpen={inProject(onOpen)}
+        {...(onSessionMore ? { onMore: inProject(onSessionMore) } : {})}
+      />
+    ) : null
   // A cloud account with no chat yet (FL-09): not an empty list with a «+», but where a chat
   // starts — the text box and a few things to ask, as the web client's first screen.
-  if (!loading && sessions.length === 0 && !query && cloud && onStart)
+  if (!loading && sessions.length === 0 && !query && !shelf && cloud && onStart)
     return (
       <Gutter gap={theme.space(4)}>
         <View style={{ gap: theme.space(1), paddingTop: theme.space(6) }}>
@@ -110,14 +126,17 @@ export function Recents({
     )
   if (!loading && sessions.length === 0 && !query)
     return (
-      <EmptyState
-        icon="messageSquare"
-        title={t('buffcode.noSessions')}
-        text={t(cloud ? 'buffcode.noSessionsCloudText' : 'buffcode.noSessionsText')}
-        action={
-          onNew ? { label: t('buffcode.newSession'), icon: 'plus', onPress: onNew } : undefined
-        }
-      />
+      <>
+        <EmptyState
+          icon="messageSquare"
+          title={t('buffcode.noSessions')}
+          text={t(cloud ? 'buffcode.noSessionsCloudText' : 'buffcode.noSessionsText')}
+          action={
+            onNew ? { label: t('buffcode.newSession'), icon: 'plus', onPress: onNew } : undefined
+          }
+        />
+        {shelf}
+      </>
     )
   return (
     <View style={{ paddingTop: theme.space(3), gap: theme.space(3) }}>
@@ -144,18 +163,8 @@ export function Recents({
           <SessionGroups
             sessions={sessions}
             lead
-            onOpen={(id) => {
-              const found = sessions.find((s) => s.id === id)
-              if (found) onOpen?.(found.projectId, id)
-            }}
-            {...(onSessionMore
-              ? {
-                  onMore: (id: string) => {
-                    const found = sessions.find((s) => s.id === id)
-                    if (found) onSessionMore(found.projectId, id)
-                  },
-                }
-              : {})}
+            onOpen={inProject(onOpen)}
+            {...(onSessionMore ? { onMore: inProject(onSessionMore) } : {})}
           />
           {onMore && (
             <Gutter>
@@ -165,6 +174,7 @@ export function Recents({
             </Gutter>
           )}
           {search && <SearchHits search={search} {...(onOpenHit ? { onOpen: onOpenHit } : {})} />}
+          {shelf}
         </>
       )}
     </View>

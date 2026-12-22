@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // #1074: one composer for every chat — the open chat, a new chat and the start screen hand it the
 // chat's choice as data; what is shown where is decided once, here.
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import {
@@ -130,4 +130,68 @@ test('a box being written in stays writable when the composer turns disabled; an
   expect(screen.getByLabelText('Отправить').getAttribute('aria-disabled')).toBe('true')
   fireEvent.blur(input())
   expect(input().readOnly).toBe(true)
+})
+
+// #1201: an attachment in the box opens — by its chip, or by a press on its mark in the text; the
+// caret put beside a mark, or moved by typing, opens nothing.
+test('a chip and a press inside its mark open the attachment; typing past a mark does not', () => {
+  vi.useFakeTimers()
+  const opened: string[] = []
+  const value = 'смотри [Текст 1: 3 строки] тут'
+  render(
+    wrap(
+      <ChatComposer
+        opened
+        value={value}
+        choice={{}}
+        attachments={[
+          { id: 'a1', name: 'Вставленный текст', size: 30, kind: 'text', mark: 1, lines: 3 },
+        ]}
+        onChange={() => {}}
+        onOpenAttachment={(id) => opened.push(id)}
+      />,
+    ),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Открыть Вставленный текст' }))
+  expect(opened).toEqual(['a1'])
+  const box = screen.getByLabelText('Напишите агенту…') as HTMLTextAreaElement
+  const caret = (at: number) => {
+    box.setSelectionRange(at, at)
+    fireEvent.select(box)
+  }
+  caret(7)
+  vi.runAllTimers()
+  expect(opened).toEqual(['a1'])
+  caret(12)
+  vi.runAllTimers()
+  expect(opened).toEqual(['a1', 'a1'])
+  caret(13)
+  fireEvent.change(box, { target: { value: value + '!' } })
+  vi.runAllTimers()
+  expect(opened).toEqual(['a1', 'a1'])
+  vi.useRealTimers()
+})
+
+// #1201 (phone live check): a chip pressed while typing left the keyboard up, and the keyboard hid
+// the sheet's actions — the chip lets the box go, as a press inside a mark does.
+test('a chip pressed while the box is focused lets the box go', () => {
+  render(
+    wrap(
+      <ChatComposer
+        opened
+        value="смотри [Текст 1: 3 строки]"
+        choice={{}}
+        attachments={[
+          { id: 'a1', name: 'Вставленный текст', size: 30, kind: 'text', mark: 1, lines: 3 },
+        ]}
+        onChange={() => {}}
+        onOpenAttachment={() => {}}
+      />,
+    ),
+  )
+  const box = screen.getByLabelText('Напишите агенту…') as HTMLTextAreaElement
+  box.focus()
+  expect(document.activeElement).toBe(box)
+  fireEvent.click(screen.getByRole('button', { name: 'Открыть Вставленный текст' }))
+  expect(document.activeElement).not.toBe(box)
 })

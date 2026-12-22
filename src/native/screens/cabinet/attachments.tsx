@@ -13,6 +13,7 @@ import type { Attachment, PicturePolicy } from '../../model.ts'
 import { Row, RowGroup } from '../../Row.tsx'
 import { sendOnEnter } from '../../send-key.ts'
 import { Sheet } from '../../Sheet.tsx'
+import { StagedScroll } from '../../StagedScroll.tsx'
 import { useT, useTheme } from '../../theme.tsx'
 
 /** «12 КБ» / «1,4 МБ». */
@@ -205,16 +206,18 @@ export function ThreadComposer({
   return (
     <View style={{ padding: theme.space(3), gap: theme.space(2) }}>
       {staged.length > 0 && (
-        <RowGroup>
-          {staged.map((a) => (
-            <AttachmentRow
-              key={a.id}
-              attachment={a}
-              onRemove={() => onRemoveStaged?.(a.id)}
-              disabled={disabled}
-            />
-          ))}
-        </RowGroup>
+        <StagedScroll>
+          <RowGroup>
+            {staged.map((a) => (
+              <AttachmentRow
+                key={a.id}
+                attachment={a}
+                onRemove={() => onRemoveStaged?.(a.id)}
+                disabled={disabled}
+              />
+            ))}
+          </RowGroup>
+        </StagedScroll>
       )}
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: theme.space(2) }}>
         {canAttach && (

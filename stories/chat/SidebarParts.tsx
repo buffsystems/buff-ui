@@ -33,10 +33,12 @@ export function SidebarLists({ editing = false }: { editing?: boolean }) {
     c2: 'running',
     c3: 'waiting',
     c4: 'unread',
+    c5: 'background',
   }
   const said: Record<ChatRowStatus, string> = {
     running: w.running,
     waiting: w.waitingYou,
+    background: w.waitsTask,
     unread: w.unread,
   }
   const dated = [
@@ -76,7 +78,13 @@ export function SidebarLists({ editing = false }: { editing?: boolean }) {
       </SidebarGroup>
       <SidebarGroup title={w.chats}>
         <SidebarDate>{w.pinned}</SidebarDate>
-        <ChatRow title={chats[4]!.title} mark={<Pin aria-hidden />} menu={<RowMenu />}>
+        <ChatRow
+          title={chats[4]!.title}
+          status={states.c5}
+          statusLabel={w.waitsTask}
+          mark={<Pin aria-hidden />}
+          menu={<RowMenu />}
+        >
           <a href="#/c/c5" onClick={stay} />
         </ChatRow>
         {dated.map(([id, label]) => (
