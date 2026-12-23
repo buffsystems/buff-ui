@@ -19,6 +19,7 @@ import {
   ComposerMenuItem,
   ComposerSuggest,
   PlanCard,
+  FormDock,
   PlanDock,
   ThoughtPeek,
   TierPicker,
@@ -420,4 +421,52 @@ test('the message being edited is outlined and says so in place of its actions',
   expect(document.querySelector('.ui-msg--marked')).toBeTruthy()
   expect(screen.getByText('Editing')).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'Copy' })).toBeNull()
+})
+
+test('an answer on its way takes the question’s place; one that did not go brings it back (#1236)', () => {
+  const dock = (busy: boolean) => (
+    <FormDock
+      title="A question"
+      submitLabel="Answer"
+      cancelLabel="Skip"
+      sendingLabel="Sending the answer…"
+      busy={busy}
+      onSubmit={() => undefined}
+      onCancel={() => undefined}
+    >
+      <p>Which colour?</p>
+    </FormDock>
+  )
+  const view = render(dock(true))
+  expect(screen.getByRole('status', { name: 'Sending the answer…' })).toBeTruthy()
+  expect(screen.queryByText('Which colour?')).toBeNull()
+  expect(screen.queryByRole('button')).toBeNull()
+  view.rerender(dock(false))
+  expect(screen.getByText('Which colour?')).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Answer' })).toBeTruthy()
+})
+
+test('a dock folds to its title and back, keeping the caller’s fields and the focus (#1240)', () => {
+  const submit = vi.fn()
+  render(
+    <FormDock
+      title="A question"
+      submitLabel="Answer"
+      cancelLabel="Skip"
+      onSubmit={submit}
+      onCancel={() => undefined}
+    >
+      <p>Which colour?</p>
+    </FormDock>,
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'A question', expanded: true }))
+  expect(submit).not.toHaveBeenCalled()
+  expect(screen.queryByText('Which colour?')).toBeNull()
+  const line = screen.getByRole('button', { name: 'A question', expanded: false })
+  expect(document.activeElement).toBe(line)
+  fireEvent.click(line)
+  expect(screen.getByText('Which colour?')).toBeTruthy()
+  expect(document.activeElement).toBe(
+    screen.getByRole('button', { name: 'A question', expanded: true }),
+  )
 })

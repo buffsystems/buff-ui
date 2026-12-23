@@ -16,6 +16,7 @@ import { useLocale, useT, useTheme } from '../theme.tsx'
 import { usageLine, usagePercent } from '../usage.ts'
 import { statusLabel, statusTone } from './status.tsx'
 import { ListSkeleton } from './cabinet/parts.tsx'
+import { MutedMark } from './notifications/mute.tsx'
 
 const KIND_ICON: Record<InstallKind, IconName> = {
   saas: 'globe',
@@ -77,6 +78,7 @@ export function InstallRow({ install, onPress }: { install: Install; onPress?: (
       footnoteTone={install.usage?.exhausted ? 'destructive' : 'muted'}
       trailing={
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <MutedMark muted={install.muted} />
           {install.attention > 0 && (
             <Badge tone={live ? 'crit' : 'neutral'}>{install.attention}</Badge>
           )}
@@ -266,15 +268,23 @@ export function InstallSwitcherSheet({
             key={install.id}
             leading={<Avatar name={install.name} icon={installIcon(install)} size={32} />}
             title={install.name}
+            {...(install.muted
+              ? {
+                  label: `${install.name}, ${statusLabel(t, install.status)}, ${t('notif.mutedMark')}`,
+                }
+              : {})}
             subtitle={statusLabel(t, install.status)}
             // Each computer's state in words and in colour (#1066).
             subtitleState={statusTone(install.status)}
             trailing={
-              install.id === currentId ? (
-                <Icon name="check" size={18} />
-              ) : install.attention > 0 ? (
-                <Badge tone="crit">{install.attention}</Badge>
-              ) : undefined
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <MutedMark muted={install.muted} />
+                {install.id === currentId ? (
+                  <Icon name="check" size={18} />
+                ) : install.attention > 0 ? (
+                  <Badge tone="crit">{install.attention}</Badge>
+                ) : null}
+              </View>
             }
             onPress={() => onSelect?.(install.id)}
           />

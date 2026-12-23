@@ -1,4 +1,5 @@
 /** @jsxRuntime automatic */
+import { ChatIconGlyph } from '../../ChatIcon.tsx'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   Animated,
@@ -14,6 +15,8 @@ import { useKeyboardShown } from '../../keyboard.ts'
 import { OwnChange, useFollowEnd } from '../../follow-end.ts'
 import { NATIVE_DRIVER } from '../../motion.ts'
 import { useNearTop } from '../../near-top.ts'
+import { useEndPull, type PullArea } from '../../end-pull.ts'
+import { useLasting } from '../../../shared/use-lasting.ts'
 import { StickyScroll } from '../../sticky-scroll.ts'
 import { ConfirmSheet } from '../../Sheet.tsx'
 import type { Attachment, Install, InstallStatus } from '../../model.ts'
@@ -35,6 +38,7 @@ import { RevertedBar, RevertSheet } from './revert.tsx'
 import type { RevertPreview } from '../../../shared/chat/revert.ts'
 import { GoalBar, GoalTaskSheet } from './goal-bar.tsx'
 import { SlashSuggestions } from './commands.tsx'
+import { DockSending } from './dock-frame.tsx'
 import { PermissionDock } from './docks.tsx'
 import { McpDock, WebSearchDock, type McpValues } from './docks-more.tsx'
 import { FilesView, FileViewer, TerminalView } from './files-terminal.tsx'
@@ -61,6 +65,7 @@ import { LongChatDock, PlanDock, QuestionDock, type LongChatRemember } from './q
 import { ClaudeChatNote, type ClaudeChatNoteProps } from './claude-chat-note.tsx'
 import { BackgroundNote, JumpToLatest, ReadOnlyNote, WaitingAboveNote } from './session-parts.tsx'
 import { LastMoment, momentPlace } from './last-moment.tsx'
+import { PullHint, UpdatingLine, useUpdatingHeight } from './updating.tsx'
 import { isLive, MachineShell } from './shell.tsx'
 import { BackgroundTasksLine, BackgroundTasksSheet } from './background-tasks.tsx'
 import { SubagentsLine, SubagentsSheet } from './subagents.tsx'
@@ -92,6 +97,10 @@ export interface SessionScreenProps {
   onStopBackgroundTask?: (id: string) => void
   view?: SessionView
   dock?: Dock
+  /** Which ask the dock is: another one starts clean, with none of the last one's picks (#1236). */
+  dockId?: string
+  /** The answer to the dock is on its way (#1236): the dock says so and takes no second one. */
+  dockSending?: boolean
   /** The session's goal, shown above the composer (#711). */
   goal?: GoalBarState
   /** The session's subagents (#753, #762): the working ones behind the composer's icon; a tap opens one read-only. */
@@ -174,6 +183,12 @@ export interface SessionScreenProps {
   onEarlier?: () => void
   /** The earlier page is on its way. */
   loadingEarlier?: boolean
+  /** The latest messages are being asked for (#1242); said once it lasts. */
+  updating?: boolean
+  /** The chat was pulled up past its end: ask for the latest messages again; ends when they came. */
+  onUpdate?: () => Promise<unknown>
+  /** Android: the host's view that tells of a pull past the list's end. */
+  pullArea?: PullArea
   /** Over the chat's first message, once the timeline starts there: a run's card (#1100). */
   head?: ReactNode
   /** The terminal's command line and whether its command still runs. */
@@ -203,7 +218,10 @@ export interface SessionScreenProps {
   onTrustCheck?: () => void
   onTrustHide?: () => void
   onDecide?: (decision: 'once' | 'always' | 'reject', reason?: string) => void
-  onReply?: (answers: string[]) => void
+  /** The answers of every question, in their order; a plan's one answer comes the same way. */
+  onReply?: (answers: string[][]) => void
+  /** «Пропустить» under the agent's questions. */
+  onQuestionDismiss?: () => void
   /** The long-chat question's answer and how long it is kept (#1157). */
   onLongChatReply?: (answer: string, remember: LongChatRemember) => void
   onMcpSend?: (values: McpValues) => void
@@ -264,9 +282,11 @@ export interface SessionScreenProps {
 
 function DockView({
   dock,
+  dockId,
   disabled,
   onDecide,
   onReply,
+  onQuestionDismiss,
   onLongChatReply,
   onMcpSend,
   onMcpDecline,
@@ -276,8 +296,10 @@ function DockView({
 }: Pick<
   SessionScreenProps,
   | 'dock'
+  | 'dockId'
   | 'onDecide'
   | 'onReply'
+  | 'onQuestionDismiss'
   | 'onLongChatReply'
   | 'onMcpSend'
   | 'onMcpDecline'
@@ -290,7 +312,8 @@ function DockView({
     case 'permission':
       return <PermissionDock request={dock.request} disabled={disabled} onDecide={onDecide} />
     case 'question':
-      if (dock.plan) return <PlanDock disabled={disabled} onReply={onReply} />
+      if (dock.plan)
+        return <PlanDock disabled={disabled} onReply={(answers) => onReply?.([answers])} />
       if (dock.longChat && dock.questions[0])
         return (
           <LongChatDock
@@ -301,13 +324,12 @@ function DockView({
         )
       return (
         <QuestionDock
-          // A new question starts clean: the picks of the last one do not carry over.
-          key={dock.index}
+          {...(dockId === undefined ? {} : { id: dockId })}
           questions={dock.questions}
-          index={dock.index}
+          {...(dock.index === undefined ? {} : { index: dock.index })}
           disabled={disabled}
           onReply={onReply}
-          onNext={onReply}
+          {...(onQuestionDismiss ? { onDismiss: onQuestionDismiss } : {})}
         />
       )
     case 'mcp':
@@ -331,6 +353,9 @@ function DockView({
       )
   }
 }
+
+/** Where the list tells of a pull itself (iOS), or nothing is pulled. */
+const PlainArea: PullArea = ({ style, children }) => <View style={style}>{children}</View>
 
 /** The session on a phone: the view switcher over one panel, the docks and the composer. */
 export function SessionScreen(p: SessionScreenProps) {
@@ -384,6 +409,21 @@ export function SessionScreen(p: SessionScreenProps) {
   useEffect(() => {
     settle.current()
   }, [earlier])
+  // A pull is answered at once; the chat's own asking is said only when it lasts.
+  const [asked, setAsked] = useState(false)
+  const updating = useLasting((p.updating ?? false) || asked, asked ? 0 : undefined)
+  const { onUpdate } = p
+  const pull = useEndPull(
+    onUpdate && !asked
+      ? () => {
+          setAsked(true)
+          const done = () => setAsked(false)
+          void onUpdate().then(done, done)
+        }
+      : undefined,
+  )
+  const Area = p.pullArea ?? PlainArea
+  const updatingHeight = useUpdatingHeight()
   const top = useNearTop(p.loadingEarlier ? undefined : p.onEarlier)
   const lastItem = p.items.at(-1)
   const moment = p.lastMoment ? momentPlace(lastItem) : null
@@ -493,124 +533,141 @@ export function SessionScreen(p: SessionScreenProps) {
   const chat = () => {
     return (
       <View style={{ flex: 1 }}>
-        <View style={{ flex: 1 }}>
-          <Animated.ScrollView
-            ref={follow.ref}
-            style={{ flex: 1 }}
-            contentContainerStyle={{ padding: t.space(4), gap: t.space(4) }}
-            // Dragging the conversation puts the keyboard away (#935); a tap on a button in it
-            // still acts at once. In a browser any scroll counts as a drag — the view following
-            // the opened composer would take the focus out of it (#1072): there, never.
-            keyboardDismissMode={Platform.OS === 'web' ? 'none' : 'on-drag'}
-            keyboardShouldPersistTaps="handled"
-            // Every frame: a helper card's head follows the scroll without lagging (#1057).
-            scrollEventThrottle={16}
-            // The offset drives a helper card's sticky head on the native side (#1057); the
-            // handlers still read the scroll as they did.
-            onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
-              useNativeDriver: NATIVE_DRIVER,
-              listener: (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-                follow.onScroll(e)
-                top.onScroll(e)
-              },
-            })}
-            // The scroll's last place, which a throttled event may have left out.
-            onScrollEndDrag={(e) => scrollY.setValue(e.nativeEvent.contentOffset.y)}
-            onMomentumScrollEnd={(e) => scrollY.setValue(e.nativeEvent.contentOffset.y)}
-            onScrollBeginDrag={() => {
-              follow.onScrollBeginDrag()
-              top.onScrollBeginDrag()
-            }}
-            onContentSizeChange={(width, height) => {
-              follow.onContentSizeChange(width, height)
-              setLaidOut((n) => n + 1)
-            }}
-            onLayout={follow.onLayout}
-            // An earlier page lands above: the message being read stays where it was (#766).
-            maintainVisibleContentPosition={{ minIndexForVisible: 1 }}
-          >
-            {p.onEarlier && (
-              <Button
-                size="sm"
-                variant="ghost"
-                leadingIcon="history"
-                loading={p.loadingEarlier ?? false}
-                onPress={p.onEarlier}
+        <View style={{ flex: 1, overflow: 'hidden' }}>
+          <Area style={{ flex: 1 }} active={!!onUpdate && !asked} onPull={pull.onAreaPull}>
+            <Animated.View style={{ flex: 1, transform: [{ translateY: pull.shift }] }}>
+              <Animated.ScrollView
+                ref={follow.ref}
+                style={{ flex: 1 }}
+                contentContainerStyle={{ padding: t.space(4), gap: t.space(4) }}
+                // Dragging the conversation puts the keyboard away (#935); a tap on a button in it
+                // still acts at once. In a browser any scroll counts as a drag — the view following
+                // the opened composer would take the focus out of it (#1072): there, never.
+                keyboardDismissMode={Platform.OS === 'web' ? 'none' : 'on-drag'}
+                keyboardShouldPersistTaps="handled"
+                // Every frame: a helper card's head follows the scroll without lagging (#1057).
+                scrollEventThrottle={16}
+                // The offset drives a helper card's sticky head on the native side (#1057); the
+                // handlers still read the scroll as they did.
+                onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
+                  useNativeDriver: NATIVE_DRIVER,
+                  listener: (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+                    follow.onScroll(e)
+                    pull.onScroll(e)
+                    top.onScroll(e)
+                  },
+                })}
+                // The scroll's last place, which a throttled event may have left out.
+                onScrollEndDrag={(e) => {
+                  scrollY.setValue(e.nativeEvent.contentOffset.y)
+                  pull.onScrollEndDrag(e)
+                }}
+                // A chat shorter than its window is pulled too (iOS).
+                alwaysBounceVertical
+                onMomentumScrollEnd={(e) => scrollY.setValue(e.nativeEvent.contentOffset.y)}
+                onScrollBeginDrag={() => {
+                  follow.onScrollBeginDrag()
+                  pull.onScrollBeginDrag()
+                  top.onScrollBeginDrag()
+                }}
+                onContentSizeChange={(width, height) => {
+                  follow.onContentSizeChange(
+                    width,
+                    height,
+                    updating ? updatingHeight + t.space(4) : 0,
+                  )
+                  setLaidOut((n) => n + 1)
+                }}
+                onLayout={follow.onLayout}
+                // An earlier page lands above: the message being read stays where it was (#766).
+                maintainVisibleContentPosition={{ minIndexForVisible: 1 }}
               >
-                {tr('buffcode.older')}
-              </Button>
-            )}
-            {!p.onEarlier && p.head}
-            <StickyScroll.Provider value={sticky}>
-              <OwnChange.Provider value={follow.own}>
-                {/* Every row sits in a View of its own, so the row a found message is shown by is
-                  not re-created when it is found — what was opened in it stays open (C5-07). */}
-                {p.items.map((item, i) => (
-                  <View
-                    key={item.id}
-                    {...(i === focusAt
-                      ? {
-                          onLayout: (e: LayoutChangeEvent) => {
-                            if (placed.current) return
-                            placed.current = true
-                            mark.setValue(1)
-                            // The reader already took the list in hand while pages were read
-                            // (C4-04): the place is theirs. The mark stays on the row, so coming
-                            // to it they see what was found.
-                            // …and the strip offers the way to it (C7-05): said in words, for a
-                            // screen reader too, not by colour alone.
-                            if (follow.inHand()) return setFoundAt(e.nativeEvent.layout.y)
-                            follow.goTo(e.nativeEvent.layout.y)
-                            Animated.timing(mark, {
-                              toValue: 0,
-                              duration: 1800,
-                              delay: 600,
-                              useNativeDriver: NATIVE_DRIVER,
-                            }).start()
-                          },
-                        }
-                      : {})}
+                {p.onEarlier && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    leadingIcon="history"
+                    loading={p.loadingEarlier ?? false}
+                    onPress={p.onEarlier}
                   >
-                    {i === focusAt && (
-                      <Animated.View
-                        pointerEvents="none"
-                        style={{
-                          position: 'absolute',
-                          top: -t.space(2),
-                          right: -t.space(2),
-                          bottom: -t.space(2),
-                          left: -t.space(2),
-                          borderRadius: t.radius.md,
-                          backgroundColor: t.colors.brandSoft,
-                          opacity: mark,
-                        }}
-                      />
-                    )}
-                    {part(item)}
-                  </View>
-                ))}
-                {moment === 'under' && <LastMoment words={p.lastMoment!} />}
-                {/* Under the turn, where the reading of a stopped answer ends — not over it. */}
-                {retried && (
-                  <View style={{ alignItems: 'flex-start', gap: t.space(2) }}>
-                    {retried.kind === 'activity' && retried.reason && (
-                      <Text variant="caption" tone="muted">
-                        {retried.reason}
-                      </Text>
-                    )}
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      leadingIcon="refreshCw"
-                      onPress={() => (follow.sent(), p.onRetry?.(retried.id))}
-                    >
-                      {tr('common.retry')}
-                    </Button>
-                  </View>
+                    {tr('buffcode.older')}
+                  </Button>
                 )}
-              </OwnChange.Provider>
-            </StickyScroll.Provider>
-          </Animated.ScrollView>
+                {!p.onEarlier && p.head}
+                <StickyScroll.Provider value={sticky}>
+                  <OwnChange.Provider value={follow.own}>
+                    {/* Every row sits in a View of its own, so the row a found message is shown by is
+                  not re-created when it is found — what was opened in it stays open (C5-07). */}
+                    {p.items.map((item, i) => (
+                      <View
+                        key={item.id}
+                        {...(i === focusAt
+                          ? {
+                              onLayout: (e: LayoutChangeEvent) => {
+                                if (placed.current) return
+                                placed.current = true
+                                mark.setValue(1)
+                                // The reader already took the list in hand while pages were read
+                                // (C4-04): the place is theirs. The mark stays on the row, so coming
+                                // to it they see what was found.
+                                // …and the strip offers the way to it (C7-05): said in words, for a
+                                // screen reader too, not by colour alone.
+                                if (follow.inHand()) return setFoundAt(e.nativeEvent.layout.y)
+                                follow.goTo(e.nativeEvent.layout.y)
+                                Animated.timing(mark, {
+                                  toValue: 0,
+                                  duration: 1800,
+                                  delay: 600,
+                                  useNativeDriver: NATIVE_DRIVER,
+                                }).start()
+                              },
+                            }
+                          : {})}
+                      >
+                        {i === focusAt && (
+                          <Animated.View
+                            pointerEvents="none"
+                            style={{
+                              position: 'absolute',
+                              top: -t.space(2),
+                              right: -t.space(2),
+                              bottom: -t.space(2),
+                              left: -t.space(2),
+                              borderRadius: t.radius.md,
+                              backgroundColor: t.colors.brandSoft,
+                              opacity: mark,
+                            }}
+                          />
+                        )}
+                        {part(item)}
+                      </View>
+                    ))}
+                    {moment === 'under' && <LastMoment words={p.lastMoment!} />}
+                    {/* Under the turn, where the reading of a stopped answer ends — not over it. */}
+                    {retried && (
+                      <View style={{ alignItems: 'flex-start', gap: t.space(2) }}>
+                        {retried.kind === 'activity' && retried.reason && (
+                          <Text variant="caption" tone="muted">
+                            {retried.reason}
+                          </Text>
+                        )}
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          leadingIcon="refreshCw"
+                          onPress={() => (follow.sent(), p.onRetry?.(retried.id))}
+                        >
+                          {tr('common.retry')}
+                        </Button>
+                      </View>
+                    )}
+                  </OwnChange.Provider>
+                </StickyScroll.Provider>
+                {updating && <UpdatingLine />}
+              </Animated.ScrollView>
+            </Animated.View>
+          </Area>
+          {onUpdate && <PullHint progress={pull.progress} armed={pull.armed} />}
           {foundAt !== null ? (
             <JumpToLatest
               found
@@ -626,7 +683,9 @@ export function SessionScreen(p: SessionScreenProps) {
               }}
             />
           ) : (
-            !follow.atEnd && <JumpToLatest fresh={follow.fresh} onPress={follow.toEnd} />
+            !follow.atEnd && (
+              <JumpToLatest fresh={follow.fresh} updating={updating} onPress={follow.toEnd} />
+            )
           )}
         </View>
         {p.trust && p.trust.length > 0 && (
@@ -659,18 +718,22 @@ export function SessionScreen(p: SessionScreenProps) {
           />
         )}
         {/* A helper's chat is only read, yet what the helper waits for is answered here too (#1018). */}
-        <DockView
-          dock={p.dock}
-          disabled={!live}
-          onDecide={p.onDecide}
-          onReply={p.onReply}
-          {...(p.onLongChatReply ? { onLongChatReply: p.onLongChatReply } : {})}
-          onMcpSend={p.onMcpSend}
-          onMcpOpen={p.onMcpOpen}
-          onMcpDecline={p.onMcpDecline}
-          onWebSearch={p.onWebSearch}
-          onWebSearchOff={p.onWebSearchOff}
-        />
+        <DockSending.Provider key={p.dockId} value={p.dockSending ?? false}>
+          <DockView
+            dock={p.dock}
+            {...(p.dockId === undefined ? {} : { dockId: p.dockId })}
+            disabled={!live}
+            onDecide={p.onDecide}
+            onReply={p.onReply}
+            {...(p.onQuestionDismiss ? { onQuestionDismiss: p.onQuestionDismiss } : {})}
+            {...(p.onLongChatReply ? { onLongChatReply: p.onLongChatReply } : {})}
+            onMcpSend={p.onMcpSend}
+            onMcpOpen={p.onMcpOpen}
+            onMcpDecline={p.onMcpDecline}
+            onWebSearch={p.onWebSearch}
+            onWebSearchOff={p.onWebSearchOff}
+          />
+        </DockSending.Provider>
         {p.slashQuery !== undefined && (
           <SlashSuggestions
             commands={p.commands ?? []}
@@ -695,7 +758,7 @@ export function SessionScreen(p: SessionScreenProps) {
           ) : p.dock ? (
             // A dock waits for the person: the chat input would compete with it. While they type
             // into the dock the note gives its room to it (#935).
-            keyboard ? null : (
+            keyboard || p.dockSending ? null : (
               <WaitingAboveNote />
             )
           ) : (
@@ -789,6 +852,7 @@ export function SessionScreen(p: SessionScreenProps) {
       install={p.install}
       status={p.status}
       title={p.session.title}
+      mark={p.session.icon && <ChatIconGlyph icon={p.session.icon} size={18} />}
       // #1066: the chat's place is read over it on every client — its project, then the machine.
       // A chat outside projects (the host gives no project name) names the machine alone.
       subtitle={p.project.name ? `${p.project.name} · ${p.install.name}` : p.install.name}

@@ -3,6 +3,8 @@
 import {
   SquarePen,
   Pin,
+  PinOff,
+  SmilePlus,
   PanelLeftClose,
   GalleryVerticalEnd,
   CircleUser,
@@ -193,6 +195,8 @@ export const storyIcons: IconSet = {
   wrench: Wrench,
   squarePen: SquarePen,
   pin: Pin,
+  pinOff: PinOff,
+  smilePlus: SmilePlus,
   panelLeftClose: PanelLeftClose,
   galleryVerticalEnd: GalleryVerticalEnd,
   circleUser: CircleUser,

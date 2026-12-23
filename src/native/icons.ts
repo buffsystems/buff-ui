@@ -79,6 +79,8 @@ export const ICON_NAMES = [
   'pause',
   'pencil',
   'pin',
+  'pinOff',
+  'smilePlus',
   'play',
   'plug',
   'plus',

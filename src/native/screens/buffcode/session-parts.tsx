@@ -1,6 +1,7 @@
 /** @jsxRuntime automatic */
 import { Pressable, View } from 'react-native'
 import { Icon } from '../../Icon.tsx'
+import { Spinner } from '../../Spinner.tsx'
 import { Text } from '../../Text.tsx'
 import { useT, useTheme } from '../../theme.tsx'
 
@@ -12,11 +13,14 @@ import { useT, useTheme } from '../../theme.tsx'
 export function JumpToLatest({
   fresh = false,
   found = false,
+  updating = false,
   onPress,
 }: {
   fresh?: boolean
   /** The button leads to a found message the view was not taken to, not to the chat's end. */
   found?: boolean
+  /** The latest messages are being asked for (#1242): said here to a reader further up. */
+  updating?: boolean
   onPress?: () => void
 }) {
   const label = found ? 'buffcode.toFound' : fresh ? 'buffcode.toLatestFresh' : 'buffcode.toLatest'
@@ -42,8 +46,11 @@ export function JumpToLatest({
         // 40 + 2×4 = 48: the touch target.
         hitSlop={4}
         style={({ pressed }) => ({
-          width: size,
+          minWidth: size,
           height: size,
+          flexDirection: 'row',
+          gap: theme.space(2),
+          paddingHorizontal: updating ? theme.space(3) : 0,
           borderRadius: size / 2,
           alignItems: 'center',
           justifyContent: 'center',
@@ -57,6 +64,7 @@ export function JumpToLatest({
           elevation: 3,
         })}
       >
+        {updating && <Spinner />}
         <Icon
           name={found ? 'search' : 'arrowDown'}
           size={18}

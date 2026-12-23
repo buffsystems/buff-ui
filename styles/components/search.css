@@ -116,10 +116,13 @@
     color: var(--accent-foreground);
     box-shadow: inset 2px 0 0 var(--primary);
   }
+  /* One width for every mark, so the titles stand in line — also of a chat with no icon (#1241). */
   .ui-search__icon {
     display: inline-flex;
     flex: none;
     align-items: center;
+    justify-content: center;
+    width: 1.125rem;
     height: 1.25rem;
     color: var(--muted-foreground);
   }

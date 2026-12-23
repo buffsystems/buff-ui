@@ -1,6 +1,7 @@
 // The agent's work in words (#969, plan §2.2–2.4). Pure: the dictionary is passed in — a
 // client's own translator that knows the shared keys, or chatWords() of dictionary.ts.
 import { sizeLabel } from '../download.ts'
+import { isOneWindowsPath, pathName } from '../paths.ts'
 import { pluralForm } from './plural.ts'
 import type { Locale, Translate, Vars } from './dictionary.ts'
 import type { Step, StepGroup, Turn } from './turns.ts'
@@ -39,9 +40,8 @@ export function plural<K extends string>(
 const TARGET_MAX = 40
 /** A target short enough for one line: a path by its last name, anything else cut. */
 function brief(target: string): string {
-  const name = /^[~./\w-]*\/[^\s]*$/.test(target)
-    ? (target.split('/').filter(Boolean).at(-1) ?? target)
-    : target
+  const path = /^[~./\w-]*\/[^\s]*$/.test(target) || isOneWindowsPath(target)
+  const name = path ? pathName(target) : target
   return name.length > TARGET_MAX ? `${name.slice(0, TARGET_MAX - 1)}…` : name
 }
 

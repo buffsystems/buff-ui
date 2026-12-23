@@ -153,6 +153,17 @@ describe('searchGroups', () => {
     expect(searchCount([first, grown])).toBe(28)
   })
 
+  it('a chat’s own icon stands in its rows, found by its name or by what was said (#1241)', () => {
+    const icon = { type: 'emoji', emoji: '🔥' } as const
+    const marked = chats.map((c) => (c.id === 'a' ? { ...c, icon } : c))
+    const rows = (query: string, hits: SearchHit[] = []) =>
+      searchGroups({ query, chats: marked, projects: [], hits }).flatMap((g) => g.rows)
+    expect(rows('меню кафе')[0]).toMatchObject({ kind: 'chat', id: 'a', icon })
+    const hit = { chat: 'a', message: 'm', title: 'Меню кафе', role: 'user', time: 1 } as const
+    const found = { ...hit, before: '', match: 'суп', after: '', more: 0 }
+    expect(rows('суп', [found])[0]).toMatchObject({ kind: 'message', chat: 'a', icon })
+  })
+
   it('nothing matches — no group', () => {
     expect(searchGroups({ query: 'zzz', chats, projects, actions })).toEqual([])
   })

@@ -5,6 +5,7 @@ import { IconButton } from './Button.tsx'
 import { useFollowEnd } from './follow-end.ts'
 import { Icon } from './Icon.tsx'
 import type { IconName } from './icons.ts'
+import './strings/sidebar.ts'
 import { Text } from './Text.tsx'
 import { useT, useTheme } from './theme.tsx'
 import { column, useWide } from './wide.ts'
@@ -86,16 +87,22 @@ export function Screen({
   )
 }
 
-/** The top bar: back, a title (with an optional subtitle), actions on the right. */
+/** The top bar: the menu, back, a title (with an optional subtitle), actions on the right. */
 export function TopBar({
   title,
   subtitle,
+  onMenu,
   onBack,
   actions,
   leading,
+  mark,
 }: {
   title: string
+  /** Before the title: a chat's own icon (#1241). */
+  mark?: ReactNode
   subtitle?: string
+  /** Opens the sidebar: its button stands first, before «back» (#1247). */
+  onMenu?: () => void
   onBack?: () => void
   actions?: ReactNode
   /** Replaces the back button: an install switcher, an avatar. */
@@ -116,12 +123,27 @@ export function TopBar({
         backgroundColor: theme.colors.background,
       }}
     >
-      {leading ??
-        (onBack && <IconButton icon="arrowLeft" label={t('common.back')} onPress={onBack} />)}
-      <View style={{ flex: 1, paddingHorizontal: leading || onBack ? 0 : theme.space(2) }}>
-        <Text variant="heading" numberOfLines={1} accessibilityRole="header">
-          {title}
-        </Text>
+      {(onMenu || onBack || leading) && (
+        <View style={{ flexDirection: 'row' }}>
+          {onMenu && <IconButton icon="menu" label={t('sidebar.open')} onPress={onMenu} />}
+          {leading ??
+            (onBack && <IconButton icon="arrowLeft" label={t('common.back')} onPress={onBack} />)}
+        </View>
+      )}
+      <View
+        style={{ flex: 1, paddingHorizontal: onMenu || leading || onBack ? 0 : theme.space(2) }}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space(2) }}>
+          {mark}
+          <Text
+            variant="heading"
+            numberOfLines={1}
+            accessibilityRole="header"
+            style={{ flexShrink: 1 }}
+          >
+            {title}
+          </Text>
+        </View>
         {subtitle && (
           <Text variant="caption" tone="muted" numberOfLines={1}>
             {subtitle}

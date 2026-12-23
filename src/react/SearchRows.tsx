@@ -12,6 +12,7 @@ import {
   type SearchWords,
 } from '../shared/search/index.ts'
 import type { Locale } from '../shared/locale.ts'
+import { ChatIconGlyph } from './ChatIcon.tsx'
 import { Skeleton } from './Skeleton.tsx'
 import { Spinner } from './Spinner.tsx'
 
@@ -77,7 +78,11 @@ function RowBody({
   return (
     <>
       <span className="ui-search__icon">
-        <Icon aria-hidden />
+        {row.kind !== 'project' && row.icon ? (
+          <ChatIconGlyph icon={row.icon} />
+        ) : (
+          <Icon aria-hidden />
+        )}
       </span>
       <span className="ui-search__text">
         <span className="ui-search__head">

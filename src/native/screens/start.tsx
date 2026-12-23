@@ -21,6 +21,7 @@ import { Text } from '../Text.tsx'
 import { useT, useTheme } from '../theme.tsx'
 import { ChatComposer, type ChatChoice } from './buffcode/chat-composer.tsx'
 import { AttentionRow, installIcon } from './home.tsx'
+import { MutedMark } from './notifications/mute.tsx'
 import { statusLabel, statusTone } from './status.tsx'
 import { TopBarBell } from '../NotificationsBell.tsx'
 import { useDrawerSwipe } from '../drawer-swipe.ts'
@@ -209,6 +210,7 @@ function PlaceRow({ install, onPress }: { install: Install; onPress?: () => void
       subtitle={[lower(statusLabel(t, install.status)), ...waiting].join(' · ')}
       trailing={
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <MutedMark muted={install.muted} />
           {install.attention > 0 && <Badge tone="info">{install.attention}</Badge>}
           <StatusDot tone={statusTone(install.status)} pulse={live} />
         </View>

@@ -29,6 +29,7 @@ export function PermissionDock({
       icon="alertTriangle"
       title={t('buffcode.permissionTitle')}
       badge={request.subagent ? t('buffcode.subagent') : undefined}
+      summary={request.title}
       warning
       footer={
         <>

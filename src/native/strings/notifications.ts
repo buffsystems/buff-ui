@@ -11,6 +11,34 @@ export const S = defineStrings({
     en: 'Events of your installs and Buff Code will appear here.',
   },
   'notif.noUnread': { ru: 'Непрочитанных нет', en: 'Nothing unread' },
+  // #1243: a chat's, a project's or a computer's notifications turned off on this phone.
+  'notif.on': { ru: 'Включены', en: 'On' },
+  'notif.off': { ru: 'Выключены', en: 'Off' },
+  'notif.offForProject': {
+    ru: 'Выключены для проекта «{name}»',
+    en: 'Off for the project “{name}”',
+  },
+  'notif.offForOther': { ru: 'Выключены для «{name}»', en: 'Off for “{name}”' },
+  'notif.offUntil': { ru: '{off} до {until}', en: '{off} until {until}' },
+  'notif.turnOn': { ru: 'Включить', en: 'Turn on' },
+  'notif.turnOff': { ru: 'Выключить', en: 'Turn off' },
+  'notif.changeTerm': { ru: 'Изменить срок', en: 'Change for how long' },
+  'notif.forHour': { ru: 'На час', en: 'For an hour' },
+  'notif.tillMorning': { ru: 'До {morning}', en: 'Until {morning}' },
+  'notif.always': { ru: 'Пока не включу', en: 'Until I turn them on' },
+  'notif.muteHint': {
+    ru: 'Только на этом телефоне. Не придёт ничего, даже вопросы и запросы разрешений.',
+    en: 'On this phone only. Nothing will come, not even questions and permission requests.',
+  },
+  'notif.onInProject': {
+    ru: 'Включить их можно в меню проекта.',
+    en: 'Turn them on in the project’s menu.',
+  },
+  'notif.onInMachine': {
+    ru: 'Включить их можно в настройках: меню → «Настройки».',
+    en: 'Turn them on in the settings: menu → “Settings”.',
+  },
+  'notif.mutedMark': { ru: 'уведомления выключены', en: 'notifications off' },
   'notif.settings': { ru: 'Настройки уведомлений', en: 'Notification settings' },
   'notif.types': { ru: 'Типы уведомлений', en: 'Notification types' },
   'notif.typesHint': {

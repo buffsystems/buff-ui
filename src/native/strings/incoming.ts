@@ -35,5 +35,7 @@ export const S = defineStrings({
     en: 'Open a chat — it gets attached',
   },
   'incoming.choose': { ru: 'Выбрать, куда отправить', en: 'Choose where to send' },
+  // #1234: something from another app is held over the chat.
+  'incoming.drop': { ru: 'Отпустите, чтобы прикрепить', en: 'Drop to attach' },
   'incoming.cancel': { ru: 'Не отправлять', en: 'Do not send' },
 })

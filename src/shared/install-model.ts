@@ -67,6 +67,8 @@ export interface Install {
   cloud?: boolean
   /** A cloud machine in its reading period: sessions and files open, the models are off. */
   reading?: boolean
+  /** Its notifications are off on this phone (#1243). */
+  muted?: boolean
 }
 
 /** A pair's daily traffic (#909): bytes of the limit; `resets` — the local time it starts over. */

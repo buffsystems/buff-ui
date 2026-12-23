@@ -1,6 +1,14 @@
 import { useEffect, useRef } from 'react'
 import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native'
 
+/** Within a screen of a list's end: time to draw or ask for more of it. */
+export const nearEnd = ({
+  contentOffset,
+  layoutMeasurement,
+  contentSize,
+}: Pick<NativeScrollEvent, 'contentOffset' | 'layoutMeasurement' | 'contentSize'>): boolean =>
+  contentSize.height - contentOffset.y - layoutMeasurement.height < layoutMeasurement.height
+
 /**
  * A chat's history loads further back as the reader comes within about a screen of its top
  * (#766). Only after the reader's own drag: the screen opening and laying out is not a request.

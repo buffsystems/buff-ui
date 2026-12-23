@@ -14,7 +14,8 @@ import { Row, RowGroup } from '../../Row.tsx'
 import { Screen } from '../../Screen.tsx'
 import { Spinner } from '../../Spinner.tsx'
 import { Text } from '../../Text.tsx'
-import { useLocale, useTheme } from '../../theme.tsx'
+import { useLocale, useT, useTheme } from '../../theme.tsx'
+import '../../strings/sidebar.ts'
 import { column, useWide } from '../../wide.ts'
 import {
   groupTitle,
@@ -29,6 +30,8 @@ import {
   type SearchWords,
 } from '../../../shared/search/index.ts'
 import type { Locale } from '../../../shared/locale.ts'
+import type { ChatIcon } from '../../../shared/sidebar/menu.ts'
+import { ChatIconGlyph } from '../../ChatIcon.tsx'
 import { Eyebrow, Gutter } from './shell.tsx'
 
 const KIND_ICON: Record<SearchRow['kind'], IconName> = {
@@ -37,6 +40,18 @@ const KIND_ICON: Record<SearchRow['kind'], IconName> = {
   project: 'folder',
   message: 'textSearch',
 }
+
+/** The person's own icon (#1241) in the icon's place; «no icon» keeps the place empty. */
+const ownIcon = (icon: ChatIcon | undefined) =>
+  icon
+    ? {
+        leading: (
+          <View style={{ width: 20, minHeight: 20, alignItems: 'center' }}>
+            <ChatIconGlyph icon={icon} />
+          </View>
+        ),
+      }
+    : {}
 
 function FoundRow({
   row,
@@ -84,6 +99,7 @@ function FoundRow({
     return (
       <Row
         icon={KIND_ICON.chat}
+        {...ownIcon(row.icon)}
         title={title}
         {...(row.title.length ? { titleMarked: row.title } : {})}
         lines={2}
@@ -107,6 +123,7 @@ function FoundRow({
   return (
     <Row
       icon={KIND_ICON.message}
+      {...ownIcon(row.icon)}
       top
       title={title}
       lines={2}
@@ -199,17 +216,20 @@ function Notice({ words }: { words: SearchWords }) {
 export function ChatSearchScreen({
   search,
   onPick,
+  onMenu,
   onBack,
   now,
 }: {
   /** The search itself: `useChatSearch` of the same package. */
   search: ChatSearch
   onPick?: (row: SearchRow) => void
+  onMenu?: () => void
   onBack?: () => void
   /** The moment the rows' days are counted from. */
   now?: number
 }) {
   const theme = useTheme()
+  const t = useT()
   const locale = useLocale()
   const words = searchWords(locale)
   const { wide } = useWide()
@@ -233,7 +253,10 @@ export function ChatSearchScreen({
             ...column(wide),
           }}
         >
-          <IconButton icon="arrowLeft" label={words.back} onPress={onBack} />
+          <View style={{ flexDirection: 'row' }}>
+            {onMenu && <IconButton icon="menu" label={t('sidebar.open')} onPress={onMenu} />}
+            <IconButton icon="arrowLeft" label={words.back} onPress={onBack} />
+          </View>
           <View style={{ flex: 1 }}>
             <Input
               icon="search"

@@ -21,6 +21,7 @@ export function WorkflowRunScreen({
   status,
   run,
   answer = '',
+  onMenu,
   onBack,
   onStop,
   onResume,
@@ -34,6 +35,7 @@ export function WorkflowRunScreen({
   status: InstallStatus
   run: WorkflowRun
   answer?: string
+  onMenu?: () => void
   onBack?: () => void
   onStop?: () => void
   onResume?: () => void
@@ -52,6 +54,7 @@ export function WorkflowRunScreen({
       status={status}
       title={run.label}
       subtitle={t('buffcode.runView')}
+      onMenu={onMenu}
       onBack={onBack}
       onRepair={onRepair}
     >

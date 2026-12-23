@@ -13,12 +13,15 @@ import { View } from 'react-native'
 import type { IconName } from '../../icons.ts'
 import type { Install, InstallStatus } from '../../model.ts'
 import { Row, RowGroup } from '../../Row.tsx'
-import { useT, useTheme } from '../../theme.tsx'
-import { Eyebrow, Gutter, MachineShell } from './shell.tsx'
+import { useLocale, useT, useTheme } from '../../theme.tsx'
+import { improveWords } from '../../../shared/improve-words.ts'
+import { NoticesRow, type MuteView } from '../notifications/mute.tsx'
+import { Eyebrow, Gutter, isLive, MachineShell } from './shell.tsx'
 
-export type MachinePage = 'memory' | 'connections' | 'plugins' | 'import' | 'setup' | 'claude'
+export type MachinePage =
+  'memory' | 'connections' | 'plugins' | 'import' | 'setup' | 'claude' | 'improve'
 
-const PAGES: Record<MachinePage, { icon: IconName; key: string }> = {
+const PAGES: Record<MachinePage, { icon: IconName; key?: string }> = {
   memory: { icon: 'star', key: 'memory.title' },
   connections: { icon: 'link', key: 'conn.title' },
   plugins: { icon: 'sparkles', key: 'plugins.title' },
@@ -26,6 +29,8 @@ const PAGES: Record<MachinePage, { icon: IconName; key: string }> = {
   setup: { icon: 'plug', key: 'buffcode.setupGroup' },
   // Shown only while Claude Code is installed on the computer: the host lists the page then.
   claude: { icon: 'terminal', key: 'claude.title' },
+  // #1237: named by the words of handing chats over, one set for every client.
+  improve: { icon: 'brain' },
 }
 
 export function MachineSettingsScreen({
@@ -35,6 +40,8 @@ export function MachineSettingsScreen({
   onOpen,
   onApp,
   onSuggest,
+  mute = null,
+  onNotices,
   onMenu,
 }: {
   install: Install
@@ -46,9 +53,17 @@ export function MachineSettingsScreen({
   onApp?: () => void
   /** A letter with feedback or a suggestion (#1214): here too, a level above the app's settings. */
   onSuggest?: () => void
+  /** The computer's notifications on this phone (#1243); null — they are on. */
+  mute?: MuteView | null
+  onNotices?: () => void
   onMenu?: () => void
 }) {
   const t = useT()
+  const improve = improveWords(useLocale())('action')
+  const title = (page: MachinePage) => {
+    const { key } = PAGES[page]
+    return key ? t(key) : improve
+  }
   const theme = useTheme()
   return (
     <MachineShell install={install} status={status} title={t('sidebar.settings')} onMenu={onMenu}>
@@ -60,11 +75,19 @@ export function MachineSettingsScreen({
               <Row
                 key={page}
                 icon={PAGES[page].icon}
-                title={t(PAGES[page].key)}
+                title={title(page)}
                 chevron
                 onPress={() => onOpen?.(page)}
               />
             ))}
+            {onNotices ? (
+              <NoticesRow
+                target="machine"
+                mute={mute}
+                disabled={!isLive(status)}
+                onPress={onNotices}
+              />
+            ) : null}
           </RowGroup>
           <Eyebrow>{t('machine.app')}</Eyebrow>
           <RowGroup>

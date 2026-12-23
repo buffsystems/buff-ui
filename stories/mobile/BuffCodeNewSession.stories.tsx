@@ -79,7 +79,13 @@ const onCloud: ChatChoice = {
   works: ['work', 'plan', 'setup'],
   onWork: nothing,
 }
-const page = { onBack: nothing, onPrompt: nothing, onAttach: nothing, onStart: nothing }
+const page = {
+  onMenu: nothing,
+  onBack: nothing,
+  onPrompt: nothing,
+  onAttach: nothing,
+  onStart: nothing,
+}
 
 /** Спаренный с Buff Code: проект выбран, модель — последняя в нём. */
 export const Computer: Story = {

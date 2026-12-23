@@ -5,6 +5,8 @@
   draw the groups.
 */
 
+import type { ChatIcon } from '../sidebar/chat-icon.ts'
+
 /** A piece of a row's text; `strong` — the found part. */
 export interface Mark {
   text: string
@@ -19,6 +21,8 @@ export interface SearchChat {
   projectId?: string | null
   project?: string
   updated: number
+  /** The person's own icon (#1241), drawn in place of the row's. */
+  icon?: ChatIcon
 }
 
 export interface SearchProject {
@@ -68,6 +72,7 @@ export type SearchRow =
       title: Mark[]
       place: string
       time: number
+      icon?: ChatIcon
     }
   | { kind: 'project'; key: string; id: string; title: Mark[] }
   | {
@@ -83,6 +88,7 @@ export type SearchRow =
       role: 'user' | 'assistant'
       snippet: Mark[]
       more: number
+      icon?: ChatIcon
     }
 
 /** `start` — what is offered before typing (no heading); the rest are headed groups. */
@@ -214,6 +220,7 @@ export function searchGroups(input: SearchInput): SearchGroup[] {
     title: leadToMatch(markWords(c.title, terms)),
     place: c.project ?? '',
     time: c.updated,
+    ...(c.icon ? { icon: c.icon } : {}),
   })
   const project = (p: SearchProject): SearchRow => ({
     kind: 'project',
@@ -249,10 +256,12 @@ export function searchGroups(input: SearchInput): SearchGroup[] {
     ]
   const titled = ranked(newest, (c) => c.title, terms)
   const named = new Set(titled.map((c) => c.id))
+  const icons = new Map(input.chats.map((c) => [c.id, c.icon]))
   // A chat found by its title is not said twice.
   const messages = (input.hits ?? [])
     .filter((h) => !named.has(h.chat))
     .map((h): SearchRow => ({
+      ...(icons.get(h.chat) ? { icon: icons.get(h.chat) } : {}),
       kind: 'message',
       key: `message:${h.chat}:${h.message}`,
       id: h.message,

@@ -15,7 +15,7 @@
     .ui-helper[data-open] > section.__card (> button.__head (> .ui-dot + __icon + __text (> __agent + __title) + __chevron) + .__body) + (a|button).__more
     .ui-memory-chip > __icon + p.__text (> __label);   .ui-notice-row > __icon + p.__text
     .ui-turn-status.ui-turn-status--stopped|failed > .__row > __icon + p.__label + .__actions
-    form.ui-form-dock > .__body (> h2.__title + .__lead + fields) + .__footer (> p.__problem + buttons)
+    form.ui-form-dock > button.__fold + .__body (> h2.__title + .__lead + fields | skeletons + p.__sending) + .__footer? (> p.__problem + buttons)
     button.ui-scroll-end > svg + span.__dot
 */
 @layer components {
@@ -1525,6 +1525,7 @@
   }
 
   .ui-form-dock {
+    position: relative;
     display: flex;
     flex-direction: column;
     width: 100%;
@@ -1535,6 +1536,38 @@
     border-radius: 1.25rem;
     background-color: var(--card);
     box-shadow: 0 4px 16px -4px rgb(0 0 0 / 0.12);
+  }
+  .ui-form-dock__fold {
+    position: absolute;
+    top: 0.625rem;
+    right: 0.625rem;
+    z-index: 1;
+  }
+  .ui-form-dock__fold ~ .ui-form-dock__body > .ui-form-dock__title {
+    padding-right: var(--control-h);
+  }
+  .ui-form-dock--folded {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+  }
+  .ui-form-dock--folded > .ui-form-dock__title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ui-form-dock__arrow {
+    flex: none;
+    width: 1.125rem;
+    height: 1.125rem;
+    color: var(--muted-foreground);
   }
   .ui-form-dock__body {
     display: flex;
@@ -1554,6 +1587,15 @@
     font-size: 0.875rem;
     line-height: 1.375rem;
     color: var(--fg-2);
+  }
+  .ui-form-dock__sending {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.375rem;
+    color: var(--muted-foreground);
   }
   .ui-form-dock__footer {
     display: flex;

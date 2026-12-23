@@ -6,12 +6,15 @@ import '../strings/start.ts'
 import '../strings/sidebar.ts'
 import '../strings/project.ts'
 import { View } from 'react-native'
+import type { ChatIcon } from '../../shared/sidebar/menu.ts'
+import { ChatIconGlyph } from '../ChatIcon.tsx'
 import { Avatar, avatarColorOf } from '../Avatar.tsx'
 import { Button, IconButton } from '../Button.tsx'
 import { Card } from '../Card.tsx'
 import { Text } from '../Text.tsx'
 import { useT, useTheme } from '../theme.tsx'
 import { BackgroundCount } from './buffcode/background-tasks.tsx'
+import { UnreadCount } from './buffcode/unread-mark.tsx'
 import { DrawerRow, Heading, Note, SessionMark } from './sidebar-parts.tsx'
 
 /** A chat of the start drawer: where it runs (Buff or a computer) and how to open it. */
@@ -28,7 +31,14 @@ export interface StartRecent {
   background?: boolean
   /** How many background tasks it holds (#1226). */
   backgroundTasks?: number
+  /** How many answers came since it was last looked at (#1233). */
+  unread?: number
+  /** Waits for the person: a permission, a question (#1232). */
   attention?: boolean
+  /** Pinned where it runs (#1241): over everything, in the order given. */
+  pinned?: boolean
+  /** The person's own icon (#1241). */
+  icon?: ChatIcon
 }
 
 /** A project of Buff (#1008): its page opens from the start drawer. */
@@ -76,12 +86,49 @@ export function StartDrawerPart({
 }) {
   const t = useT()
   const theme = useTheme()
+  const pinned = recents.filter((r) => r.pinned)
+  const row = (r: StartRecent) => (
+    <DrawerRow
+      key={`${r.installId}/${r.id}`}
+      label={r.title}
+      {...(r.icon && r.icon.type !== 'none'
+        ? {
+            leading: (
+              <View style={{ width: 20, alignItems: 'center' }}>
+                <ChatIconGlyph icon={r.icon} />
+              </View>
+            ),
+          }
+        : {})}
+      {...(r.unread ? { said: `${r.title}, ${t('sidebar.unread', { n: r.unread })}` } : {})}
+      caption={[
+        r.place,
+        r.when,
+        r.attention
+          ? t('buffcode.waitsYou')
+          : !r.running && r.background && t('buffcode.waitsBackground'),
+      ]
+        .filter(Boolean)
+        .join(' · ')}
+      trailing={
+        <>
+          <UnreadCount count={r.unread} />
+          <BackgroundCount count={r.backgroundTasks} />
+          <SessionMark session={r} />
+        </>
+      }
+      onPress={() => onSelectRecent?.(r.installId, r.projectId, r.id)}
+    />
+  )
   return (
     <>
       {onNewChat && <DrawerRow icon="plus" label={t('sidebar.newSession')} onPress={onNewChat} />}
       {onSearch && (
         <DrawerRow icon="search" label={t('buffcode.searchSessions')} onPress={onSearch} />
       )}
+      {/* #1241: the pinned first, as in every drawer — all of them, not a few. */}
+      {pinned.length > 0 && <Heading>{t('sidebar.pinned')}</Heading>}
+      {pinned.map(row)}
       {projects && (
         <>
           <Heading
@@ -128,22 +175,10 @@ export function StartDrawerPart({
       {/* Every chat of every place, in a project or outside (#1036): the drawer is the start
           screen's only list of chats; the projects above are the way to their pages (#1008). */}
       <Heading>{t('start.chats')}</Heading>
-      {recents.slice(0, SHOWN).map((r) => (
-        <DrawerRow
-          key={`${r.installId}/${r.id}`}
-          label={r.title}
-          caption={[r.place, r.when, !r.running && r.background && t('buffcode.waitsBackground')]
-            .filter(Boolean)
-            .join(' · ')}
-          trailing={
-            <>
-              <BackgroundCount count={r.backgroundTasks} />
-              <SessionMark session={r} />
-            </>
-          }
-          onPress={() => onSelectRecent?.(r.installId, r.projectId, r.id)}
-        />
-      ))}
+      {recents
+        .filter((r) => !r.pinned)
+        .slice(0, SHOWN)
+        .map(row)}
       {recents.length === 0 && signedIn && (
         <Note>{t(loading ? 'sidebar.loading' : 'sidebar.noSessions')}</Note>
       )}

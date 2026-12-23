@@ -1,0 +1,47 @@
+/*
+  The quiet offer to sign in (#1238), over the message box.
+    section.ui-sign-in-offer > .__mark + .__text (> .__title + .__note) + .__actions + .__close
+  Its width decides: beside the text there is room for the buttons, or they go under it.
+*/
+@layer components {
+  .ui-sign-in-offer {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.625rem 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    background-color: var(--card);
+    padding: 0.75rem 2.5rem 0.75rem 0.875rem;
+    color: var(--foreground);
+    text-align: start;
+  }
+  .ui-sign-in-offer__mark {
+    flex: none;
+  }
+  .ui-sign-in-offer__text {
+    flex: 1 1 15rem;
+    min-width: 0;
+  }
+  .ui-sign-in-offer__title {
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.25rem;
+  }
+  .ui-sign-in-offer__note {
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+    color: var(--muted-foreground);
+  }
+  .ui-sign-in-offer__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+  }
+  .ui-sign-in-offer__close {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.5rem;
+  }
+}

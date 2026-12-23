@@ -86,6 +86,7 @@ export function NewSessionScreen({
   setup: setupOnly = false,
   offers = [],
   starting = false,
+  onMenu,
   onBack,
   onPrompt,
   onPromptSelection,
@@ -107,6 +108,7 @@ export function NewSessionScreen({
   offers?: StarterOffer[] | null
   /** The chat is being started: the send waits. */
   starting?: boolean
+  onMenu?: () => void
   onBack?: () => void
   onPrompt?: (text: string) => void
   /** Where the caret stands in the box (#1146): the next attachment's mark goes there. */
@@ -156,6 +158,7 @@ export function NewSessionScreen({
       install={install}
       status={status}
       title={t(setup ? 'buffcode.newSetup' : 'buffcode.newSession')}
+      onMenu={onMenu}
       onBack={onBack}
       onRepair={onRepair}
       scroll={false}

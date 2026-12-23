@@ -182,7 +182,8 @@ export function ResultsScreen({
       install={install}
       status={status}
       title={t('sidebar.results')}
-      {...(openFile ? { onBack: onCloseFile } : { onMenu })}
+      onMenu={onMenu}
+      {...(openFile ? { onBack: onCloseFile } : {})}
       scroll={!openFile}
     >
       {openFile ? (

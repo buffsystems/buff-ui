@@ -69,6 +69,7 @@ export function McpDock({
     <DockFrame
       icon="plug"
       title={request.server}
+      {...(request.message ? { summary: request.message } : {})}
       footer={
         <>
           <Button size="sm" variant="ghost" disabled={disabled} onPress={onDecline}>

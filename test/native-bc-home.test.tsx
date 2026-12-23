@@ -223,3 +223,33 @@ test('a cloud account with no chat and no offers from the host: the built-in sta
   fireEvent.click(screen.getByText('Нарисуй логотип для кофейни'))
   expect(onStart).toHaveBeenCalledWith('Нарисуй логотип для кофейни')
 })
+
+test('the chats are found by their own icon beside the switch, those not shown yet too (#1241)', () => {
+  const rocket = { type: 'emoji', emoji: '🚀' } as const
+  const onOpenSession = vi.fn()
+  const old = { ...recents[0]!, id: 'old', projectId: 'api', title: 'Давний чат', icon: rocket }
+  const home = (marked: BcSession[]) =>
+    wrap(
+      <ProjectsScreen
+        install={machine}
+        status={status}
+        projects={projects}
+        view="recent"
+        onView={() => {}}
+        recents={recents}
+        marked={marked}
+        onOpenSession={onOpenSession}
+      />,
+    )
+  const { rerender } = render(home([]))
+  expect(screen.queryByRole('button', { name: 'Найти по иконке' })).toBeNull()
+  rerender(home([old]))
+  fireEvent.click(screen.getByRole('button', { name: 'Найти по иконке' }))
+  fireEvent.click(screen.getByRole('button', { name: '🚀, 1' }))
+  expect(screen.queryByText('Сессия ask')).toBeNull()
+  fireEvent.click(screen.getByText('Давний чат'))
+  expect(onOpenSession).toHaveBeenCalledWith('api', 'old')
+  // The last chat with the icon lost it: every chat again.
+  rerender(home([]))
+  expect(screen.getByText('Сессия ask')).toBeTruthy()
+})

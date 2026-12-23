@@ -12,6 +12,7 @@ import type {
   SentFileRec,
   ToolPartRec,
 } from './records.ts'
+import { isOneWindowsPath, pathName } from '../paths.ts'
 import { uniqueSent } from './sent-files.ts'
 import {
   ASK_TOOLS,
@@ -961,7 +962,8 @@ export function boundEntries<E extends Entry | StepGroup>(rows: E[], max = ROWS_
 export function targetParts(target: string): { head: string; tail?: string } {
   const bare = target.replace(/^https?:\/\//, '')
   if (bare !== target) return { head: bare }
-  if (!/^[~./\w-]*\/[^\s]+$/.test(target) || target.endsWith('/')) return { head: target }
-  const at = target.lastIndexOf('/') + 1
+  const path = /^[~./\w-]*\/[^\s]+$/.test(target) || isOneWindowsPath(target)
+  if (!path || /[\\/]$/.test(target)) return { head: target }
+  const at = target.length - pathName(target).length
   return { head: target.slice(0, at), tail: target.slice(at) }
 }

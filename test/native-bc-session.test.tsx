@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
 // Buff Code on the phone (#652): the agent's questions one at a time — a pick does not carry over.
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { useState } from 'react'
 import { ICON_NAMES, NativeProvider, SessionScreen, type IconSet } from '../src/native/index.ts'
 import { TimelinePart } from '../src/native/screens/buffcode/timeline-parts.tsx'
 
@@ -25,36 +24,117 @@ const install = {
   attention: 0,
 }
 
-function Two({ got }: { got: string[][] }) {
-  const [index, setIndex] = useState(0)
-  return (
+const two = [
+  { text: 'Какая база?', options: [{ value: 'pg', label: 'Postgres' }] },
+  { text: 'Какой кэш?', options: [{ value: 'redis', label: 'Redis' }] },
+]
+const chat = (
+  onReply?: (answers: string[][]) => void,
+  dock: { questions?: typeof two; id?: string; onQuestionDismiss?: () => void } = {},
+) =>
+  wrap(
     <SessionScreen
       install={install}
       status={install.status}
       session={{ id: 's', projectId: 'p', title: 'S', origin: 'phone', when: '', group: 'today' }}
       project={{ id: 'p', name: 'shop', path: '/w', sessions: 1 }}
       items={[]}
-      dock={{
-        kind: 'question',
-        index,
-        questions: [
-          { text: 'Какая база?', options: [{ value: 'pg', label: 'Postgres' }] },
-          { text: 'Какой кэш?', options: [{ value: 'redis', label: 'Redis' }] },
-        ],
-      }}
-      onReply={(answers) => (got.push(answers), setIndex((i) => i + 1))}
-    />
+      dock={{ kind: 'question', questions: dock.questions ?? two }}
+      {...(dock.id ? { dockId: dock.id } : {})}
+      {...(onReply ? { onReply } : {})}
+      {...(dock.onQuestionDismiss ? { onQuestionDismiss: dock.onQuestionDismiss } : {})}
+    />,
   )
-}
+const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }))
+const off = (name: string) =>
+  screen.getByRole('button', { name }).getAttribute('aria-disabled') === 'true'
 
-test('the second question starts without the first one’s pick', () => {
-  const got: string[][] = []
-  render(wrap(<Two got={got} />))
+test('the second question starts without the first one’s pick; the answers go together', () => {
+  const reply = vi.fn()
+  render(chat(reply))
   fireEvent.click(screen.getByText('Postgres'))
-  fireEvent.click(screen.getByRole('button', { name: /Далее|Next/ }))
+  press('Далее')
+  expect(off('Ответить')).toBe(true)
   fireEvent.click(screen.getByText('Redis'))
-  fireEvent.click(screen.getByRole('button', { name: /Ответить|Reply|Отправить/ }))
-  expect(got).toEqual([['pg'], ['redis']])
+  press('Ответить')
+  expect(reply.mock.calls).toEqual([[[['pg'], ['redis']]]])
+})
+
+test('the arrows look ahead without an answer and lead back to the one given (#1240)', () => {
+  const reply = vi.fn()
+  render(chat(reply))
+  expect(off('Предыдущий вопрос')).toBe(true)
+  press('Следующий вопрос')
+  expect(screen.getByText('Какой кэш?')).toBeTruthy()
+  expect(off('Следующий вопрос')).toBe(true)
+  fireEvent.change(screen.getByLabelText('Свой ответ'), { target: { value: 'memcached' } })
+  press('Предыдущий вопрос')
+  fireEvent.click(screen.getByText('Postgres'))
+  press('Следующий вопрос')
+  expect(screen.getByDisplayValue('memcached')).toBeTruthy()
+  press('Ответить')
+  expect(reply).toHaveBeenCalledWith([['pg'], ['memcached']])
+})
+
+test('«Reply» with a question left out opens it instead of sending (#1240)', () => {
+  const reply = vi.fn()
+  render(chat(reply))
+  press('Следующий вопрос')
+  fireEvent.click(screen.getByText('Redis'))
+  press('Ответить')
+  expect(reply).not.toHaveBeenCalled()
+  expect(screen.getByText('Какая база?')).toBeTruthy()
+  expect(screen.getByText('На этот вопрос ещё нет ответа.')).toBeTruthy()
+  fireEvent.click(screen.getByText('Postgres'))
+  expect(screen.queryByText('На этот вопрос ещё нет ответа.')).toBeNull()
+  press('Ответить')
+  expect(reply).toHaveBeenCalledWith([['pg'], ['redis']])
+})
+
+test('an option picked after an own answer is the answer; the typed text stays', () => {
+  const reply = vi.fn()
+  render(chat(reply, { questions: two.slice(0, 1) }))
+  fireEvent.change(screen.getByLabelText('Свой ответ'), { target: { value: 'sqlite' } })
+  fireEvent.click(screen.getByText('Postgres'))
+  expect(screen.getByDisplayValue('sqlite')).toBeTruthy()
+  press('Ответить')
+  expect(reply).toHaveBeenCalledWith([['pg']])
+})
+
+test('a dock folds to a line and opens with the answers as they were (#1240)', () => {
+  render(chat())
+  fireEvent.click(screen.getByText('Postgres'))
+  press('Следующий вопрос')
+  press('Свернуть и читать чат')
+  expect(screen.queryByText('Redis')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Ответить' })).toBeNull()
+  expect(screen.getByText('Какой кэш?')).toBeTruthy()
+  press(/^Развернуть/)
+  expect(screen.getByText('Redis')).toBeTruthy()
+  press('Предыдущий вопрос')
+  expect(screen.getByRole('radio', { name: /Postgres/ }).getAttribute('aria-checked')).toBe('true')
+})
+
+test('unsent answers outlive the dock: another ask or another chat took its place (#1240)', () => {
+  const view = render(chat(undefined, { id: 'form-kept' }))
+  fireEvent.click(screen.getByText('Postgres'))
+  press('Далее')
+  view.unmount()
+  const reply = vi.fn()
+  render(chat(reply, { id: 'form-kept' }))
+  fireEvent.click(screen.getByText('Redis'))
+  press('Ответить')
+  expect(reply).toHaveBeenCalledWith([['pg'], ['redis']])
+})
+
+test('«Dismiss» declines the questions; without a way to decline there is no button (#1240)', () => {
+  const dismiss = vi.fn()
+  const view = render(chat(undefined, { onQuestionDismiss: dismiss }))
+  press('Пропустить')
+  expect(dismiss).toHaveBeenCalledTimes(1)
+  view.unmount()
+  render(chat())
+  expect(screen.queryByRole('button', { name: 'Пропустить' })).toBeNull()
 })
 
 test('an MCP form hands on what was filled in', () => {

@@ -8,6 +8,7 @@ import { useState, type ComponentProps, type ReactNode } from 'react'
 import { Pressable, RefreshControl, ScrollView, View } from 'react-native'
 import {
   changedWords,
+  chatIconKey,
   foldRuns,
   groupChats,
   hasAccountPlate,
@@ -15,14 +16,21 @@ import {
   runWords,
   sidebarItems,
   sidebarLists,
+  usedChatIcons,
+  type ChatIcon,
   type ChatState,
   type RunGroup,
   type RunOf,
   type ChatsView,
   type SidebarItem,
+  type UsedIcon,
   type SidebarSurface,
 } from '../../shared/sidebar/menu.ts'
 import { BackgroundCount } from './buffcode/background-tasks.tsx'
+import { UnreadCount, unreadIn } from './buffcode/unread-mark.tsx'
+import { chatIconWords } from '../../shared/sidebar/chat-icon-words.ts'
+import { ChatIconMark } from '../ChatIcon.tsx'
+import { ChatIconFilterButton, ChatIconFilterSheet } from '../ChatIconSheets.tsx'
 import { Badge, StatusDot, toneColors } from '../Badge.tsx'
 import { IconButton } from '../Button.tsx'
 import { Segmented } from '../Field.tsx'
@@ -36,6 +44,7 @@ import { Text } from '../Text.tsx'
 import { chatWords } from '../../shared/chat/dictionary.ts'
 import { useLocale, useT, useTheme } from '../theme.tsx'
 import { InstallSwitcherSheet } from './home.tsx'
+import { MutedMark, NoticesRow, type MuteView } from './notifications/mute.tsx'
 import { DrawerRow, Heading, Note } from './sidebar-parts.tsx'
 import { statusLabel, statusTone } from './status.tsx'
 
@@ -50,9 +59,17 @@ export interface DrawerChat {
   state?: ChatState
   /** How many background tasks it holds (#1226). */
   backgroundTasks?: number
+  /** How many answers came since it was last looked at (#1233), on any of the person's clients. */
+  unread?: number
   pinned?: boolean
+  /** Its place among the pinned (#1241): the order they were pinned in. */
+  pinOrder?: number
+  /** The person's own icon (#1241), in place of the stock one. */
+  icon?: ChatIcon
   /** A run of an automation (#1100): folded into that automation's row. */
   run?: RunOf
+  /** Its notifications are off on this phone (#1243). */
+  muted?: boolean
 }
 
 export interface DrawerProject {
@@ -64,6 +81,8 @@ export interface DrawerProject {
   total?: number
   /** The chats have not come yet: an open project says so instead of «no chats». */
   loading?: boolean
+  /** What silences its notifications on this phone (#1243); null or absent — they are on. */
+  mute?: MuteView | null
 }
 
 /** A task on a schedule, among the chats: its schedule in words and how its last run went. */
@@ -93,6 +112,8 @@ export interface MachineDrawerContent {
   /** The machine has more chats than the list holds: «Показать ещё» asks for them. */
   moreChats?: boolean
   scheduled?: DrawerScheduled[]
+  /** #1241: the icon the chats are looked for by, at first. */
+  iconFilter?: string
   /** #1100: what the automations' list says of a runs' row — paused, or deleted; else nothing. */
   runNotes?: Record<string, 'paused' | 'deleted'>
   /** #1100: the automations whose runs are unfolded at first. */
@@ -169,8 +190,12 @@ function ChatLine({
   indent,
   aside,
   onPress,
+  onLongPress,
 }: {
-  chat: Pick<DrawerChat, 'title' | 'state' | 'pinned' | 'backgroundTasks'> & {
+  chat: Pick<
+    DrawerChat,
+    'title' | 'state' | 'pinned' | 'icon' | 'backgroundTasks' | 'unread' | 'muted'
+  > & {
     end: string
     caption?: string
   }
@@ -179,21 +204,43 @@ function ChatLine({
   /** A control at the row's very end, beside the row's own press: a runs' row's chevron. */
   aside?: ReactNode
   onPress?: () => void
+  /** A finger held on the row (#1241): the chat's actions. */
+  onLongPress?: () => void
 }) {
   const t = useT()
   const theme = useTheme()
   const c = theme.colors
-  const said = chat.state && chat.state !== 'done' ? t(STATE_KEY[chat.state]) : ''
+  const unread = chat.unread ?? 0
+  // Only an answer waits: its number is the state. Beside another state it stands at the row's end.
+  const own = chat.icon && chat.icon.type !== 'none' ? chat.icon : undefined
+  const bare = chat.icon?.type === 'none'
+  const counted = unread > 0 && chat.state === 'unread' && (!chat.pinned || !!chat.icon)
+  const said = [
+    chat.state && chat.state !== 'done' && !(chat.state === 'unread' && unread)
+      ? t(STATE_KEY[chat.state])
+      : '',
+    unread ? t('sidebar.unread', { n: unread }) : '',
+  ]
+    .filter(Boolean)
+    .join(', ')
   const words = chatWords(useLocale())
   const tasks = chat.backgroundTasks ? words('tasks.count', { n: chat.backgroundTasks }) : ''
   const row = (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[said, chat.title, chat.caption, tasks, chat.end]
+      accessibilityLabel={[
+        said,
+        chat.title,
+        chat.caption,
+        chat.muted && t('notif.mutedMark'),
+        tasks,
+        chat.end,
+      ]
         .filter(Boolean)
         .join(', ')}
       accessibilityState={{ selected: !!current }}
       onPress={onPress}
+      onLongPress={onLongPress}
       style={({ pressed }) => ({
         flex: aside ? 1 : undefined,
         flexDirection: 'row',
@@ -208,7 +255,14 @@ function ChatLine({
       })}
     >
       <View style={{ width: 20, alignItems: 'center' }}>
-        {chat.pinned ? (
+        {/* The pin gives way to a chat that waits for the person (#1232). */}
+        {own ? (
+          <ChatIconMark icon={own} state={chat.state} unread={unread} />
+        ) : counted ? (
+          <UnreadCount count={unread} />
+        ) : bare && (!chat.state || chat.state === 'done') ? null : chat.pinned &&
+          !bare &&
+          chat.state !== 'waiting' ? (
           <Icon name="pin" size={16} color={c.mutedForeground} />
         ) : chat.state ? (
           <StateIcon state={chat.state} />
@@ -224,6 +278,8 @@ function ChatLine({
           </Text>
         )}
       </View>
+      <MutedMark muted={chat.muted} />
+      {!counted && <UnreadCount count={unread} />}
       <BackgroundCount count={chat.backgroundTasks ?? 0} />
       {chat.end !== '' && (
         <Text variant="caption" tone="muted" style={{ fontVariant: ['tabular-nums'] }}>
@@ -254,10 +310,14 @@ export interface MachineDrawerActions {
   onPage?: (page: DrawerPage) => void
   onView?: (view: ChatsView) => void
   onSelectChat?: (projectId: string, chatId: string) => void
+  /** A finger held on a chat (#1241): its actions — pin, icon, rename. */
+  onChatMore?: (projectId: string, chatId: string) => void
   /** «+» beside a project: a new chat with the project chosen. */
   onNewInProject?: (projectId: string) => void
   /** «Подробнее»: the project's page. */
   onProjectDetails?: (projectId: string) => void
+  /** «Уведомления» of a project (#1243); absent — the machine cannot turn them off. */
+  onProjectNotices?: (projectId: string) => void
   /** «Удалить»; absent — the machine cannot remove projects. */
   onRemoveProject?: (projectId: string) => void
   onNewProject?: () => void
@@ -277,7 +337,15 @@ export interface MachineDrawerActions {
 }
 
 /** What the drawer opens over itself: the computers to change to, or a project's actions. */
-export type MachineDrawerSheet = { kind: 'switch' } | { kind: 'project'; project: DrawerProject }
+export type MachineDrawerSheet =
+  | { kind: 'switch' }
+  | { kind: 'project'; project: DrawerProject }
+  | {
+      kind: 'icons'
+      used: readonly UsedIcon[]
+      value: string | null
+      onChange: (key: string | null) => void
+    }
 
 /**
  * The drawer's sheets. They stand beside the panel, not inside it: a sheet is as wide as the
@@ -291,10 +359,11 @@ export function MachineDrawerSheets({
   onSelectInstall,
   onAddInstall,
   onProjectDetails,
+  onProjectNotices,
   onRemoveProject,
 }: Pick<
   MachineDrawerActions,
-  'onSelectInstall' | 'onAddInstall' | 'onProjectDetails' | 'onRemoveProject'
+  'onSelectInstall' | 'onAddInstall' | 'onProjectDetails' | 'onProjectNotices' | 'onRemoveProject'
 > & {
   sheet: MachineDrawerSheet | null
   install: Install
@@ -320,6 +389,18 @@ export function MachineDrawerSheets({
         onClose={onDone}
       />
     )
+  if (sheet.kind === 'icons')
+    return (
+      <ChatIconFilterSheet
+        used={sheet.used}
+        value={sheet.value}
+        onChange={(key) => {
+          onDone()
+          sheet.onChange(key)
+        }}
+        onClose={onDone}
+      />
+    )
   const project = sheet.project
   return (
     <Sheet title={project.name} onClose={onDone}>
@@ -332,6 +413,16 @@ export function MachineDrawerSheets({
             onProjectDetails?.(project.id)
           }}
         />
+        {onProjectNotices && (
+          <NoticesRow
+            target="project"
+            mute={project.mute ?? null}
+            onPress={() => {
+              onDone()
+              onProjectNotices(project.id)
+            }}
+          />
+        )}
         {onRemoveProject && (
           <Row
             icon="trash"
@@ -347,6 +438,12 @@ export function MachineDrawerSheets({
     </Sheet>
   )
 }
+
+/** Every chat the drawer knows, once: the list's and the projects' own. */
+const every = (content: MachineDrawerContent): Map<string, DrawerChat> =>
+  new Map(
+    [...content.projects.flatMap((p) => p.chats), ...content.chats].map((chat) => [chat.id, chat]),
+  )
 
 export function MachineDrawer({
   content,
@@ -365,17 +462,31 @@ export function MachineDrawer({
 }) {
   const t = useT()
   const now = content.now ?? Date.now()
+  const iconWords = chatIconWords(useLocale())
   const locale = useLocale() === 'en' ? 'en' : 'ru'
   const theme = useTheme()
   const c = theme.colors
   const [view, setView] = useState(content.view)
   const [open, setOpen] = useState(content.expanded)
+  const used = usedChatIcons([...every(content).values()])
+  const [icon, setIcon] = useState<string | null>(content.iconFilter ?? null)
+  // The last chat with the icon looked for has lost it: every chat again.
+  const looked = used.find((u) => u.key === icon)
   const inProjects = new Set(content.projects.map((p) => p.id))
+  const inList = new Set(content.chats.map((chat) => chat.id))
   // Under the projects the list holds the chats outside them; alone it holds every chat.
-  const listed = content.chats.filter(
-    (chat) => view === 'recents' || !inProjects.has(chat.projectId),
+  // #1241: the pinned stand over them all, whatever project they are in.
+  const listed = [...every(content).values()].filter(
+    (chat) =>
+      chat.pinned ||
+      (inList.has(chat.id) && (view === 'recents' || !inProjects.has(chat.projectId))),
   )
   const groups = groupChats(foldRuns(listed), now)
+  const found = looked
+    ? [...every(content).values()]
+        .filter((chat) => chat.icon && chatIconKey(chat.icon) === looked.key)
+        .sort((a, b) => b.changedAt - a.changedAt)
+    : null
   const tone = statusTone(install.status)
   const [runsOpen, setRunsOpen] = useState<readonly string[]>(content.runsOpen ?? [])
   const line = (chat: DrawerChat, indent = false) => (
@@ -389,6 +500,7 @@ export function MachineDrawer({
       current={chat.id === content.selectedChat}
       indent={indent}
       onPress={() => on.onSelectChat?.(chat.projectId, chat.id)}
+      {...(on.onChatMore ? { onLongPress: () => on.onChatMore?.(chat.projectId, chat.id) } : {})}
     />
   )
   // #1100: an automation's runs as one row — a press opens the newest run, the chevron unfolds them.
@@ -408,6 +520,7 @@ export function MachineDrawer({
               .filter(Boolean)
               .join(' · '),
             ...(runGroup.state && runGroup.state !== 'done' ? { state: runGroup.state } : {}),
+            unread: unreadIn(runGroup.runs),
             backgroundTasks: runGroup.runs.reduce((n, run) => n + (run.backgroundTasks ?? 0), 0),
             end: changedWords(runGroup.changedAt, now, locale),
           }}
@@ -522,7 +635,7 @@ export function MachineDrawer({
       >
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`${install.name}, ${statusLabel(t, install.status)}. ${t('sidebar.switchPairing')}`}
+          accessibilityLabel={`${install.name}, ${statusLabel(t, install.status)}${install.muted ? `, ${t('notif.mutedMark')}` : ''}. ${t('sidebar.switchPairing')}`}
           onPress={() => onSheet({ kind: 'switch' })}
           style={({ pressed }) => ({
             flexDirection: 'row',
@@ -552,6 +665,7 @@ export function MachineDrawer({
               </Text>
             </View>
           </View>
+          <MutedMark muted={install.muted} />
           <Icon name="chevronDown" size={16} color={c.mutedForeground} />
         </Pressable>
         <View style={{ height: 1, backgroundColor: c.border, marginVertical: theme.space(1) }} />
@@ -570,21 +684,46 @@ export function MachineDrawer({
             }
           />
         ))}
-        <View style={{ paddingHorizontal: theme.space(3), paddingVertical: theme.space(2) }}>
-          <Segmented
-            value={view}
-            onChange={(id) => {
-              const next = id as ChatsView
-              setView(next)
-              on.onView?.(next)
-            }}
-            options={[
-              { id: 'projects', label: t('buffcode.projects') },
-              { id: 'recents', label: t('sidebar.recents') },
-            ]}
-          />
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: theme.space(2),
+            paddingHorizontal: theme.space(3),
+            paddingVertical: theme.space(2),
+          }}
+        >
+          <View style={{ flex: 1 }}>
+            <Segmented
+              value={view}
+              onChange={(id) => {
+                const next = id as ChatsView
+                setView(next)
+                on.onView?.(next)
+              }}
+              options={[
+                { id: 'projects', label: t('buffcode.projects') },
+                { id: 'recents', label: t('sidebar.recents') },
+              ]}
+            />
+          </View>
+          {used.length > 0 && (
+            <ChatIconFilterButton
+              {...(looked ? { icon: looked.icon } : {})}
+              onPress={() =>
+                onSheet({ kind: 'icons', used, value: looked?.key ?? null, onChange: setIcon })
+              }
+            />
+          )}
         </View>
-        {sidebarLists(view).includes('projects') && (
+        {found && group(`${iconWords('found')} · ${found.length}`, found)}
+        {!found && groups.pinned.length > 0 && (
+          <View>
+            <Heading>{t('sidebar.pinned')}</Heading>
+            {groups.pinned.map((chat) => entry(chat))}
+          </View>
+        )}
+        {!found && sidebarLists(view).includes('projects') && (
           <View>
             <Heading
               {...(on.onNewProject
@@ -611,6 +750,12 @@ export function MachineDrawer({
                     icon={shown ? 'folderOpen' : 'folder'}
                     label={project.name}
                     expanded={shown}
+                    {...(project.mute?.scope === 'project'
+                      ? {
+                          said: `${project.name}, ${t('notif.mutedMark')}`,
+                          trailing: <MutedMark muted />,
+                        }
+                      : {})}
                     // One press opens the project's chats, the next one folds them.
                     onPress={() => setOpen(shown ? undefined : project.id)}
                     // #1068: the folder is the state (closed or open) — no chevron beside it; the
@@ -635,7 +780,7 @@ export function MachineDrawer({
                     }
                   />
                   {shown &&
-                    foldRuns(project.chats)
+                    foldRuns(project.chats.filter((chat) => !chat.pinned))
                       .sort((a, b) => b.changedAt - a.changedAt)
                       .map((chat) => entry(chat, true))}
                   {shown && project.chats.length === 0 && (
@@ -653,45 +798,48 @@ export function MachineDrawer({
             })}
           </View>
         )}
-        <Heading>{t('sidebar.chats')}</Heading>
-        {group(t('sidebar.pinned'), groups.pinned)}
-        {!!content.scheduled?.length && (
-          <View>
-            <Text
-              variant="caption"
-              tone="muted"
-              style={{
-                paddingHorizontal: theme.space(4),
-                paddingTop: theme.space(2),
-                paddingBottom: 2,
-              }}
-            >
-              {t('sidebar.scheduled')}
-            </Text>
-            {content.scheduled.map((task) => (
-              <ChatLine
-                key={task.id}
-                chat={{
-                  title: task.title,
-                  caption: task.when,
-                  end: '',
-                  ...(task.state && task.state !== 'done' ? { state: task.state } : {}),
-                }}
-                onPress={() =>
-                  task.chat
-                    ? on.onSelectChat?.(task.chat.projectId, task.chat.id)
-                    : on.onPage?.('automations')
-                }
-              />
-            ))}
-          </View>
-        )}
-        {groups.days.map((day) => group(t(DAY_KEY[day.day]), day.chats))}
-        {listed.length === 0 && !content.scheduled?.length && (
-          <Note>{t('sidebar.noSessions')}</Note>
-        )}
-        {content.moreChats && on.onMoreChats && (
-          <DrawerRow label={t('sidebar.moreChats')} onPress={on.onMoreChats} />
+        {!found && (
+          <>
+            <Heading>{t('sidebar.chats')}</Heading>
+            {!!content.scheduled?.length && (
+              <View>
+                <Text
+                  variant="caption"
+                  tone="muted"
+                  style={{
+                    paddingHorizontal: theme.space(4),
+                    paddingTop: theme.space(2),
+                    paddingBottom: 2,
+                  }}
+                >
+                  {t('sidebar.scheduled')}
+                </Text>
+                {content.scheduled.map((task) => (
+                  <ChatLine
+                    key={task.id}
+                    chat={{
+                      title: task.title,
+                      caption: task.when,
+                      end: '',
+                      ...(task.state && task.state !== 'done' ? { state: task.state } : {}),
+                    }}
+                    onPress={() =>
+                      task.chat
+                        ? on.onSelectChat?.(task.chat.projectId, task.chat.id)
+                        : on.onPage?.('automations')
+                    }
+                  />
+                ))}
+              </View>
+            )}
+            {groups.days.map((day) => group(t(DAY_KEY[day.day]), day.chats))}
+            {listed.length === 0 && !content.scheduled?.length && (
+              <Note>{t('sidebar.noSessions')}</Note>
+            )}
+            {content.moreChats && on.onMoreChats && (
+              <DrawerRow label={t('sidebar.moreChats')} onPress={on.onMoreChats} />
+            )}
+          </>
         )}
       </ScrollView>
       {/* The account's plate stays at the foot (the cloud); a press opens the settings. */}

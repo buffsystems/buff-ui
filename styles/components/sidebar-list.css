@@ -252,6 +252,12 @@
     width: 0.875rem;
     height: 0.875rem;
   }
+  /* #1241: every kind of mark takes one width, so the names stand in line. */
+  .ui-chat-row__mark {
+    align-items: center;
+    justify-content: center;
+    width: 1.125rem;
+  }
   .ui-chat-row__text {
     display: flex;
     flex: 1;

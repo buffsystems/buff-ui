@@ -11,6 +11,7 @@ import { Prose } from '../../Prose.tsx'
 import { besideFiles, ProseFilesContext } from '../../SelectableFlow.tsx'
 import { Text } from '../../Text.tsx'
 import { useLocale, useT, useTheme } from '../../theme.tsx'
+import { pathName } from '../../../shared/paths.ts'
 import { isMarkdown, PageOrSource, Source } from './file-source.tsx'
 
 /** What a document is, for its card: PDF, Word, Excel, PowerPoint or just a file. */
@@ -78,7 +79,7 @@ export function FileViewer({
   const locale = useLocale()
   const theme = useTheme()
   const c = theme.colors
-  const name = path.split('/').pop() ?? path
+  const name = pathName(path)
   const chatFiles = useContext(ProseFilesContext)
   const documentFiles = useMemo(
     () => (chatFiles ? besideFiles(chatFiles, path) : null),

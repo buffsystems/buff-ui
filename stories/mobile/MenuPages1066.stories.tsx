@@ -98,7 +98,7 @@ export const SettingsCloud: Story = {
     <MachineSettingsScreen
       install={cloud}
       status={online}
-      pages={['memory', 'connections', 'plugins', 'import', 'setup']}
+      pages={['memory', 'connections', 'plugins', 'import', 'setup', 'improve']}
     />
   ),
 }
@@ -108,7 +108,7 @@ export const SettingsComputer: Story = {
     <MachineSettingsScreen
       install={laptop}
       status={online}
-      pages={['memory', 'connections', 'plugins', 'import', 'setup']}
+      pages={['memory', 'connections', 'plugins', 'import', 'setup', 'improve']}
       onSuggest={() => undefined}
     />
   ),

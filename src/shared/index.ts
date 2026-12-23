@@ -38,3 +38,4 @@ export {
   tileBox,
   tileRatio,
 } from './chat/pictures.ts'
+export type { ImproveChatRecord, ImproveSentRecord } from './improve-records.ts'

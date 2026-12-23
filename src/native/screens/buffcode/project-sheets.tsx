@@ -6,6 +6,7 @@ import { Sheet } from '../../Sheet.tsx'
 import { Text } from '../../Text.tsx'
 import '../../strings/project.ts'
 import { useT } from '../../theme.tsx'
+import { NoticesRow, type MuteView } from '../notifications/mute.tsx'
 
 /**
  * The «…» of a project: its details, its instructions (#1008), its memory, delete — each offered
@@ -16,6 +17,8 @@ export function ProjectActionsSheet({
   onDetails,
   onInstructions,
   onMemory,
+  mute = null,
+  onNotices,
   onDelete,
   onClose,
 }: {
@@ -24,6 +27,9 @@ export function ProjectActionsSheet({
   onDetails?: () => void
   onInstructions?: () => void
   onMemory?: () => void
+  /** What silences the project's notifications on this phone (#1243); null — they are on. */
+  mute?: MuteView | null
+  onNotices?: () => void
   onDelete?: () => void
   onClose?: () => void
 }) {
@@ -36,6 +42,7 @@ export function ProjectActionsSheet({
           <Row icon="fileText" title={t('project.instructionsMenu')} onPress={onInstructions} />
         )}
         {onMemory && <Row icon="star" title={t('buffcode.projectMemory')} onPress={onMemory} />}
+        {onNotices && <NoticesRow target="project" mute={mute} onPress={onNotices} />}
         {onDelete && (
           <Row icon="trash" title={t('buffcode.projectDelete')} onPress={onDelete} destructive />
         )}

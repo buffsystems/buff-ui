@@ -118,6 +118,7 @@ export function CloudStateScreen({
   since,
   onRetry,
   onUsage,
+  onMenu,
   onBack,
 }: {
   name: string
@@ -127,6 +128,7 @@ export function CloudStateScreen({
   /** Start the machine again: offered when it failed or fell silent. */
   onRetry?: () => void
   onUsage?: () => void
+  onMenu?: () => void
   onBack?: () => void
 }) {
   const t = useT()
@@ -134,7 +136,7 @@ export function CloudStateScreen({
   const waited = useElapsed(state === 'waking' ? since : undefined)
   return (
     <>
-      <TopBar title={name} subtitle={t('cloud.kind')} onBack={onBack} />
+      <TopBar title={name} subtitle={t('cloud.kind')} onMenu={onMenu} onBack={onBack} />
       <Screen scroll={false}>
         <EmptyState
           icon={STATE_ICON[state]}

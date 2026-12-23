@@ -25,6 +25,7 @@ import {
 import {
   AppShell,
   Button,
+  ChatIconFilter,
   ChatRow,
   Crumbs,
   DropdownMenu,
@@ -57,6 +58,8 @@ import {
   type RunGroup,
   sidebarItems,
   sidebarLists,
+  chatIconKey,
+  usedChatIcons,
   type ChatsView,
   type SidebarChat,
   type SidebarItem,
@@ -65,7 +68,7 @@ import {
 import { Mark } from '../chat/frame.tsx'
 import {
   AUTOMATION_NOTES,
-  CHATS,
+  CHATS as STOCK,
   DAY_WORDS,
   ITEM_KEYS,
   ITEM_WORDS,
@@ -96,7 +99,9 @@ function Row({ chat, current }: { chat: SidebarChat; current?: boolean }) {
     <ChatRow
       title={chat.title}
       current={current}
-      {...(chat.pinned
+      {...(chat.icon ? { icon: chat.icon } : {})}
+      {...(chat.unread ? { unread: chat.unread } : {})}
+      {...(chat.pinned && chat.state === 'done'
         ? { mark: <Pin aria-hidden /> }
         : chat.scheduled && chat.state === 'done'
           ? { mark: <Clock aria-hidden /> }
@@ -163,10 +168,12 @@ const entry = (
   )
 
 function Projects({
+  chats: CHATS,
   opened: openedAtStart,
   menuOf,
   runsOpen,
 }: {
+  chats: readonly SidebarChat[]
   runsOpen?: readonly string[]
   opened: string | null
   /** The project whose «⋯» menu is open. */
@@ -217,7 +224,7 @@ function Projects({
             </>
           }
         >
-          {foldRuns(CHATS.filter((c) => c.project === project.id))
+          {foldRuns(CHATS.filter((c) => c.project === project.id && !c.pinned))
             .sort((a, b) => b.changedAt - a.changedAt)
             .map((c) => entry(c, runsOpen, true))}
         </SidebarGroup>
@@ -226,7 +233,27 @@ function Projects({
   )
 }
 
-function Chats({ view, opened }: { view: ChatsView; opened?: readonly string[] }) {
+function Pinned({ chats }: { chats: readonly SidebarChat[] }) {
+  const { pinned } = groupChats(chats, NOW)
+  if (!pinned.length) return null
+  return (
+    <SidebarGroup title={w.pinned}>
+      {pinned.map((c) => (
+        <Row key={c.id} chat={c} />
+      ))}
+    </SidebarGroup>
+  )
+}
+
+function Chats({
+  chats: CHATS,
+  view,
+  opened,
+}: {
+  chats: readonly SidebarChat[]
+  view: ChatsView
+  opened?: readonly string[]
+}) {
   // Under the projects the list holds the chats outside them; alone it holds every chat. The runs
   // of an automation fold into one row (#1100).
   const groups = groupChats(
@@ -242,7 +269,6 @@ function Chats({ view, opened }: { view: ChatsView; opened?: readonly string[] }
     )
   return (
     <SidebarGroup title={w.chats}>
-      {day(w.pinned, groups.pinned)}
       {day(w.scheduled, groups.scheduled)}
       {groups.days.map((g) => day(DAY_WORDS[g.day], g.chats))}
       {view === 'recents' && (
@@ -257,6 +283,9 @@ function Chats({ view, opened }: { view: ChatsView; opened?: readonly string[] }
 }
 
 function Sidebar({
+  chats,
+  iconFilter,
+  iconsOpen,
   surface,
   view: viewAtStart,
   current,
@@ -264,6 +293,9 @@ function Sidebar({
   runsOpen,
   onCollapse,
 }: {
+  chats: readonly SidebarChat[]
+  iconFilter?: string
+  iconsOpen?: boolean
   surface: SidebarSurface
   view: ChatsView
   runsOpen?: readonly string[]
@@ -273,6 +305,8 @@ function Sidebar({
   onCollapse: () => void
 }) {
   const [view, setView] = useState(viewAtStart)
+  const [icon, setIcon] = useState<string | null>(iconFilter ?? null)
+  const found = icon ? chats.filter((c) => c.icon && chatIconKey(c.icon) === icon) : null
   return (
     <SidebarFrame
       brand={
@@ -322,24 +356,42 @@ function Sidebar({
         </Nav>
       </SidebarSection>
       <SidebarSection inset>
-        <Segmented
-          className="ui-segmented--track"
-          label={w.view}
-          value={view}
-          onChange={setView}
-          options={[
-            { id: 'projects', label: w.projects },
-            { id: 'recents', label: w.recents },
-          ]}
-        />
+        <div className="ui-side-view">
+          <Segmented
+            className="ui-segmented--track"
+            label={w.view}
+            value={view}
+            onChange={setView}
+            options={[
+              { id: 'projects', label: w.projects },
+              { id: 'recents', label: w.recents },
+            ]}
+          />
+          <ChatIconFilter
+            used={usedChatIcons(chats)}
+            value={icon}
+            onChange={setIcon}
+            defaultOpen={iconsOpen}
+          />
+        </div>
       </SidebarSection>
-      {sidebarLists(view).map((list) =>
-        list === 'projects' ? (
-          <Projects key={list} opened="site" menuOf={menuOf} runsOpen={runsOpen} />
-        ) : (
-          <Chats key={list} view={view} opened={runsOpen} />
-        ),
+      {found && (
+        <SidebarGroup title={`Чаты с иконкой · ${found.length}`}>
+          {found.map((c) => (
+            <Row key={c.id} chat={c} />
+          ))}
+        </SidebarGroup>
       )}
+      {!found &&
+        sidebarLists(view).map((list) =>
+          list === 'pinned' ? (
+            <Pinned key={list} chats={chats} />
+          ) : list === 'projects' ? (
+            <Projects chats={chats} key={list} opened="site" menuOf={menuOf} runsOpen={runsOpen} />
+          ) : (
+            <Chats chats={chats} key={list} view={view} opened={runsOpen} />
+          ),
+        )}
     </SidebarFrame>
   )
 }
@@ -375,6 +427,9 @@ function Rail({ surface, onExpand }: { surface: SidebarSurface; onExpand: () => 
 }
 
 export function SidebarDemo({
+  chats = STOCK,
+  iconFilter,
+  iconsOpen,
   surface,
   view,
   open: openAtStart = true,
@@ -383,6 +438,10 @@ export function SidebarDemo({
   runsOpen,
   children,
 }: {
+  chats?: readonly SidebarChat[]
+  /** #1241: the icon looked for; the panel of icons open. */
+  iconFilter?: string
+  iconsOpen?: boolean
   surface: SidebarSurface
   view: ChatsView
   /** #1100: the automations whose runs are unfolded. */
@@ -401,6 +460,9 @@ export function SidebarDemo({
       mode={mode}
       sidebar={
         <Sidebar
+          chats={chats}
+          iconFilter={iconFilter}
+          iconsOpen={iconsOpen}
           surface={surface}
           view={view}
           current={current}

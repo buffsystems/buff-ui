@@ -68,7 +68,7 @@ export const S = defineStrings({
   'buffcode.newSession': { ru: 'Новый чат', en: 'New chat' },
   'buffcode.noSessions': { ru: 'Чатов пока нет', en: 'No chats yet' },
   'buffcode.noSessionsText': {
-    ru: 'Начните первую — с телефона, из окна или из консоли.',
+    ru: 'Начните первый — с телефона, из окна или из консоли.',
     en: 'Start the first one — from the phone, the window or the console.',
   },
   'buffcode.noSessionsCloudText': {
@@ -82,6 +82,10 @@ export const S = defineStrings({
   'buffcode.redo': { ru: 'Вернуть отменённое', en: 'Redo' },
   'buffcode.rename': { ru: 'Переименовать', en: 'Rename' },
   'buffcode.older': { ru: 'Раньше', en: 'Earlier' },
+  // #1242: the latest messages are asked for again — by the chat itself or by a pull at its end.
+  'buffcode.updating': { ru: 'Обновляем сообщения…', en: 'Updating messages…' },
+  'buffcode.updatePull': { ru: 'Потяните, чтобы обновить', en: 'Pull to refresh' },
+  'buffcode.updateRelease': { ru: 'Отпустите, чтобы обновить', en: 'Release to refresh' },
   // #938: the machine's main screen — recent sessions of all projects, or the projects in an order.
   'buffcode.recent': { ru: 'Недавние', en: 'Recent' },
   'buffcode.view': { ru: 'Вид списка', en: 'List view' },
@@ -105,6 +109,8 @@ export const S = defineStrings({
   'buffcode.originDevice': { ru: 'с устройства', en: 'from a device' },
   'buffcode.originDeviceNoun': { ru: 'устройство', en: 'a device' },
   'buffcode.running': { ru: 'работает', en: 'running' },
+  // #1232: a permission or a question — the words of the web's list, in a row's line.
+  'buffcode.waitsYou': { ru: 'ждёт вашего ответа', en: 'waiting for your answer' },
   'buffcode.waitsBackground': { ru: 'ждёт фоновую задачу', en: 'waiting for a background task' },
   'buffcode.waitsBackgroundNote': {
     ru: 'Ждёт фоновую задачу. Когда она закончится, агент продолжит сам.',
@@ -452,6 +458,7 @@ export const S = defineStrings({
   'buffcode.planRemark': { ru: 'Что изменить в плане', en: 'What to change in the plan' },
   'buffcode.planCard': { ru: 'План', en: 'Plan' },
   'buffcode.questionTitle': { ru: 'Вопрос агента', en: 'Agent question' },
+  'buffcode.answerSending': { ru: 'Отправляем ответ…', en: 'Sending the answer…' },
   'buffcode.longChatTitle': { ru: 'Длинный чат', en: 'Long chat' },
   'buffcode.longChatNotHere': {
     ru: 'Больше не спрашивать в этом чате',
@@ -463,6 +470,14 @@ export const S = defineStrings({
     en: 'The answer will apply in every chat. To get the question back: Settings → Experimental.',
   },
   'buffcode.questionOf': { ru: '{n} из {total}', en: '{n} of {total}' },
+  'buffcode.questionPrevious': { ru: 'Предыдущий вопрос', en: 'Previous question' },
+  'buffcode.questionNext': { ru: 'Следующий вопрос', en: 'Next question' },
+  'buffcode.questionMissed': {
+    ru: 'На этот вопрос ещё нет ответа.',
+    en: 'This question has no answer yet.',
+  },
+  'buffcode.dockFold': { ru: 'Свернуть и читать чат', en: 'Fold and read the chat' },
+  'buffcode.dockUnfold': { ru: 'Развернуть', en: 'Unfold' },
   'buffcode.ownAnswer': { ru: 'Свой ответ', en: 'Own answer' },
   'buffcode.ownAnswerPlaceholder': { ru: 'Напишите ответ…', en: 'Write an answer…' },
   'buffcode.next': { ru: 'Далее', en: 'Next' },

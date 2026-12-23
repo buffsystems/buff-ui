@@ -9,12 +9,22 @@ import {
   type ReactNode,
   type Ref,
 } from 'react'
-import { ArrowDown, CircleSlash, CircleX, type LucideIcon } from 'lucide-react'
+import { flushSync } from 'react-dom'
+import {
+  ArrowDown,
+  ChevronDown,
+  ChevronUp,
+  CircleSlash,
+  CircleX,
+  type LucideIcon,
+} from 'lucide-react'
 import { Button } from './Button.tsx'
+import { IconButton } from './IconButton.tsx'
 import { cx } from './cx.ts'
 import { OWN_CHANGE_EVENT } from './own-change.ts'
 import { Field, Textarea } from './Field.tsx'
 import { Skeleton, SkeletonBlock } from './Skeleton.tsx'
+import { Spinner } from './Spinner.tsx'
 
 /**
  * How a turn ended when it did not end with an answer (#969): «Остановлено вами · 0:09 ·
@@ -79,7 +89,11 @@ export function NoticeRow({
  * A question the agent waits on (#969), docked above the composer: a title, what it asks, the
  * fields, and the buttons — ONE primary that answers, a quiet one that declines, and between
  * them whatever else the question offers (`extra`). A connection's sign-in arrives this way.
- * Long content scrolls inside the dock, the buttons stay in sight.
+ * Long content scrolls inside the dock, the buttons stay in sight. Once answered, with
+ * `sendingLabel`, it says the answer is on its way instead of showing the question (#1236).
+ * The arrow by the title folds it to the title (#1240), so the messages above can be read before
+ * the answer; the caller keeps the fields' values, so they are there when it opens again. The arrow
+ * and the folded line are one disclosure: named by the title, open or closed by `aria-expanded`.
  */
 export function FormDock({
   title,
@@ -91,6 +105,7 @@ export function FormDock({
   onSubmit,
   onCancel,
   busy = false,
+  sendingLabel,
   problem,
 }: {
   title: string
@@ -104,15 +119,61 @@ export function FormDock({
   onSubmit: () => void
   onCancel: () => void
   busy?: boolean
+  /** «Отправляем ответ…», shown while `busy`; the caller keeps the fields' values. */
+  sendingLabel?: string
   /** Why the answer was not taken, by the buttons. */
   problem?: ReactNode
 }) {
+  const [folded, setFolded] = useState(false)
+  const arrow = useRef<HTMLButtonElement>(null)
+  // The pressed arrow leaves with its shape of the dock: the focus goes to the other one.
+  const flip = (to: boolean) => {
+    flushSync(() => setFolded(to))
+    arrow.current?.focus()
+  }
   const submit = (e: FormEvent) => {
     e.preventDefault()
     if (!busy) onSubmit()
   }
+  if (busy && sendingLabel)
+    return (
+      <section className="ui-form-dock" aria-label={title}>
+        <div className="ui-form-dock__body">
+          <h2 className="ui-form-dock__title">{title}</h2>
+          <Skeleton className="ui-transcript-skeleton__line" />
+          <Skeleton className="ui-transcript-skeleton__line ui-transcript-skeleton__line--mid" />
+          <p className="ui-form-dock__sending">
+            <Spinner label={sendingLabel} />
+            <span aria-hidden>{sendingLabel}</span>
+          </p>
+        </div>
+      </section>
+    )
+  if (folded)
+    return (
+      <button
+        ref={arrow}
+        type="button"
+        className="ui-form-dock ui-form-dock--folded"
+        aria-expanded={false}
+        onClick={() => flip(false)}
+      >
+        <span className="ui-form-dock__title">{title}</span>
+        <ChevronUp aria-hidden className="ui-form-dock__arrow" />
+      </button>
+    )
   return (
     <form className="ui-form-dock" aria-label={title} onSubmit={submit}>
+      <IconButton
+        ref={arrow}
+        type="button"
+        icon={ChevronDown}
+        size="sm"
+        className="ui-form-dock__fold"
+        aria-label={title}
+        aria-expanded
+        onClick={() => flip(true)}
+      />
       <div className="ui-form-dock__body">
         <h2 className="ui-form-dock__title">{title}</h2>
         {description && <div className="ui-form-dock__lead">{description}</div>}
@@ -156,6 +217,7 @@ export function PlanDock({
   onRevise,
   onDecline,
   busy = false,
+  sendingLabel,
   problem,
 }: {
   /** «План готов» */
@@ -178,6 +240,8 @@ export function PlanDock({
   onRevise: (remark: string) => void
   onDecline: () => void
   busy?: boolean
+  /** As in `FormDock`. */
+  sendingLabel?: string
   problem?: ReactNode
 }) {
   const [revising, setRevising] = useState(false)
@@ -195,6 +259,7 @@ export function PlanDock({
           setEmpty(false)
         }}
         busy={busy}
+        sendingLabel={sendingLabel}
         problem={empty ? emptyProblem : problem}
       >
         <Field label={remarkLabel}>
@@ -224,6 +289,7 @@ export function PlanDock({
       onSubmit={onApprove}
       onCancel={onDecline}
       busy={busy}
+      sendingLabel={sendingLabel}
       problem={problem}
     />
   )

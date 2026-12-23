@@ -3,7 +3,6 @@ import type { ReactNode } from 'react'
 import { View } from 'react-native'
 import type { IconName } from '../../icons.ts'
 import type { Install, InstallStatus } from '../../model.ts'
-import { IconButton } from '../../Button.tsx'
 import { Callout } from '../../Feedback.tsx'
 import '../../strings/account.ts'
 import { Screen, TopBar } from '../../Screen.tsx'
@@ -43,7 +42,7 @@ export function originLabel(t: Translate, origin: SessionOrigin, noun = false): 
 }
 
 /**
- * The frame of every Buff Code machine screen: the top bar (the install switcher, or back
+ * The frame of every Buff Code machine screen: the top bar (the menu, and back
  * inside a section), the status banner, then the body. `scroll={false}` for screens that own
  * their scrolling (a timeline, a terminal).
  */
@@ -51,6 +50,7 @@ export function MachineShell({
   install,
   status,
   title,
+  mark,
   subtitle,
   onBack,
   onMenu,
@@ -67,9 +67,11 @@ export function MachineShell({
   install: Install
   status: InstallStatus
   title: string
+  /** Before the title: a chat's own icon (#1241). */
+  mark?: ReactNode
   subtitle?: string
   onBack?: () => void
-  /** Opens the navigation drawer (the hamburger); shown when there is no back. */
+  /** Opens the navigation drawer (the hamburger); inside a section it stands before «back». */
   onMenu?: () => void
   onRepair?: () => void
   actions?: ReactNode
@@ -82,18 +84,18 @@ export function MachineShell({
   fill?: boolean
   children: ReactNode
 }) {
-  const t = useT()
-  // A screen with the menu opens it by a swipe to the right too (#1010); one with «back» does not.
+  // A screen with the menu opens it by a swipe to the right too (#1010); one with «back» does not:
+  // there the swipe is the system's way back.
   const swipe = useDrawerSwipe('right', onBack ? undefined : onMenu)
   return (
     <View style={{ flex: 1 }} {...swipe}>
       <TopBar
         title={title}
+        mark={mark}
         subtitle={subtitle ?? install.name}
+        // A root page is never without the menu's button.
+        onMenu={onMenu ?? (onBack ? undefined : () => undefined)}
         onBack={onBack}
-        leading={
-          onBack ? undefined : <IconButton icon="menu" label={t('sidebar.open')} onPress={onMenu} />
-        }
         actions={
           onBack ? (
             actions

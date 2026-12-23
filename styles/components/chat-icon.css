@@ -1,0 +1,257 @@
+/*
+  A chat's own icon (#1241).
+    .ui-chat-icon > svg | __emoji | __dot          the icon alone
+    .ui-chat-icon-mark > .ui-chat-icon + __badge(--running|waiting|background|error|unread|count)
+    .ui-icon-picker > .ui-segmented + input + __colors > __color + __list > __title + __grid >
+        __item(--on) + __foot
+    button.ui-icon-filter(--on); __panel > __items > __item
+*/
+@layer components {
+  .ui-chat-icon {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 1.125rem;
+    height: 1.125rem;
+  }
+  .ui-chat-icon > svg {
+    width: 1rem;
+    height: 1rem;
+  }
+  .ui-chat-icon__emoji {
+    font-family:
+      'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Twemoji Mozilla', sans-serif;
+    font-size: 0.9375rem;
+    line-height: 1;
+  }
+  .ui-chat-icon__dot {
+    width: 0.625rem;
+    height: 0.625rem;
+    border-radius: 999px;
+    background-color: currentColor;
+  }
+  .ui-chat-icon-mark {
+    position: relative;
+    display: inline-flex;
+    /* Room for the state on the corner: it must not touch the name. */
+    margin-right: 0.1875rem;
+  }
+  /* The state on the icon's corner, cut out of it by a ring of the row's own ground. */
+  .ui-chat-icon__badge {
+    position: absolute;
+    right: -0.25rem;
+    bottom: -0.25rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 999px;
+    background-color: var(--primary);
+    box-shadow: 0 0 0 1.5px var(--background);
+  }
+  .ui-chat-icon__badge > svg {
+    width: 0.625rem;
+    height: 0.625rem;
+    stroke-width: 3;
+  }
+  .ui-chat-icon__badge--waiting,
+  .ui-chat-icon__badge--error,
+  .ui-chat-icon__badge--background {
+    width: 0.625rem;
+    height: 0.625rem;
+    background-color: var(--background);
+  }
+  .ui-chat-icon__badge--unread {
+    background-color: var(--primary);
+  }
+  .ui-chat-icon__badge--waiting {
+    color: var(--warning);
+  }
+  .ui-chat-icon__badge--error {
+    color: var(--destructive);
+  }
+  .ui-chat-icon__badge--background {
+    color: var(--muted-foreground);
+  }
+  .ui-chat-icon__badge--running {
+    animation: ui-chat-row-pulse 1.4s ease-in-out infinite;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ui-chat-icon__badge--running {
+      animation: none;
+    }
+  }
+  .ui-chat-icon__badge--count {
+    right: -0.3125rem;
+    width: auto;
+    min-width: 0.8125rem;
+    height: 0.8125rem;
+    box-sizing: border-box;
+    padding: 0 0.1875rem;
+    color: var(--primary-foreground);
+    font-size: 0.5625rem;
+    line-height: 1;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ui-icon-picker {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    width: 19rem;
+    max-width: 100%;
+  }
+  .ui-drawer .ui-icon-picker,
+  .ui-dialog .ui-icon-picker {
+    width: 100%;
+  }
+  .ui-icon-picker__colors {
+    display: flex;
+    justify-content: space-between;
+  }
+  .ui-icon-picker__color {
+    width: 1.5rem;
+    height: 1.5rem;
+    border: 2px solid transparent;
+    border-radius: 999px;
+    background: currentColor content-box;
+    padding: 2px;
+    cursor: pointer;
+  }
+  .ui-icon-picker__color[aria-pressed='true'] {
+    border-color: currentColor;
+  }
+  .ui-icon-picker__list {
+    height: 15rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .ui-icon-picker__title {
+    margin: 0.375rem 0 0.125rem;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    font-weight: 500;
+    color: var(--muted-foreground);
+  }
+  .ui-icon-picker__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(2.125rem, 1fr));
+  }
+  .ui-icon-picker__item {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 2.125rem;
+    border: 0;
+    border-radius: 9px;
+    background: none;
+    padding: 0;
+    cursor: pointer;
+  }
+  .ui-icon-picker__item .ui-chat-icon {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+  .ui-icon-picker__item .ui-chat-icon > svg {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+  .ui-icon-picker__item .ui-chat-icon__emoji {
+    font-size: 1.25rem;
+  }
+  .ui-icon-picker__item:hover,
+  .ui-icon-filter:hover,
+  .ui-icon-filter__item:hover {
+    background-color: var(--muted-2);
+  }
+  .ui-icon-picker__item--on,
+  .ui-icon-filter--on,
+  .ui-icon-filter__item[aria-pressed='true'] {
+    background-color: var(--accent);
+    box-shadow: inset 0 0 0 1px var(--primary);
+  }
+  .ui-icon-picker__color:focus-visible,
+  .ui-icon-picker__item:focus-visible,
+  .ui-icon-filter:focus-visible,
+  .ui-icon-filter__item:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+  }
+  .ui-icon-picker__foot {
+    display: flex;
+    justify-content: space-between;
+    border-top: 1px solid var(--border);
+    padding-top: 0.375rem;
+  }
+
+  /* The switch of the view and the search by an icon share a line. */
+  .ui-side-view {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+  }
+  .ui-side-view > .ui-segmented {
+    flex: 1;
+  }
+  .ui-icon-filter {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: var(--control-h);
+    height: var(--control-h);
+    border: 0;
+    border-radius: 9px;
+    background: none;
+    padding: 0;
+    color: var(--muted-foreground);
+    cursor: pointer;
+  }
+  .ui-icon-filter > svg {
+    width: 1.125rem;
+    height: 1.125rem;
+  }
+  .ui-icon-filter__panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+    min-width: 11rem;
+    max-width: 17rem;
+  }
+  .ui-icon-filter__items {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+  }
+  .ui-icon-filter__item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    height: 2rem;
+    border: 0;
+    border-radius: 9px;
+    background: none;
+    padding: 0 0.5rem;
+    color: var(--fg-2);
+    font: inherit;
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+  }
+  @media (pointer: coarse) {
+    .ui-icon-picker__grid {
+      grid-template-columns: repeat(auto-fill, minmax(2.75rem, 1fr));
+    }
+    .ui-icon-picker__item,
+    .ui-icon-filter__item {
+      height: 2.75rem;
+    }
+    .ui-icon-picker__color {
+      width: 2rem;
+      height: 2rem;
+    }
+  }
+}

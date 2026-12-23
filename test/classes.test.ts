@@ -62,6 +62,8 @@ const variants: Record<string, string[]> = {
   'ui-icon-tile--': ['info', 'ok', 'warn', 'crit', 'sm', 'lg', 'xl'],
   'ui-progress-ring--': ['ok', 'warn', 'crit'],
   'ui-chat-state--': ['running', 'waiting', 'background', 'unread', 'done', 'error'],
+  // A chat that rests has no mark on its own icon (#1241).
+  'ui-chat-icon__badge--': ['running', 'waiting', 'background', 'unread', 'error'],
 }
 
 describe('composite classes', () => {

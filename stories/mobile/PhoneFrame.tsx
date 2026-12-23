@@ -4,6 +4,7 @@
 import type { Decorator } from '@storybook/react-vite'
 import { useEffect, useState, type ReactNode } from 'react'
 import { View } from 'react-native'
+import { icons as lucide } from 'lucide-react'
 import { NativeProvider, Text, useTheme, type Locale, type Scheme } from '../../src/native/index.ts'
 import { storyIcons } from './icons.ts'
 
@@ -31,6 +32,22 @@ function StorySvg({
 }) {
   const sized = xml.replace(/^<svg[^>]*?(?= viewBox)/, `<svg width="${width}" height="${height}"`)
   return <div style={{ width, height, color }} dangerouslySetInnerHTML={{ __html: sized }} />
+}
+
+/** Stands for the app's whole Lucide set (#1241). */
+function StoryGlyph({
+  name,
+  size,
+  color,
+  fallback,
+}: {
+  name: string
+  size: number
+  color: string
+  fallback: ReactNode
+}) {
+  const Glyph = lucide[name as keyof typeof lucide]
+  return Glyph ? <Glyph size={size} color={color} /> : fallback
 }
 
 function useHtmlScheme(): Scheme {
@@ -107,7 +124,7 @@ export function PhoneFrame({
       locale={locale}
       icons={storyIcons}
       width={width}
-      host={{ svg: StorySvg }}
+      host={{ svg: StorySvg, chatGlyph: StoryGlyph }}
     >
       <View
         style={{

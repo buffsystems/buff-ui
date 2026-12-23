@@ -112,7 +112,9 @@ export function SidebarDrawer({
   onNewProject,
   onRegister,
   onView,
+  onProjectNotices,
   onRemoveProject,
+  onChatMore,
   refreshing = false,
   onRefresh,
   onClose,
@@ -153,6 +155,10 @@ export function SidebarDrawer({
   onView?: (view: ChatsView) => void
   /** «Удалить» of a project's menu; absent — the machine cannot remove projects. */
   onRemoveProject?: (projectId: string) => void
+  /** A finger held on a chat of a machine (#1241): its actions. */
+  onChatMore?: (projectId: string, chatId: string) => void
+  /** A project's notifications on this phone (#1243). */
+  onProjectNotices?: (projectId: string) => void
   /** Pull to refresh the drawer's chats (#1220). */
   refreshing?: boolean
   onRefresh?: () => void
@@ -199,6 +205,8 @@ export function SidebarDrawer({
               {...(onNewSession ? { onNewInProject: onNewSession } : {})}
               {...(onOpenProject ? { onProjectDetails: onOpenProject } : {})}
               {...(onRemoveProject ? { onRemoveProject } : {})}
+              {...(onChatMore ? { onChatMore } : {})}
+              {...(onProjectNotices ? { onProjectNotices } : {})}
               {...(onNewProject ? { onNewProject } : {})}
               {...(onAllSessions ? { onMoreChats: onAllSessions } : {})}
               onAccount={onSettings}
@@ -377,6 +385,7 @@ export function SidebarDrawer({
             onAddInstall={onAddInstall}
             {...(onOpenProject ? { onProjectDetails: onOpenProject } : {})}
             {...(onRemoveProject ? { onRemoveProject } : {})}
+            {...(onProjectNotices ? { onProjectNotices } : {})}
           />
         )}
       </View>

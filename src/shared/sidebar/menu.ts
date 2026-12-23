@@ -2,6 +2,10 @@
 // desktop window and the phone ask this and draw the answer with their own components, so the
 // three cannot drift apart. What a section holds is each client's own business; this is the map.
 
+import type { ChatIcon } from './chat-icon.ts'
+
+export * from './chat-icon.ts'
+
 /**
  * Where the sidebar stands: the web client, the desktop window, or the phone — which shows the
  * menu of what it is paired with (the cloud's web chat, or a computer's Buff Code).
@@ -16,7 +20,7 @@ export type SidebarItem =
 export type ChatsView = 'projects' | 'recents'
 
 /** The lists under the menu, in order; the account's plate is pinned to the foot. */
-export type SidebarList = 'projects' | 'chats'
+export type SidebarList = 'pinned' | 'projects' | 'chats'
 
 const ORDER: readonly SidebarItem[] = [
   'search',
@@ -47,9 +51,12 @@ export function sidebarItems(surface: SidebarSurface): SidebarItem[] {
   )
 }
 
-/** The lists under the menu: the projects only in their view; the chats always. */
+/**
+ * The lists under the menu: the pinned chats first, whatever project they are in (#1241); the
+ * projects only in their view; the chats always.
+ */
 export function sidebarLists(view: ChatsView): SidebarList[] {
-  return view === 'projects' ? ['projects', 'chats'] : ['chats']
+  return view === 'projects' ? ['pinned', 'projects', 'chats'] : ['pinned', 'chats']
 }
 
 /**
@@ -82,7 +89,13 @@ export interface SidebarChat {
   state?: ChatState
   /** How many background tasks it holds (#1226). */
   backgroundTasks?: number
+  /** How many answers came since it was last looked at (#1233). */
+  unread?: number
   pinned?: boolean
+  /** Its place among the pinned (#1241): the order they were pinned in. */
+  pinOrder?: number
+  /** The person's own icon (#1241), in place of the stock one. */
+  icon?: ChatIcon
   /** Runs by a schedule: listed under «Запланированные». */
   scheduled?: boolean
   project?: string
@@ -142,7 +155,7 @@ export function changedWords(at: number, now: number, locale: 'ru' | 'en'): stri
 
 /** The chats of «Чаты» as they are grouped: pinned, scheduled, then by day, newest first. */
 /** What the grouping reads of a chat: a client's own record only needs these. */
-export type Grouped = Pick<SidebarChat, 'changedAt' | 'pinned' | 'scheduled'>
+export type Grouped = Pick<SidebarChat, 'changedAt' | 'pinned' | 'pinOrder' | 'scheduled'>
 
 export interface ChatGroups<C extends Grouped = SidebarChat> {
   pinned: C[]
@@ -163,7 +176,8 @@ export function groupChats<C extends Grouped>(chats: readonly C[], now: number):
           : 'earlier'
   const rest = newest.filter((c) => !c.pinned && !c.scheduled)
   return {
-    pinned: newest.filter((c) => c.pinned),
+    // #1241: in the order they were pinned; a machine that does not tell it — newest first.
+    pinned: newest.filter((c) => c.pinned).sort((a, b) => (a.pinOrder ?? 0) - (b.pinOrder ?? 0)),
     scheduled: newest.filter((c) => c.scheduled && !c.pinned),
     days: (['today', 'yesterday', 'week', 'earlier'] as const)
       .map((day) => ({ day, chats: rest.filter((c) => dayOf(c) === day) }))

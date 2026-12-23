@@ -53,11 +53,23 @@ export const base: SessionScreenProps = {
   // #947: the actions under a message.
   onCopyMessage: () => {},
   onShareMessage: () => {},
+  // A chat is never a root page: the menu, then back (#1247).
+  onMenu: () => {},
+  onBack: () => {},
 }
 
 /** The turn is over, its background task still goes (#1215): the chat will go on by itself. */
 export const WaitsBackground: Story = {
   render: () => <SessionScreen {...base} running={false} background />,
+}
+
+/** The latest messages are being asked for (#1242): the line stands where new ones will appear. */
+export const Updating: Story = {
+  render: () => <SessionScreen {...base} running={false} updating />,
+}
+/** The same for a reader further up: the way back to the end says it. */
+export const UpdatingAbove: Story = {
+  render: () => <SessionScreen {...base} running={false} updating initialScroll="top" />,
 }
 
 /** The machine works on the turn: the breathing brain and the timer under the timeline (#742). */
@@ -397,6 +409,19 @@ export const PermissionSubagentEdit: Story = {
 }
 export const QuestionDock: Story = {
   render: () => <SessionScreen {...base} dock={{ kind: 'question', questions, index: 0 }} />,
+}
+/** #1240: вопрос свёрнут в строку — видно всё, что агент написал перед ним. */
+export const QuestionFolded: Story = {
+  ...QuestionDock,
+  play: async ({ canvasElement }) => {
+    canvasElement.querySelector<HTMLElement>('[aria-label="Свернуть и читать чат"]')?.click()
+  },
+}
+/** #1236: на последний вопрос ответили — карточка говорит, что ответ отправляется. */
+export const AnswerSending: Story = {
+  render: () => (
+    <SessionScreen {...base} dock={{ kind: 'question', questions, index: 1 }} dockSending />
+  ),
 }
 /** #1157: вопрос о длинном чате после перерыва — два ответа ядра и «больше не спрашивать». */
 const longChat = {

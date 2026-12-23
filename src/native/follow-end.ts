@@ -54,6 +54,9 @@ export function useFollowEnd(start: 'end' | 'top' = 'end') {
   /** A place the view was put at, asked for again while the list is still being laid out. */
   const place = useRef<{ y: number; tries: number } | null>(null)
   const settlingUntil = useRef(0)
+  /** The content without its tail line, and that line's height, as last laid out. */
+  const body = useRef(0)
+  const tail = useRef(0)
   /** The reader's finger moved the list since the screen last moved it itself. */
   const byHand = useRef(false)
 
@@ -69,7 +72,12 @@ export function useFollowEnd(start: 'end' | 'top' = 'end') {
     if (next.move) ref.current?.scrollToEnd({ animated: next.move === 'toEndSmooth' })
   }
 
-  const onContentSizeChange = (_width?: number, tall?: number) => {
+  /** `under` — the height of a line under the messages that is no message itself (#1242). */
+  const onContentSizeChange = (_width?: number, tall?: number, under = 0) => {
+    const onlyTail =
+      tall !== undefined && under !== tail.current && Math.abs(tall - under - body.current) <= 2
+    tail.current = under
+    if (tall !== undefined) body.current = tall - under
     if (
       placed.current !== null &&
       placed.current !== ref.current &&
@@ -93,6 +101,11 @@ export function useFollowEnd(start: 'end' | 'top' = 'end') {
       // never grows that tall stops waiting after a few tries.
       const enough = tall === undefined || tall >= offset.current + viewport.current
       returning.current = enough ? 0 : returning.current - 1
+      return
+    }
+    // The line came or went: a reader at the end stays there, one further up is told nothing.
+    if (onlyTail) {
+      if (state.current.following) ref.current?.scrollToEnd({ animated: false })
       return
     }
     if (Date.now() - ownAt.current < OWN_MS) {

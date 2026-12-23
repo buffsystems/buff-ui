@@ -14,6 +14,7 @@ export {
   typeLabel as notificationTypeLabel,
 } from './model.ts'
 export { Toggle } from './toggle.tsx'
+export { MuteSheet, NoticesRow, type MuteScope, type MuteTerm, type MuteView } from './mute.tsx'
 export { NotificationRow, NotificationsScreen } from './list.tsx'
 export { NotificationSettingsScreen } from './settings.tsx'
 export { PushNotificationMock, PushPreview } from './push.tsx'

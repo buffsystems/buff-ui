@@ -7,7 +7,7 @@ import type { IconName } from '../icons.ts'
 import { Text } from '../Text.tsx'
 import { useTheme } from '../theme.tsx'
 
-/** A chat in a drawer list: running pulses, waiting is marked; a still dot — its background task goes. */
+/** A chat in a list: what its mark at the row's end says of it. */
 export interface DrawerSession {
   running?: boolean
   background?: boolean
@@ -20,6 +20,7 @@ export function DrawerRow({
   leading,
   icon,
   label,
+  said,
   caption,
   trailing,
   aside,
@@ -32,6 +33,8 @@ export function DrawerRow({
   leading?: React.ReactNode
   icon?: IconName
   label: string
+  /** What a screen reader says, when the row shows more than its label says. */
+  said?: string
   /** A second line under the label, muted. */
   caption?: string
   trailing?: React.ReactNode
@@ -89,7 +92,7 @@ export function DrawerRow({
   const row = (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={said ?? label}
       accessibilityState={{ selected: active }}
       aria-expanded={expanded}
       onPress={onPress}
@@ -125,10 +128,15 @@ export function Note({ children }: { children: string }) {
   )
 }
 
-/** A running session pulses; one waiting for the person is marked. */
+/**
+ * The mark at a row's end, one for every list: the drawer's question where the chat waits for the
+ * person (#1232) — its turn stands until then, so it comes before «at work»; a breathing dot while
+ * the agent works, a still one while a background task is waited for.
+ */
 export function SessionMark({ session }: { session: DrawerSession }) {
+  const theme = useTheme()
+  if (session.attention) return <Icon name="circleHelp" size={18} color={theme.colors.warning} />
   if (session.running) return <StatusDot tone="info" pulse />
-  if (session.attention) return <StatusDot tone="crit" />
   if (session.background) return <StatusDot tone="info" />
   return null
 }

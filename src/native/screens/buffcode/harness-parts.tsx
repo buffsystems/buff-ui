@@ -1,11 +1,11 @@
 /** @jsxRuntime automatic */
 import type { ReactNode } from 'react'
-import { Pressable, View } from 'react-native'
+import { View } from 'react-native'
 import { Badge } from '../../Badge.tsx'
 import { IconButton } from '../../Button.tsx'
-import { Icon } from '../../Icon.tsx'
 import '../../strings/harness.ts'
 import { useT, useTheme } from '../../theme.tsx'
+import { TickBox } from '../../TickBox.tsx'
 import type { Translate } from '../../i18n.ts'
 import {
   harnessAmount,
@@ -48,40 +48,14 @@ export function Tick({
   leaves: HarnessLeaf[]
   picking: Picking
 }) {
-  const theme = useTheme()
-  const c = theme.colors
   const tick = harnessTick(leaves, picking.picked)
-  const disabled = !leaves.some((leaf) => leaf.selectable)
-  const filled = tick !== 'none'
   return (
-    <Pressable
-      accessibilityRole="checkbox"
-      accessibilityState={{ checked: tick === 'some' ? 'mixed' : tick === 'all', disabled }}
-      accessibilityLabel={label}
-      disabled={disabled}
+    <TickBox
+      label={label}
+      tick={tick}
+      disabled={!leaves.some((leaf) => leaf.selectable)}
       onPress={() => picking.onPick(harnessToggle(leaves, picking.picked, tick !== 'all'))}
-      hitSlop={10}
-      style={{
-        width: 20,
-        height: 20,
-        borderRadius: 5,
-        borderWidth: 2,
-        borderColor: filled ? c.primary : c.borderStrong,
-        backgroundColor: filled ? c.primary : 'transparent',
-        alignItems: 'center',
-        justifyContent: 'center',
-        opacity: disabled ? 0.4 : 1,
-      }}
-    >
-      {tick === 'all' && (
-        <Icon name="check" size={12} color={c.primaryForeground} strokeWidth={3} />
-      )}
-      {tick === 'some' && (
-        <View
-          style={{ width: 10, height: 2, borderRadius: 1, backgroundColor: c.primaryForeground }}
-        />
-      )}
-    </Pressable>
+    />
   )
 }
 

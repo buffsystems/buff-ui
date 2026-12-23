@@ -12,6 +12,7 @@ export function Crumbs({
   label,
   steps,
   current,
+  icon,
   className,
 }: {
   /** Names the trail for assistive tech: «Путь». */
@@ -20,6 +21,8 @@ export function Crumbs({
   steps: ReactNode[]
   /** The page itself. */
   current: ReactNode
+  /** Before the page's name: a chat's own icon (#1241). */
+  icon?: ReactNode
   className?: string
 }) {
   return (
@@ -30,6 +33,7 @@ export function Crumbs({
           <ChevronRight aria-hidden className="ui-crumbs__sep" />
         </Fragment>
       ))}
+      {icon}
       <span className="ui-crumbs__current" aria-current="page">
         {current}
       </span>

@@ -140,6 +140,11 @@ export interface NativeHost {
    */
   svg?: ComponentType<{ xml: string; width: number; height: number; color: string }>
   /**
+   * Draws any icon of Lucide's whole set by its name (#1241), `fallback` where the set lacks it.
+   * Without it a chat's chosen icon is a dot of its colour.
+   */
+  chatGlyph?: ComponentType<{ name: string; size: number; color: string; fallback: ReactNode }>
+  /**
    * Draws running text natively (#1165): `EnrichedMarkdownText` of react-native-enriched-markdown
    * in the app, on Android and iOS alike — measured and drawn by one layout, its whole text
    * selectable with handles. Without it running text is React Native's text.

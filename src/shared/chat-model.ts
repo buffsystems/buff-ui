@@ -3,6 +3,7 @@
   machine — projects, sessions, the timeline, the docks, git, automations, workflows — as plain
   data the app hands in. Presentational: nothing here knows how it was fetched.
 */
+import type { ChatIcon } from './sidebar/chat-icon.ts'
 import type { Attachment } from './install-model.ts'
 
 export interface BcProject {
@@ -18,6 +19,8 @@ export interface BcProject {
   color?: string
   /** What the project is about (#1008), for people only: the agent never gets it. */
   description?: string
+  /** Its notifications are off on this phone (#1243). */
+  muted?: boolean
 }
 
 /**
@@ -65,12 +68,20 @@ export interface BcSession {
   backgroundTasks?: number
   /** Waits for the person: a permission, a question. */
   attention?: number
+  /** How many answers came since the chat was last looked at (#1233), on any of the person's clients. */
+  unread?: number
+  /** In the group over the list (#1241), wherever the chat lives. */
+  pinned?: boolean
+  /** The person's own icon (#1241), in place of the stock one. */
+  icon?: ChatIcon
   /** Brought over from another AI service (#973): its name — «ChatGPT». */
   imported?: string
   /** A run of an automation (#1100): folded into that automation's row. */
   run?: { automation: string; title: string }
   /** What the automations' list says of that automation: paused, or gone. */
   runNote?: 'paused' | 'deleted'
+  /** Its notifications are off on this phone (#1243). */
+  muted?: boolean
 }
 
 export interface BcModel {
@@ -404,7 +415,8 @@ export type Dock =
   | {
       kind: 'question'
       questions: Question[]
-      index: number
+      /** The question it opens at; the first when absent. */
+      index?: number
       plan?: boolean
       /** The engine's long-chat question (#1157): answered with «don't ask again». */
       longChat?: boolean

@@ -4,6 +4,7 @@ import { View } from 'react-native'
 import { Avatar, avatarColorOf } from '../../Avatar.tsx'
 import { Badge } from '../../Badge.tsx'
 import { Button, IconButton } from '../../Button.tsx'
+import { ChatIconFilterButton, ChatIconFilterSheet } from '../../ChatIconSheets.tsx'
 import { SectionHeader } from '../../Card.tsx'
 import { EmptyState } from '../../Feedback.tsx'
 import { Segmented } from '../../Field.tsx'
@@ -12,11 +13,14 @@ import { Row, RowGroup } from '../../Row.tsx'
 import '../../strings/project.ts'
 import { Text } from '../../Text.tsx'
 import { useT, useTheme } from '../../theme.tsx'
+import { chatIconKey, usedChatIcons } from '../../../shared/sidebar/chat-icon.ts'
+import { IconFound } from './icon-found.tsx'
 import type { BcProject, BcSession, ProjectsView, StarterOffer } from './model.ts'
 import { ProjectSortButton, ProjectSortSheet, type ProjectSort } from './project-sort.tsx'
 import { Recents } from './recents.tsx'
 import type { RecentHit, TextSearch } from './search-hits.tsx'
 import { Gutter, isLive, MachineShell, skeletonRows } from './shell.tsx'
+import { MutedMark } from '../notifications/mute.tsx'
 
 /** One project the service knows: what it is about, its branch and how many sessions it has. */
 export function ProjectRow({
@@ -42,7 +46,15 @@ export function ProjectRow({
       leading={<Avatar name={project.name} icon="folderGit" {...(color ? { color } : {})} />}
       title={project.name}
       {...(about ? { subtitle: about, subtitleLines: 1, footnote: meta } : { subtitle: meta })}
-      trailing={project.lastActive ? undefined : <Badge tone="neutral">{t('common.empty')}</Badge>}
+      {...(project.muted ? { label: `${project.name}, ${t('notif.mutedMark')}` } : {})}
+      trailing={
+        project.muted || !project.lastActive ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <MutedMark muted={project.muted} />
+            {!project.lastActive && <Badge tone="neutral">{t('common.empty')}</Badge>}
+          </View>
+        ) : undefined
+      }
       chevron={!onMore}
       {...(onMore
         ? {
@@ -77,6 +89,7 @@ export function ProjectsScreen({
   sort = 'recent',
   onSort,
   recents = [],
+  marked = [],
   archived = [],
   recentsLoading = false,
   query = '',
@@ -112,6 +125,9 @@ export function ProjectsScreen({
   onSort?: (sort: ProjectSort) => void
   /** The recent sessions that match the search, the latest first; each names its project. */
   recents?: BcSession[]
+  /** Every chat with an icon of its own (#1241), not only those `recents` holds: what the filter
+   * beside the switch looks through. */
+  marked?: BcSession[]
   /** The chats of all the projects in the archive (#1219), under the recent ones. */
   archived?: BcSession[]
   recentsLoading?: boolean
@@ -147,6 +163,11 @@ export function ProjectsScreen({
   const t = useT()
   const theme = useTheme()
   const [sorting, setSorting] = useState(false)
+  const [icon, setIcon] = useState<string | null>(null)
+  const [picking, setPicking] = useState(false)
+  const used = usedChatIcons(marked)
+  // The last chat with the icon looked for has lost it: every chat again.
+  const looked = used.find((u) => u.key === icon)
   const live = isLive(status)
   // A machine on a computer with no project has nothing to show. A cloud machine's chats need no
   // project (PR-02): with none made yet its chats and the way to a new one are all still there.
@@ -206,19 +227,39 @@ export function ProjectsScreen({
             {onView && !first && (
               <View
                 accessibilityLabel={t('buffcode.view')}
-                style={{ paddingHorizontal: theme.space(4), paddingTop: theme.space(3) }}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: theme.space(2),
+                  paddingHorizontal: theme.space(4),
+                  paddingTop: theme.space(3),
+                }}
               >
-                <Segmented
-                  options={[
-                    { id: 'recent', label: t('buffcode.recent') },
-                    { id: 'projects', label: t('buffcode.projects') },
-                  ]}
-                  value={view}
-                  onChange={(id) => onView(id as ProjectsView)}
-                />
+                <View style={{ flex: 1 }}>
+                  <Segmented
+                    options={[
+                      { id: 'recent', label: t('buffcode.recent') },
+                      { id: 'projects', label: t('buffcode.projects') },
+                    ]}
+                    value={view}
+                    onChange={(id) => onView(id as ProjectsView)}
+                  />
+                </View>
+                {used.length > 0 && (
+                  <ChatIconFilterButton
+                    {...(looked ? { icon: looked.icon } : {})}
+                    onPress={() => setPicking(true)}
+                  />
+                )}
               </View>
             )}
-            {view === 'recent' ? (
+            {onView && !first && looked ? (
+              <IconFound
+                sessions={marked.filter((s) => s.icon && chatIconKey(s.icon) === looked.key)}
+                {...(onOpenSession ? { onOpen: onOpenSession } : {})}
+                {...(live && onSessionMore ? { onMore: onSessionMore } : {})}
+              />
+            ) : view === 'recent' ? (
               <Recents
                 sessions={recents}
                 archived={archived}
@@ -302,6 +343,17 @@ export function ProjectsScreen({
           </>
         )}
       </MachineShell>
+      {picking && (
+        <ChatIconFilterSheet
+          used={used}
+          value={looked?.key ?? null}
+          onChange={(key) => {
+            setPicking(false)
+            setIcon(key)
+          }}
+          onClose={() => setPicking(false)}
+        />
+      )}
       {sorting && (
         <ProjectSortSheet sort={sort} onSort={onSort} onClose={() => setSorting(false)} />
       )}

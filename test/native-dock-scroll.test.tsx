@@ -98,3 +98,41 @@ test('the «waiting above» note leaves its room to the dock while the keyboard 
   kb.hide()
   expect(screen.getByText(/Агент ждёт вашего ответа выше/)).toBeTruthy()
 })
+
+test('an answered question gives way to «sending»; a failed answer finds the picks as they were (#1236)', () => {
+  const session = (dockSending: boolean) =>
+    wrap(
+      <SessionScreen
+        {...base}
+        dock={{ kind: 'question', questions, index: 0 }}
+        dockSending={dockSending}
+      />,
+    )
+  const view = render(session(false))
+  fireEvent.click(screen.getByText('Пришлю финальные метрики'))
+  view.rerender(session(true))
+  expect(screen.getByText('Отправляем ответ…')).toBeTruthy()
+  expect(screen.queryByText('На каких цифрах строить итоги?')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Ответить' })).toBeNull()
+  expect(screen.queryByText(/Агент ждёт вашего ответа выше/)).toBeNull()
+  view.rerender(session(false))
+  expect(screen.queryByText('Отправляем ответ…')).toBeNull()
+  // The pick is still there: the answer can be sent again at once.
+  const reply = screen.getByRole('button', { name: 'Ответить' })
+  expect(reply.getAttribute('aria-disabled') === 'true' || reply.hasAttribute('disabled')).toBe(
+    false,
+  )
+})
+
+test('the next ask starts clean: the picks of the answered one do not carry over (#1236)', () => {
+  const session = (dockId: string) =>
+    wrap(
+      <SessionScreen {...base} dock={{ kind: 'question', questions, index: 0 }} dockId={dockId} />,
+    )
+  const reply = () => screen.getByRole('button', { name: 'Ответить' })
+  const view = render(session('f1'))
+  fireEvent.click(screen.getByText('Пришлю финальные метрики'))
+  expect(reply().getAttribute('aria-disabled')).not.toBe('true')
+  view.rerender(session('f2'))
+  expect(reply().getAttribute('aria-disabled')).toBe('true')
+})

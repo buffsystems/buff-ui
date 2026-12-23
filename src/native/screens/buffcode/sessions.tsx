@@ -1,23 +1,29 @@
 /** @jsxRuntime automatic */
 import { useState } from 'react'
 import { View } from 'react-native'
-import { Badge, StatusDot } from '../../Badge.tsx'
 import { Button, IconButton } from '../../Button.tsx'
 import { EmptyState } from '../../Feedback.tsx'
 import { Input } from '../../Field.tsx'
+import { ChatIconMark } from '../../ChatIcon.tsx'
 import { Icon } from '../../Icon.tsx'
 import type { Install, InstallStatus } from '../../model.ts'
 import { Row, RowGroup } from '../../Row.tsx'
 import { ConfirmSheet, Sheet } from '../../Sheet.tsx'
 import { Text } from '../../Text.tsx'
-import { useT, useTheme } from '../../theme.tsx'
+import { useLocale, useT, useTheme } from '../../theme.tsx'
+import { chatIconWords } from '../../../shared/sidebar/chat-icon-words.ts'
+import { improveWords } from '../../../shared/improve-words.ts'
+import { SessionMark } from '../sidebar-parts.tsx'
 import { SearchHits, searchShows, type RecentHit, type TextSearch } from './search-hits.tsx'
 import type { BcProject, BcSession } from './model.ts'
 import { ArchivedSessions } from './archive.tsx'
 import { BackgroundCount } from './background-tasks.tsx'
+import { UnreadMark, unreadIn } from './unread-mark.tsx'
+import { MutedMark, NoticesRow, type MuteView } from '../notifications/mute.tsx'
 import { ProjectAbout } from './project-about.tsx'
 import { foldRunsInPlace, type RunsInPlace } from '../../../shared/sidebar/menu.ts'
 import '../../strings/runs.ts'
+import '../../strings/sidebar.ts'
 import {
   Eyebrow,
   Gutter,
@@ -35,19 +41,26 @@ const GROUP_KEY: Record<BcSession['group'], string> = {
   older: 'buffcode.older',
 }
 
-/** «работает», or «ждёт фоновую задачу» (#1215): the turn is over, the chat will go on by itself. */
-const stateWord = (t: ReturnType<typeof useT>, session: BcSession) =>
-  session.running
-    ? t('buffcode.running')
-    : session.background
-      ? t('buffcode.waitsBackground')
-      : undefined
+type State = Pick<BcSession, 'running' | 'background' | 'attention'>
 
-/** The dot beside it: it breathes while the agent works and is still while a task is waited for. */
-function StateDot({ session }: { session: BcSession }) {
-  if (session.running) return <StatusDot tone="info" pulse />
-  return session.background ? <StatusDot tone="info" /> : null
+/**
+ * «ждёт вашего ответа» (#1232) comes first: the turn stands until the person answers. Else
+ * «работает», or «ждёт фоновую задачу» (#1215): the turn is over, the chat will go on by itself.
+ */
+const stateWord = (t: ReturnType<typeof useT>, { attention, running, background }: State) => {
+  if (attention) return t('buffcode.waitsYou')
+  if (running) return t('buffcode.running')
+  return background ? t('buffcode.waitsBackground') : undefined
 }
+
+/** What a screen reader says of a row: the number on its icon is not read by itself. */
+const rowLabel = (t: ReturnType<typeof useT>, title: string, unread = 0) =>
+  unread > 0 ? `${title}, ${t('sidebar.unread', { n: unread })}` : title
+
+/** The mark beside the word: the same as in the drawers. */
+const StateMark = ({ state }: { state: State }) => (
+  <SessionMark session={{ ...state, attention: !!state.attention }} />
+)
 
 /** One session: its title, where it was started, when; running and waiting marks. */
 export function SessionRow({
@@ -69,19 +82,28 @@ export function SessionRow({
   return (
     <Row
       leading={
-        <Icon
-          name={
-            session.imported
-              ? 'archive'
-              : onComputer
-                ? ORIGIN_ICON[session.origin as 'window' | 'console']
-                : 'messageSquare'
-          }
-          size={20}
-          color={theme.colors.mutedForeground}
-        />
+        <UnreadMark count={session.unread}>
+          {session.icon ? (
+            <ChatIconMark icon={session.icon} />
+          ) : (
+            <Icon
+              name={
+                session.imported
+                  ? 'archive'
+                  : onComputer
+                    ? ORIGIN_ICON[session.origin as 'window' | 'console']
+                    : 'messageSquare'
+              }
+              size={20}
+              color={theme.colors.mutedForeground}
+            />
+          )}
+        </UnreadMark>
       }
       title={session.title}
+      label={[rowLabel(t, session.title, session.unread), session.muted && t('notif.mutedMark')]
+        .filter(Boolean)
+        .join(', ')}
       subtitle={[
         session.project,
         session.imported
@@ -94,9 +116,9 @@ export function SessionRow({
         .join(' · ')}
       trailing={
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-          {session.attention ? <Badge tone="crit">{session.attention}</Badge> : null}
+          <MutedMark muted={session.muted} />
           <BackgroundCount count={session.backgroundTasks ?? 0} />
-          <StateDot session={session} />
+          <StateMark state={session} />
         </View>
       }
       actions={
@@ -126,27 +148,33 @@ function RunsRows({
   const [open, setOpen] = useState(false)
   const newest = group.runs[0]
   if (!newest) return null
-  const attention = group.runs.reduce((n, run) => n + (run.attention ?? 0), 0)
+  const unread = unreadIn(group.runs)
+  // A run that waits for the person is not always the newest one: the folded row says it for them all.
+  const state = { ...newest, attention: group.runs.filter((run) => run.attention).length }
   return (
     <>
       <Row
-        leading={<Icon name="calendarClock" size={20} color={theme.colors.mutedForeground} />}
+        leading={
+          <UnreadMark count={unread}>
+            <Icon name="calendarClock" size={20} color={theme.colors.mutedForeground} />
+          </UnreadMark>
+        }
         title={group.title}
+        label={rowLabel(t, group.title, unread)}
         subtitle={[
           t('runs.count', { n: group.runs.length }),
           newest.when,
           newest.runNote && t(newest.runNote === 'paused' ? 'runs.paused' : 'runs.deleted'),
-          stateWord(t, newest),
+          stateWord(t, state),
         ]
           .filter(Boolean)
           .join(' · ')}
         trailing={
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-            {attention ? <Badge tone="crit">{attention}</Badge> : null}
             <BackgroundCount
               count={group.runs.reduce((n, run) => n + (run.backgroundTasks ?? 0), 0)}
             />
-            <StateDot session={newest} />
+            <StateMark state={state} />
           </View>
         }
         actions={
@@ -191,12 +219,16 @@ export function SessionGroups({
 }) {
   const t = useT()
   const theme = useTheme()
-  const waiting = lead ? sessions.filter((s) => s.attention) : []
-  const running = lead ? sessions.filter((s) => s.running && !s.attention) : []
+  // #1241: the pinned stand over everything, in the order they were pinned.
+  const pinned = sessions.filter((s) => s.pinned)
+  const free = sessions.filter((s) => !s.pinned)
+  const waiting = lead ? free.filter((s) => s.attention) : []
+  const running = lead ? free.filter((s) => s.running && !s.attention) : []
   // #1100: an automation's runs are one row, in the day of its newest run.
-  const rest = foldRunsInPlace(lead ? sessions.filter((s) => !s.running && !s.attention) : sessions)
+  const rest = foldRunsInPlace(lead ? free.filter((s) => !s.running && !s.attention) : free)
   const dayOf = (item: (typeof rest)[number]) => ('runs' in item ? item.runs[0]?.group : item.group)
   const blocks = [
+    { key: 'pinned', title: t('sidebar.pinned'), items: pinned },
     { key: 'waiting', title: t('buffcode.groupWaiting'), items: foldRunsInPlace(waiting) },
     { key: 'running', title: t('buffcode.groupRunning'), items: foldRunsInPlace(running) },
     ...GROUPS.map((group) => ({
@@ -463,8 +495,13 @@ export function SessionsScreen({
 export function SessionActionsSheet({
   session,
   onRename,
+  onPin,
+  onIcon,
   onMove,
   onExport,
+  onImprove,
+  mute = null,
+  onNotices,
   onArchive,
   onRestore,
   onDelete,
@@ -472,21 +509,45 @@ export function SessionActionsSheet({
 }: {
   session: BcSession
   onRename?: () => void
+  /** «Закрепить» or «Открепить» (#1241), by what the chat is. */
+  onPin?: () => void
+  /** The choice of the chat's own icon (#1241). */
+  onIcon?: () => void
   /** Into a project — a new one too (#999: «Сделать проектом» for a chat outside projects). */
   onMove?: () => void
   onExport?: () => void
+  /** Hand the chat over to train our model (#1237). */
+  onImprove?: () => void
+  /** What silences the chat's notifications on this phone (#1243); null — they are on. */
+  mute?: MuteView | null
+  onNotices?: () => void
   onArchive?: () => void
   onRestore?: () => void
   onDelete?: () => void
   onClose?: () => void
 }) {
   const t = useT()
+  const locale = useLocale()
   return (
     <Sheet title={session.title} onClose={onClose}>
       <RowGroup>
         {onRename && <Row icon="pencil" title={t('common.rename')} onPress={onRename} />}
+        {onPin && (
+          <Row
+            icon={session.pinned ? 'pinOff' : 'pin'}
+            title={t(session.pinned ? 'sidebar.unpin' : 'sidebar.pin')}
+            onPress={onPin}
+          />
+        )}
+        {onIcon && (
+          <Row icon="smilePlus" title={chatIconWords(locale)('change')} onPress={onIcon} />
+        )}
         {onMove && <Row icon="folderGit" title={t('buffcode.moveToProject')} onPress={onMove} />}
         {onExport && <Row icon="download" title={t('buffcode.actExport')} onPress={onExport} />}
+        {onImprove && (
+          <Row icon="sparkles" title={improveWords(locale)('action')} onPress={onImprove} />
+        )}
+        {onNotices && <NoticesRow target="chat" mute={mute} onPress={onNotices} />}
         {onArchive && <Row icon="archive" title={t('buffcode.toArchive')} onPress={onArchive} />}
         {onRestore && <Row icon="undo" title={t('buffcode.fromArchive')} onPress={onRestore} />}
         {onDelete && <Row icon="trash" title={t('common.delete')} onPress={onDelete} destructive />}

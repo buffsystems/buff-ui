@@ -32,6 +32,7 @@
 @import './components/ai-modes.css';
 @import './components/shell.css';
 @import './components/sidebar-list.css';
+@import './components/chat-icon.css';
 @import './components/background-tasks.css';
 @import './components/usage.css';
 @import './components/files.css';
@@ -44,3 +45,5 @@
 @import './components/import.css';
 @import './components/harness-import.css';
 @import './components/run-card.css';
+@import './components/improve.css';
+@import './components/sign-in-offer.css';

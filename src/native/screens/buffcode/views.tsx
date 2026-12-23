@@ -1,10 +1,11 @@
 /** @jsxRuntime automatic */
+import { improveWords } from '../../../shared/improve-words.ts'
 import { Pressable, View } from 'react-native'
 import { Badge } from '../../Badge.tsx'
 import { IconButton } from '../../Button.tsx'
 import { Icon } from '../../Icon.tsx'
 import { Text } from '../../Text.tsx'
-import { useT, useTheme } from '../../theme.tsx'
+import { useLocale, useT, useTheme } from '../../theme.tsx'
 
 export type SessionView = 'session' | 'changes' | 'files' | 'terminal' | 'usage'
 const TABS: SessionView[] = ['session', 'changes', 'files', 'terminal']
@@ -107,6 +108,9 @@ export function ViewMenu({
   onRename,
   onShare,
   onExport,
+  onImprove,
+  muted = false,
+  onNotices,
   onClose,
 }: {
   onUsage?: () => void
@@ -120,9 +124,15 @@ export function ViewMenu({
   onShare?: () => void
   /** The chat as a Markdown or PDF file, made on the machine (#1122). */
   onExport?: () => void
+  /** Hand the chat over to train our model (#1237). */
+  onImprove?: () => void
+  /** The chat's notifications on this phone (#1243): `muted` — off, by itself or by something wider. */
+  muted?: boolean
+  onNotices?: () => void
   onClose?: () => void
 }) {
   const t = useT()
+  const locale = useLocale()
   const theme = useTheme()
   const c = theme.colors
   return (
@@ -169,6 +179,24 @@ export function ViewMenu({
             : []),
           ...(onExport
             ? [{ label: t('buffcode.export'), icon: 'download' as const, onPress: onExport }]
+            : []),
+          ...(onImprove
+            ? [
+                {
+                  label: improveWords(locale)('action'),
+                  icon: 'sparkles' as const,
+                  onPress: onImprove,
+                },
+              ]
+            : []),
+          ...(onNotices
+            ? [
+                {
+                  label: t('notif.title'),
+                  icon: muted ? ('bellOff' as const) : ('bell' as const),
+                  onPress: onNotices,
+                },
+              ]
             : []),
         ].map((item) => (
           <Pressable

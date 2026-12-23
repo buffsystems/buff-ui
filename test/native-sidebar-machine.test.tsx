@@ -278,3 +278,60 @@ test('«Недавние» shows every chat in one list and no projects; the cho
   expect(screen.getByRole('button', { name: /^Агент работает, Меню на осень/ })).toBeTruthy()
   expect(screen.getByRole('button', { name: /^Есть новый ответ, Логотип/ })).toBeTruthy()
 })
+
+test('a chat with answers not seen says how many, whatever else its state is (#1233)', () => {
+  const chat = (id: string, state: 'unread' | 'running', unread: number) => ({
+    id,
+    title: `Чат ${id}`,
+    projectId: 'site',
+    changedAt: NOW - 60_000,
+    state,
+    unread,
+  })
+  render(
+    wrap(
+      <SidebarDrawer
+        installs={[laptop]}
+        currentId="m"
+        {...footer}
+        content={content({
+          view: 'recents',
+          projects: [],
+          chats: [chat('a', 'unread', 2), chat('b', 'running', 3)],
+        })}
+      />,
+    ),
+  )
+  expect(screen.getByRole('button', { name: /^Новых ответов: 2, Чат a/ })).toBeTruthy()
+  expect(
+    screen.getByRole('button', { name: /^Агент работает, Новых ответов: 3, Чат b/ }),
+  ).toBeTruthy()
+})
+
+test('a pinned chat that waits for the person shows it in the pin’s place (#1232)', () => {
+  const pinned = { projectId: 'home', changedAt: NOW, pinned: true }
+  const icon = (title: string) =>
+    screen
+      .getAllByRole('button')
+      .find((button) => button.textContent?.includes(title))
+      ?.querySelector('[data-icon]')
+      ?.getAttribute('data-icon')
+  render(
+    wrap(
+      <SidebarDrawer
+        installs={[laptop]}
+        currentId="m"
+        content={content({
+          view: 'recents',
+          chats: [
+            { ...pinned, id: 'w', title: 'Экспорт отчётов', state: 'waiting' },
+            { ...pinned, id: 'd', title: 'План переезда', state: 'done' },
+          ],
+        })}
+        {...footer}
+      />,
+    ),
+  )
+  expect(icon('Экспорт отчётов')).toBe('circleHelp')
+  expect(icon('План переезда')).toBe('pin')
+})

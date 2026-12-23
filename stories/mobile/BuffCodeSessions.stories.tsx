@@ -39,6 +39,7 @@ export const ProjectNewChat: Story = {
       status={status}
       project={{ ...project!, name: 'Исследования', branch: undefined }}
       sessions={sessions}
+      onMenu={() => {}}
       onBack={() => {}}
       onNew={() => {}}
       onMore={() => {}}
@@ -111,6 +112,7 @@ export const Actions: Story = {
         onRename={() => {}}
         onMove={() => {}}
         onExport={() => {}}
+        onImprove={() => {}}
         onArchive={() => {}}
       />
     </>
@@ -136,6 +138,7 @@ export const ArchivedActions: Story = {
       <SessionActionsSheet
         session={sessions[3]!}
         onExport={() => {}}
+        onImprove={() => {}}
         onRestore={() => {}}
         onDelete={() => {}}
       />

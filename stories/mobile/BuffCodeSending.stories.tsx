@@ -20,7 +20,12 @@ const vm = 'vm347569.cloud.nuxt.network'
 const page = (seconds: number, props: Omit<SendingProps, 'since'>): Story => ({
   render: () => (
     <>
-      <TopBar title="Новый чат" subtitle={props.name} onBack={() => undefined} />
+      <TopBar
+        title="Новый чат"
+        subtitle={props.name}
+        onMenu={() => undefined}
+        onBack={() => undefined}
+      />
       <Screen scroll={false}>
         <SendingView {...props} since={Date.now() - seconds * 1000} />
       </Screen>

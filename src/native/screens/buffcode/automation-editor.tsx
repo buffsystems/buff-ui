@@ -24,6 +24,7 @@ export function AutomationEditorScreen({
   draft,
   editing = false,
   locale = 'ru',
+  onMenu,
   onBack,
   onChange,
   onPickProject,
@@ -36,6 +37,7 @@ export function AutomationEditorScreen({
   draft: AutomationDraft
   editing?: boolean
   locale?: 'ru' | 'en'
+  onMenu?: () => void
   onBack?: () => void
   onChange?: (draft: AutomationDraft) => void
   onPickProject?: () => void
@@ -53,6 +55,7 @@ export function AutomationEditorScreen({
       install={install}
       status={status}
       title={t(editing ? 'buffcode.editAutomation' : 'buffcode.newAutomation')}
+      onMenu={onMenu}
       onBack={onBack}
       onRepair={onRepair}
       footer={

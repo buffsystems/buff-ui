@@ -11,7 +11,8 @@ import {
 import { ChevronRight, Layers } from 'lucide-react'
 import { Slot, Slottable } from '@radix-ui/react-slot'
 import { chatWords } from '../shared/chat/dictionary.ts'
-import type { ChatState } from '../shared/sidebar/menu.ts'
+import type { ChatIcon, ChatState } from '../shared/sidebar/menu.ts'
+import { ChatIconMark } from './ChatIcon.tsx'
 import { ChatStateIcon } from './ChatStateIcon.tsx'
 import { cx } from './cx.ts'
 import { InlineInput } from './InlineInput.tsx'
@@ -44,6 +45,13 @@ export interface ChatRowProps extends Omit<HTMLAttributes<HTMLDivElement>, 'titl
   state?: ChatState
   /** «Агент работает» — said for a state worth hearing; leave out for a chat that just rests. */
   stateLabel?: string
+  /**
+   * The person's own icon (#1241), in place of `mark` and of the state's: the state goes to its
+   * corner. `none` — an empty place while the chat rests, the state's own icon while it does not.
+   */
+  icon?: ChatIcon
+  /** How many answers were not seen, on the own icon's corner; absent — a dot. */
+  unread?: number
   /** A small glyph before the name: a pin, a branch. */
   mark?: ReactNode
   /** A quiet second line: the chat a branch came from. */
@@ -88,7 +96,9 @@ export function ChatRow({
   statusLabel,
   state,
   stateLabel,
-  mark: ownMark,
+  icon,
+  unread,
+  mark: stockMark,
   hint,
   time,
   backgroundTasks = 0,
@@ -126,7 +136,16 @@ export function ChatRow({
   // page or the drawer around it (WCAG 2.4.3); the «…» shows beside it while the row has focus. Not
   // the «…» itself: its tooltip would open and take the next Escape that should close a drawer. A
   // click elsewhere keeps its target.
-  const mark = ownMark ?? (state ? <ChatStateIcon state={state} /> : undefined)
+  const stateMark = state && <ChatStateIcon state={state} />
+  const mark = !icon ? (
+    (stockMark ?? stateMark)
+  ) : icon.type !== 'none' ? (
+    <ChatIconMark icon={icon} state={state} unread={unread} />
+  ) : state && state !== 'done' ? (
+    stateMark
+  ) : (
+    <></>
+  )
   const row = useRef<HTMLDivElement>(null)
   const wasEditing = useRef(editing)
   useLayoutEffect(() => {

@@ -1,7 +1,7 @@
 /** @jsxRuntime automatic */
 import { useState } from 'react'
 import { Pressable, View } from 'react-native'
-import { Button } from '../../Button.tsx'
+import { Button, IconButton } from '../../Button.tsx'
 import { Icon } from '../../Icon.tsx'
 import { Choice } from '../../Choice.tsx'
 import { Input } from '../../Field.tsx'
@@ -69,69 +69,148 @@ export function PlanDock({
 /** The option of the engine's plan form that means «go ahead». */
 export const PLAN_APPROVE = 'approve'
 
+/** What the person picked and typed for one question, before the answers are sent. */
+interface Draft {
+  picked: string[]
+  custom: string
+}
+
+const EMPTY: Draft = { picked: [], custom: '' }
+
+/** Where one answer is asked, a picked option is it; what was typed before stays in the field. */
+const answersOf = (draft: Draft = EMPTY, multiple = false): string[] => {
+  const own = draft.custom.trim()
+  if (!own || (!multiple && draft.picked.length > 0)) return draft.picked
+  return [...draft.picked, own]
+}
+
+/** Unsent answers by the ask's id: a permission asked meanwhile or a look at another chat takes
+ *  the dock off the screen, not the answers. */
+const kept = new Map<string, { tab: number; drafts: Draft[] }>()
+
 /**
  * The agent's questions, one at a time: options (one or several) and an own answer typed in
- * place; «Next» walks the questions, the last one replies. The picks are local visual state
- * until the reply.
+ * place. The arrows in the title row walk the questions freely (#1240), answered or not; the
+ * answers go together, once every question has one — the first without is opened otherwise.
  */
 export function QuestionDock({
+  id,
   questions,
   index = 0,
   disabled = false,
-  onNext,
   onReply,
   onDismiss,
 }: {
+  /** The ask: its unsent answers are kept under this name. */
+  id?: string
   questions: Question[]
+  /** The question it opens at. */
   index?: number
   disabled?: boolean
-  onNext?: (answers: string[]) => void
-  onReply?: (answers: string[]) => void
+  /** The answers of every question, in their order. */
+  onReply?: (answers: string[][]) => void
   onDismiss?: () => void
 }) {
   const t = useT()
   const theme = useTheme()
-  const question = questions[index]
-  const [picked, setPicked] = useState<string[]>([])
-  const [custom, setCustom] = useState('')
+  const [{ tab, drafts }, setState] = useState(
+    () => (id !== undefined && kept.get(id)) || { tab: index, drafts: [] as Draft[] },
+  )
+  /** The question the person was brought to because it has no answer yet. */
+  const [missed, setMissed] = useState<number>()
+  const question = questions[tab]
   if (!question) return null
-  const multiple = question.multiple === true
-  const last = index >= questions.length - 1
-  const answers = [...picked, ...(custom.trim() ? [custom.trim()] : [])]
-  const toggle = (value: string) =>
-    setPicked((v) =>
-      multiple ? (v.includes(value) ? v.filter((x) => x !== value) : [...v, value]) : [value],
-    )
-  // Typing an own answer to a single-choice question is the choice.
-  const typeOwn = (text: string) => {
-    setCustom(text)
-    if (!multiple && text.trim()) setPicked([])
+  const save = (next: { tab: number; drafts: Draft[] }) => {
+    if (id !== undefined) kept.set(id, next)
+    setState(next)
   }
+  const go = (to: number) => save({ tab: to, drafts })
+  const draft = drafts[tab] ?? EMPTY
+  const change = (next: Draft) =>
+    save({ tab, drafts: questions.map((_, i) => (i === tab ? next : (drafts[i] ?? EMPTY))) })
+  const multiple = question.multiple === true
+  const total = questions.length
+  const answers = questions.map((q, i) => answersOf(drafts[i], q.multiple))
+  const without = answers.findIndex((a) => a.length === 0)
+  const answered = answers[tab]!.length > 0
+  const reply = without === -1 || tab === total - 1
+  const toggle = (value: string) =>
+    change({
+      ...draft,
+      picked: !multiple
+        ? [value]
+        : draft.picked.includes(value)
+          ? draft.picked.filter((x) => x !== value)
+          : [...draft.picked, value],
+    })
+  // Typing an own answer to a single-choice question is the choice.
+  const typeOwn = (custom: string) =>
+    change({ picked: !multiple && custom.trim() ? [] : draft.picked, custom })
+  const press = () => {
+    if (!reply) return go(tab + 1)
+    if (without !== -1) {
+      setMissed(without)
+      return go(without)
+    }
+    if (id !== undefined) kept.delete(id)
+    onReply?.(answers)
+  }
+  const dismiss = () => {
+    if (id !== undefined) kept.delete(id)
+    onDismiss?.()
+  }
+  const place = t('buffcode.questionOf', { n: tab + 1, total })
   return (
     <DockFrame
+      // Each question opens at its top.
+      key={tab}
       icon="circleHelp"
       title={t('buffcode.questionTitle')}
-      badge={
-        questions.length > 1
-          ? t('buffcode.questionOf', { n: index + 1, total: questions.length })
-          : undefined
-      }
+      summary={question.text}
+      {...(total > 1
+        ? {
+            badge: place,
+            steps: (
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <IconButton
+                  icon="chevronLeft"
+                  size="sm"
+                  label={t('buffcode.questionPrevious')}
+                  disabled={tab === 0}
+                  onPress={() => go(tab - 1)}
+                />
+                <Text variant="caption" tone="muted">
+                  {place}
+                </Text>
+                <IconButton
+                  icon="chevronRight"
+                  size="sm"
+                  label={t('buffcode.questionNext')}
+                  disabled={tab === total - 1}
+                  onPress={() => go(tab + 1)}
+                />
+              </View>
+            ),
+          }
+        : {})}
       footer={
         <>
-          <Button size="sm" variant="ghost" disabled={disabled} onPress={onDismiss}>
-            {t('buffcode.dismiss')}
-          </Button>
-          <Button
-            size="sm"
-            variant="primary"
-            disabled={disabled || answers.length === 0}
-            onPress={() => (last ? onReply?.(answers) : onNext?.(answers))}
-          >
-            {last ? t('buffcode.reply') : t('buffcode.next')}
+          {onDismiss && (
+            <Button size="sm" variant="ghost" disabled={disabled} onPress={dismiss}>
+              {t('buffcode.dismiss')}
+            </Button>
+          )}
+          <Button size="sm" variant="primary" disabled={disabled || !answered} onPress={press}>
+            {reply ? t('buffcode.reply') : t('buffcode.next')}
           </Button>
         </>
       }
     >
+      {missed === tab && !answered && (
+        <Text variant="caption" tone="muted" accessibilityLiveRegion="polite">
+          {t('buffcode.questionMissed')}
+        </Text>
+      )}
       <Text>{question.text}</Text>
       <View style={{ gap: theme.space(2) }}>
         {question.options.map((option) => (
@@ -139,7 +218,7 @@ export function QuestionDock({
             key={option.value}
             label={option.label}
             hint={option.hint}
-            picked={picked.includes(option.value)}
+            picked={draft.picked.includes(option.value)}
             multiple={multiple}
             disabled={disabled}
             onPress={() => toggle(option.value)}
@@ -149,7 +228,7 @@ export function QuestionDock({
           icon="pencil"
           rows={2}
           placeholder={t('buffcode.ownAnswerPlaceholder')}
-          value={custom}
+          value={draft.custom}
           onChangeText={typeOwn}
           editable={!disabled}
           accessibilityLabel={t('buffcode.ownAnswer')}
@@ -188,6 +267,7 @@ export function LongChatDock({
     <DockFrame
       icon="history"
       title={t('buffcode.longChatTitle')}
+      summary={question.text}
       footer={
         <>
           {onDismiss && (

@@ -36,8 +36,8 @@ describe('the sidebar’s menu', () => {
   })
 
   it('shows the projects only in their view; the chats always', () => {
-    assert.deepEqual(sidebarLists('projects'), ['projects', 'chats'])
-    assert.deepEqual(sidebarLists('recents'), ['chats'])
+    assert.deepEqual(sidebarLists('projects'), ['pinned', 'projects', 'chats'])
+    assert.deepEqual(sidebarLists('recents'), ['pinned', 'chats'])
   })
 
   it('has the account’s plate where the cloud is, pinned to the foot — on the web and the phone', () => {
