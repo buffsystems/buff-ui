@@ -1,7 +1,6 @@
 /** @jsxRuntime automatic */
-// The chats of the machine that carry the icon looked for (#1241): in place of either list of its
-// main screen, whatever project they are in.
-import { View } from 'react-native'
+// The chats that carry the icon looked for (#1241): in place of either list of the machine's main
+// screen, whatever project they are in, and of the list on a project's page (#1257).
 import { chatIconWords } from '../../../shared/sidebar/chat-icon-words.ts'
 import { RowGroup } from '../../Row.tsx'
 import { useLocale, useTheme } from '../../theme.tsx'
@@ -21,20 +20,18 @@ export function IconFound({
   const t = chatIconWords(useLocale())
   const theme = useTheme()
   return (
-    <View style={{ paddingTop: theme.space(3) }}>
-      <Gutter gap={theme.space(2)}>
-        <Eyebrow>{`${t('found')} · ${sessions.length}`}</Eyebrow>
-        <RowGroup>
-          {sessions.map((session) => (
-            <SessionRow
-              key={session.id}
-              session={session}
-              onPress={() => onOpen?.(session.projectId, session.id)}
-              {...(onMore ? { onMore: () => onMore(session.projectId, session.id) } : {})}
-            />
-          ))}
-        </RowGroup>
-      </Gutter>
-    </View>
+    <Gutter gap={theme.space(2)}>
+      <Eyebrow>{`${t('found')} · ${sessions.length}`}</Eyebrow>
+      <RowGroup>
+        {sessions.map((session) => (
+          <SessionRow
+            key={session.id}
+            session={session}
+            onPress={() => onOpen?.(session.projectId, session.id)}
+            {...(onMore ? { onMore: () => onMore(session.projectId, session.id) } : {})}
+          />
+        ))}
+      </RowGroup>
+    </Gutter>
   )
 }

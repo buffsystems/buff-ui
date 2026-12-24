@@ -291,6 +291,7 @@ export function RegisterScreen({
   password,
   accepted,
   abroad,
+  news,
   error,
   busy = false,
   onEmail,
@@ -298,6 +299,7 @@ export function RegisterScreen({
   onPassword,
   onAccept,
   onAbroad,
+  onNews,
   onTerms,
   onPrivacy,
   onSubmit,
@@ -314,6 +316,9 @@ export function RegisterScreen({
   /** The consent to the transfer abroad — its own checkbox (#964): a consent is a document of
    *  its own; the server refuses a registration without it as well. */
   abroad: boolean
+  /** The letters about what Buff Code can do (#978): the person's own choice, never required;
+   *  absent — not offered. */
+  news?: boolean
   error?: string
   busy?: boolean
   onEmail?: (text: string) => void
@@ -321,6 +326,7 @@ export function RegisterScreen({
   onPassword?: (text: string) => void
   onAccept?: (accepted: boolean) => void
   onAbroad?: (abroad: boolean) => void
+  onNews?: (news: boolean) => void
   /** The documents the checkbox names: the app opens them outside. */
   onTerms?: () => void
   onPrivacy?: () => void
@@ -426,6 +432,16 @@ export function RegisterScreen({
         >
           {t('account.abroad')}
         </Consent>
+        {news !== undefined && (
+          <Consent
+            picked={news}
+            disabled={busy}
+            label={t('account.news')}
+            onPress={() => onNews?.(!news)}
+          >
+            {t('account.news')}
+          </Consent>
+        )}
         {tried && wrong.consent && (
           <Text variant="caption" tone="destructive" accessibilityLiveRegion="polite">
             {wrong.consent}

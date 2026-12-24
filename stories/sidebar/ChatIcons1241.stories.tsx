@@ -13,7 +13,7 @@ import type { ChatIcon, ChatIconChoices, ChatState } from '../../src/shared/side
 import { chatIconChoices } from '../../src/shared/sidebar/icon-choices.ts'
 import { appFrame } from '../chat/frame.tsx'
 import { STATE_WORDS } from './fixtures.ts'
-import { MARKED } from './icons-1241.ts'
+import { MARKED, RECENT_ICONS } from './icons-1241.ts'
 import { SidebarDemo } from './SidebarDemo.tsx'
 
 /**
@@ -101,7 +101,7 @@ function Picker({ start, choices = CHOICES }: { start?: ChatIcon; choices?: Chat
           </MenuList>
         </div>
         <div className="ui-popover">
-          <ChatIconPicker value={icon} choices={choices} onPick={setIcon} />
+          <ChatIconPicker value={icon} choices={choices} recent={RECENT_ICONS} onPick={setIcon} />
         </div>
       </div>
     </SidebarDemo>

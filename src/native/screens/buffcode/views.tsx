@@ -1,5 +1,6 @@
 /** @jsxRuntime automatic */
 import { improveWords } from '../../../shared/improve-words.ts'
+import { chatIconWords } from '../../../shared/sidebar/chat-icon-words.ts'
 import { Pressable, View } from 'react-native'
 import { Badge } from '../../Badge.tsx'
 import { IconButton } from '../../Button.tsx'
@@ -106,6 +107,7 @@ export function ViewMenu({
   onUndo,
   onRedo,
   onRename,
+  onIcon,
   onShare,
   onExport,
   onImprove,
@@ -120,6 +122,8 @@ export function ViewMenu({
   onUndo?: () => void
   onRedo?: () => void
   onRename?: () => void
+  /** The choice of the chat's own icon (#1257). */
+  onIcon?: () => void
   /** A public link to the session (#821). */
   onShare?: () => void
   /** The chat as a Markdown or PDF file, made on the machine (#1122). */
@@ -173,6 +177,15 @@ export function ViewMenu({
             : []),
           ...(onRename
             ? [{ label: t('buffcode.rename'), icon: 'pencil' as const, onPress: onRename }]
+            : []),
+          ...(onIcon
+            ? [
+                {
+                  label: chatIconWords(locale)('change'),
+                  icon: 'smilePlus' as const,
+                  onPress: onIcon,
+                },
+              ]
             : []),
           ...(onShare
             ? [{ label: t('share.action'), icon: 'share' as const, onPress: onShare }]

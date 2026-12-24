@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // A chat's own icon in the window and on the web (#1241): in the row, in the picker, in the filter.
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { ChatIconFilter, ChatIconPicker, ChatRow } from '../src/react/index.ts'
@@ -93,4 +93,34 @@ test('the filter is there once an icon is in use; the same press on it shows eve
   await userEvent.click(screen.getByRole('button', { name: 'Найти по иконке' }))
   await userEvent.click(screen.getByRole('button', { name: '🚀, 2' }))
   expect(onChange).toHaveBeenLastCalledWith(null)
+})
+
+// #1263: what was picked lately stands first, each tab its own, until a search.
+test('the icons picked lately come first, each in its colour; a search puts them away', async () => {
+  const onPick = vi.fn()
+  const recent: ChatIcon[] = [
+    { type: 'lucide', name: 'Rocket', color: 'green' },
+    { type: 'emoji', emoji: '🍂' },
+    { type: 'lucide', name: 'Bug', color: 'red' },
+  ]
+  render(<ChatIconPicker choices={choices} recent={recent} onPick={onPick} />)
+  const names = () =>
+    within(screen.getByRole('region', { name: 'Недавние' }))
+      .getAllByRole('button')
+      .map((el) => el.getAttribute('aria-label'))
+  expect(names()).toEqual(['🍂'])
+  expect(screen.getAllByRole('region')[0]?.getAttribute('aria-label')).toBe('Недавние')
+  await userEvent.click(screen.getByRole('button', { name: 'Иконки' }))
+  expect(names()).toEqual(['Rocket', 'Bug'])
+  await userEvent.click(
+    within(screen.getByRole('region', { name: 'Недавние' })).getByRole('button', { name: 'Bug' }),
+  )
+  expect(onPick).toHaveBeenLastCalledWith(recent[2], true)
+  await userEvent.type(screen.getByRole('textbox', { name: 'Найти иконку' }), 'жук')
+  expect(screen.queryByRole('region', { name: 'Недавние' })).toBeNull()
+})
+
+test('nothing picked lately — no section', () => {
+  render(<ChatIconPicker choices={choices} recent={[]} onPick={vi.fn()} />)
+  expect(screen.queryByText('Недавние')).toBeNull()
 })

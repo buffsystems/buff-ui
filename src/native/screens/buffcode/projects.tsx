@@ -254,11 +254,13 @@ export function ProjectsScreen({
               </View>
             )}
             {onView && !first && looked ? (
-              <IconFound
-                sessions={marked.filter((s) => s.icon && chatIconKey(s.icon) === looked.key)}
-                {...(onOpenSession ? { onOpen: onOpenSession } : {})}
-                {...(live && onSessionMore ? { onMore: onSessionMore } : {})}
-              />
+              <View style={{ paddingTop: theme.space(3) }}>
+                <IconFound
+                  sessions={marked.filter((s) => s.icon && chatIconKey(s.icon) === looked.key)}
+                  {...(onOpenSession ? { onOpen: onOpenSession } : {})}
+                  {...(live && onSessionMore ? { onMore: onSessionMore } : {})}
+                />
+              </View>
             ) : view === 'recent' ? (
               <Recents
                 sessions={recents}

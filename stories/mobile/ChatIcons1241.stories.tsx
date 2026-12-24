@@ -6,11 +6,12 @@ import {
   SessionActionsSheet,
   SessionScreen,
   SessionsScreen,
+  ViewMenu,
 } from '../../src/native/screens/buffcode/index.ts'
 import type { DrawerChat } from '../../src/native/screens/sidebar-machine.tsx'
 import { usedChatIcons, type ChatIcon, type ChatsView } from '../../src/shared/sidebar/menu.ts'
 import { NOW, PROJECTS } from '../sidebar/fixtures.ts'
-import { MARKED } from '../sidebar/icons-1241.ts'
+import { MARKED, RECENT_ICONS } from '../sidebar/icons-1241.ts'
 import { chatIconChoices } from '../../src/shared/sidebar/icon-choices.ts'
 import { base } from './BuffCodeSession.stories.tsx'
 import { machine, projects, sessions } from './fixtures-buffcode.ts'
@@ -91,12 +92,32 @@ const page = (
     status={{ kind: 'online' }}
     project={projects[0]}
     sessions={list}
+    marked={list.filter((s) => s.icon)}
     onMore={() => {}}
     onNew={() => {}}
     onBack={() => {}}
   />
 )
 export const ProjectPage: Story = { render: () => page }
+/** #1257: the chat's own «…» offers its icon too. */
+export const ChatMenu: Story = {
+  render: () => (
+    <View style={{ flex: 1 }}>
+      <SessionScreen {...base} session={{ ...base.session, icon: autumn }} />
+      <ViewMenu
+        onUsage={() => {}}
+        onDetails={() => {}}
+        onCompact={() => {}}
+        onUndo={() => {}}
+        onRename={() => {}}
+        onIcon={() => {}}
+        onShare={() => {}}
+        onExport={() => {}}
+        onNotices={() => {}}
+      />
+    </View>
+  ),
+}
 /** «…» of a chat, and a finger held on it in the drawer. */
 export const Actions: Story = {
   render: () => (
@@ -120,7 +141,12 @@ function Pick({ start }: { start: ChatIcon }) {
   return (
     <View style={{ flex: 1 }}>
       <SessionScreen {...base} session={{ ...base.session, icon }} />
-      <ChatIconSheet value={icon} choices={chatIconChoices('ru')} onPick={setIcon} />
+      <ChatIconSheet
+        value={icon}
+        choices={chatIconChoices('ru')}
+        recent={RECENT_ICONS}
+        onPick={setIcon}
+      />
     </View>
   )
 }

@@ -111,6 +111,7 @@ export const Register: Story = {
       password=""
       accepted={false}
       abroad={false}
+      news={false}
       onTerms={() => {}}
       onPrivacy={() => {}}
       onSignIn={() => {}}
@@ -140,6 +141,7 @@ export const RegisterEnglish: Story = {
       password="correct horse"
       accepted
       abroad
+      news
       onTerms={() => {}}
       onPrivacy={() => {}}
       onSignIn={() => {}}

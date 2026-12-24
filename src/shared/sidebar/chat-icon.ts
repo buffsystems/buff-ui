@@ -66,6 +66,13 @@ export interface ChatIconChoices {
   icons: IconChoice[]
 }
 
+/** Which of the icons picked lately (#1263) a tab of the picker shows, the last one first. */
+export const recentIcons = (
+  recent: readonly ChatIcon[] | undefined,
+  tab: 'emoji' | 'icons',
+): ChatIcon[] =>
+  (recent ?? []).filter(({ type }) => type === (tab === 'emoji' ? 'emoji' : 'lucide'))
+
 const plain = (text: string): string => text.toLowerCase().replaceAll('ё', 'е')
 
 /** The choices a query finds: every word of it begins a word of the choice. */

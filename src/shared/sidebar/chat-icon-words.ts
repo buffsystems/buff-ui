@@ -7,6 +7,7 @@ const WORDS = {
   change: ['Сменить иконку', 'Change icon'],
   emoji: ['Эмодзи', 'Emoji'],
   icons: ['Иконки', 'Icons'],
+  recent: ['Недавние', 'Recent'],
   searchEmoji: ['Найти эмодзи', 'Find an emoji'],
   searchIcons: ['Найти иконку', 'Find an icon'],
   color: ['Цвет иконки', 'Icon colour'],

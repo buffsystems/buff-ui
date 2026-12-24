@@ -5,18 +5,21 @@ import { Button, IconButton } from '../../Button.tsx'
 import { EmptyState } from '../../Feedback.tsx'
 import { Input } from '../../Field.tsx'
 import { ChatIconMark } from '../../ChatIcon.tsx'
+import { ChatIconFilterButton, ChatIconFilterSheet } from '../../ChatIconSheets.tsx'
 import { Icon } from '../../Icon.tsx'
 import type { Install, InstallStatus } from '../../model.ts'
 import { Row, RowGroup } from '../../Row.tsx'
 import { ConfirmSheet, Sheet } from '../../Sheet.tsx'
 import { Text } from '../../Text.tsx'
 import { useLocale, useT, useTheme } from '../../theme.tsx'
+import { chatIconKey, usedChatIcons } from '../../../shared/sidebar/chat-icon.ts'
 import { chatIconWords } from '../../../shared/sidebar/chat-icon-words.ts'
 import { improveWords } from '../../../shared/improve-words.ts'
 import { SessionMark } from '../sidebar-parts.tsx'
 import { SearchHits, searchShows, type RecentHit, type TextSearch } from './search-hits.tsx'
 import type { BcProject, BcSession } from './model.ts'
 import { ArchivedSessions } from './archive.tsx'
+import { IconFound } from './icon-found.tsx'
 import { BackgroundCount } from './background-tasks.tsx'
 import { UnreadMark, unreadIn } from './unread-mark.tsx'
 import { MutedMark, NoticesRow, type MuteView } from '../notifications/mute.tsx'
@@ -269,7 +272,8 @@ export function SessionsScreen({
   install,
   status,
   project,
-  sessions,
+  sessions: listed,
+  marked = [],
   archived = [],
   loading = false,
   query = '',
@@ -297,6 +301,9 @@ export function SessionsScreen({
   /** The project whose sessions these are; none in the Setup place. */
   project?: BcProject
   sessions: BcSession[]
+  /** The project's chats with an icon of their own (#1257), whatever `query` is: what the filter
+   * beside the search looks through. */
+  marked?: BcSession[]
   /** The project's chats put into the archive (#1219): a folded part under the list. */
   archived?: BcSession[]
   loading?: boolean
@@ -338,10 +345,23 @@ export function SessionsScreen({
   const t = useT()
   const theme = useTheme()
   const live = isLive(status)
+  const [icon, setIcon] = useState<string | null>(null)
+  const [picking, setPicking] = useState(false)
+  const used = usedChatIcons(marked)
+  // The last chat with the icon looked for has lost it: every chat again.
+  const looked = used.find((u) => u.key === icon)
+  const wanted = query.trim().toLowerCase()
+  const found = marked.filter((s) => s.icon && chatIconKey(s.icon) === looked?.key)
+  const sessions = looked ? found.filter((s) => s.title.toLowerCase().includes(wanted)) : listed
+  // With an icon looked for, the chats' text is searched among its chats alone.
+  const textSearch =
+    search && looked
+      ? { ...search, hits: search.hits.filter((h) => found.some((s) => s.id === h.session)) }
+      : search
   const empty = !loading && sessions.length === 0
   // The search looks through the list; the archive stands under it, not among the found.
   const shelf =
-    archived.length > 0 && !loading && !query ? (
+    archived.length > 0 && !loading && !query && !looked ? (
       <ArchivedSessions sessions={archived} onOpen={onOpen} onMore={live ? onMore : undefined} />
     ) : null
   const newLabel = t(setup ? 'buffcode.newSetup' : 'buffcode.newSession')
@@ -384,107 +404,145 @@ export function SessionsScreen({
       </Gutter>
     ) : null
   return (
-    <MachineShell
-      install={install}
-      status={status}
-      title={setup ? t('buffcode.setupGroup') : (project?.name ?? '')}
-      subtitle={!setup && project?.branch ? `⎇ ${project.branch} · ${install.name}` : install.name}
-      onBack={onBack}
-      onMenu={onMenu}
-      onRepair={onRepair}
-      scroll={!empty || !!shelf || !!onRefresh}
-      fill={empty && !shelf}
-      refreshing={refreshing}
-      onRefresh={onRefresh}
-      actions={
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          {onProjectMore && !setup && (
-            <IconButton
-              icon="ellipsis"
-              label={t('common.more')}
-              onPress={onProjectMore}
-              disabled={!live}
-            />
-          )}
-          <IconButton icon="plus" label={newLabel} onPress={onNew} disabled={!live} />
-        </View>
-      }
-    >
-      {empty && !query && !places && !about && !shelf ? (
-        <EmptyState
-          icon={setup ? 'plug' : 'messageSquare'}
-          title={t(setup ? 'buffcode.setupHint' : 'buffcode.noSessions')}
-          text={t(
-            setup
-              ? 'buffcode.setupEmpty'
-              : install.cloud
-                ? 'buffcode.noSessionsCloudText'
-                : 'buffcode.noSessionsText',
-          )}
-          action={live ? { label: newLabel, icon: 'plus', onPress: onNew } : undefined}
-        />
-      ) : (
-        // Not scrolled while empty: the column takes the screen, so the empty state below the
-        // project's head has room to centre in (on a phone it collapsed otherwise).
-        <View
-          style={{
-            paddingTop: theme.space(3),
-            gap: theme.space(3),
-            flex: empty && !shelf ? 1 : undefined,
-          }}
-        >
-          {about}
-          {places}
-          {/* Nothing to search in a project with no chat yet. */}
-          {(!empty || query || loading) && (
-            <Gutter gap={theme.space(3)}>
-              <Input
-                icon="search"
-                placeholder={t('buffcode.searchSessions')}
-                value={query}
-                onChangeText={onQuery}
+    <>
+      <MachineShell
+        install={install}
+        status={status}
+        title={setup ? t('buffcode.setupGroup') : (project?.name ?? '')}
+        subtitle={
+          !setup && project?.branch ? `⎇ ${project.branch} · ${install.name}` : install.name
+        }
+        onBack={onBack}
+        onMenu={onMenu}
+        onRepair={onRepair}
+        scroll={!empty || !!shelf || !!onRefresh}
+        fill={empty && !shelf}
+        refreshing={refreshing}
+        onRefresh={onRefresh}
+        actions={
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            {onProjectMore && !setup && (
+              <IconButton
+                icon="ellipsis"
+                label={t('common.more')}
+                onPress={onProjectMore}
+                disabled={!live}
               />
-              {/* #1073: a project's new chat right under the search, in the accent — «+» in the
+            )}
+            <IconButton icon="plus" label={newLabel} onPress={onNew} disabled={!live} />
+          </View>
+        }
+      >
+        {empty && !query && !places && !about && !shelf ? (
+          <EmptyState
+            icon={setup ? 'plug' : 'messageSquare'}
+            title={t(setup ? 'buffcode.setupHint' : 'buffcode.noSessions')}
+            text={t(
+              setup
+                ? 'buffcode.setupEmpty'
+                : install.cloud
+                  ? 'buffcode.noSessionsCloudText'
+                  : 'buffcode.noSessionsText',
+            )}
+            action={live ? { label: newLabel, icon: 'plus', onPress: onNew } : undefined}
+          />
+        ) : (
+          // Not scrolled while empty: the column takes the screen, so the empty state below the
+          // project's head has room to centre in (on a phone it collapsed otherwise).
+          <View
+            style={{
+              paddingTop: theme.space(3),
+              gap: theme.space(3),
+              flex: empty && !shelf ? 1 : undefined,
+            }}
+          >
+            {about}
+            {places}
+            {/* Nothing to search in a project with no chat yet. */}
+            {(!empty || query || loading) && (
+              <Gutter gap={theme.space(3)}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space(2) }}>
+                  <View style={{ flex: 1 }}>
+                    <Input
+                      icon="search"
+                      placeholder={t('buffcode.searchSessions')}
+                      value={query}
+                      onChangeText={onQuery}
+                    />
+                  </View>
+                  {used.length > 0 && (
+                    <ChatIconFilterButton
+                      {...(looked ? { icon: looked.icon } : {})}
+                      onPress={() => setPicking(true)}
+                    />
+                  )}
+                </View>
+                {/* #1073: a project's new chat right under the search, in the accent — «+» in the
                   corner is easy to miss on a phone. */}
-              {onNew && !setup && (
-                <Button variant="primary" block leadingIcon="plus" onPress={onNew} disabled={!live}>
-                  {newLabel}
-                </Button>
-              )}
-            </Gutter>
-          )}
-          {loading ? (
-            skeletonRows(theme, 5)
-          ) : empty && !query ? (
-            <EmptyState
-              icon="messageSquare"
-              title={t('buffcode.noSessions')}
-              text={t(install.cloud ? 'buffcode.noSessionsCloudText' : 'buffcode.noSessionsText')}
-              action={live ? { label: newLabel, icon: 'plus', onPress: onNew } : undefined}
-            />
-          ) : empty && !searchShows(search) ? (
-            <Text tone="muted" align="center" style={{ padding: theme.space(6) }}>
-              {t('buffcode.noResults')}
-            </Text>
-          ) : (
-            <>
-              {!empty && (
-                <SessionGroups
-                  sessions={sessions}
-                  onOpen={onOpen}
-                  onMore={live ? onMore : undefined}
-                />
-              )}
-              {/* The same search as on the machine's main list (C1-22): the chats' text too. */}
-              {search && (
-                <SearchHits search={search} {...(onOpenHit ? { onOpen: onOpenHit } : {})} />
-              )}
-            </>
-          )}
-          {shelf}
-        </View>
+                {onNew && !setup && (
+                  <Button
+                    variant="primary"
+                    block
+                    leadingIcon="plus"
+                    onPress={onNew}
+                    disabled={!live}
+                  >
+                    {newLabel}
+                  </Button>
+                )}
+              </Gutter>
+            )}
+            {loading ? (
+              skeletonRows(theme, 5)
+            ) : empty && !query ? (
+              <EmptyState
+                icon="messageSquare"
+                title={t('buffcode.noSessions')}
+                text={t(install.cloud ? 'buffcode.noSessionsCloudText' : 'buffcode.noSessionsText')}
+                action={live ? { label: newLabel, icon: 'plus', onPress: onNew } : undefined}
+              />
+            ) : empty && !searchShows(textSearch) ? (
+              <Text tone="muted" align="center" style={{ padding: theme.space(6) }}>
+                {t('buffcode.noResults')}
+              </Text>
+            ) : (
+              <>
+                {looked && !empty && (
+                  <IconFound
+                    sessions={sessions}
+                    onOpen={(_project, id) => onOpen?.(id)}
+                    {...(live && onMore ? { onMore: (_project, id) => onMore(id) } : {})}
+                  />
+                )}
+                {!looked && !empty && (
+                  <SessionGroups
+                    sessions={sessions}
+                    onOpen={onOpen}
+                    onMore={live ? onMore : undefined}
+                  />
+                )}
+                {/* The same search as on the machine's main list (C1-22): the chats' text too. */}
+                {textSearch && (
+                  <SearchHits search={textSearch} {...(onOpenHit ? { onOpen: onOpenHit } : {})} />
+                )}
+              </>
+            )}
+            {shelf}
+          </View>
+        )}
+      </MachineShell>
+      {picking && (
+        <ChatIconFilterSheet
+          used={used}
+          value={looked?.key ?? null}
+          onChange={(key) => {
+            setPicking(false)
+            setIcon(key)
+          }}
+          onClose={() => setPicking(false)}
+        />
       )}
-    </MachineShell>
+    </>
   )
 }
 

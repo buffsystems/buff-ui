@@ -69,6 +69,10 @@ export const S = defineStrings({
     ru: 'Даю согласие на передачу моих запросов, файлов и переписки с агентом поставщикам моделей за пределами России',
     en: 'I consent to my requests, files and conversations with the agent going to model providers outside Russia',
   },
+  'account.news': {
+    ru: 'Даю согласие на письма о возможностях Buff Code. Необязательно, отписаться можно в любом письме',
+    en: 'I agree to receive letters about what Buff Code can do. Optional, and every letter has an unsubscribe link',
+  },
   'account.agree': { ru: 'Принимаю', en: 'I accept the' },
   'account.and': { ru: 'и', en: 'and the' },
   'account.termsInline': { ru: 'пользовательское соглашение', en: 'user agreement' },

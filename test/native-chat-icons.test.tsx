@@ -5,6 +5,8 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { ICON_NAMES, NativeProvider, SidebarDrawer, type IconSet } from '../src/native/index.ts'
 import { ChatIconSheet } from '../src/native/ChatIconSheets.tsx'
+import { SessionsScreen, ViewMenu } from '../src/native/screens/buffcode/index.ts'
+import type { BcSession } from '../src/native/screens/buffcode/model.ts'
 import type { DrawerChat } from '../src/native/screens/sidebar-machine.tsx'
 
 afterEach(cleanup)
@@ -124,4 +126,114 @@ test('a chosen icon is told in the colour picked', () => {
   expect(onPick).toHaveBeenLastCalledWith({ type: 'lucide', name: 'Bug', color: 'blue' }, false)
   fireEvent.click(screen.getByRole('button', { name: 'Rocket' }))
   expect(onPick).toHaveBeenLastCalledWith({ type: 'lucide', name: 'Rocket', color: 'blue' }, true)
+})
+
+// #1263: what was picked lately stands over the list, until a search.
+test('the sheet shows the icons picked lately first, in their colours', () => {
+  const onPick = vi.fn()
+  const bug = { type: 'lucide', name: 'Bug', color: 'red' } as const
+  render(
+    <NativeProvider icons={icons} locale="ru">
+      <ChatIconSheet
+        choices={{
+          emoji: [{ title: 'Природа', items: [{ id: '🍂', words: 'листья' }] }],
+          icons: [{ id: 'Rocket', words: 'ракета' }],
+        }}
+        recent={[bug, rocket]}
+        onPick={onPick}
+      />
+    </NativeProvider>,
+  )
+  const picks = () =>
+    screen
+      .getAllByRole('button')
+      .map((el) => el.getAttribute('aria-label'))
+      .filter((name) => ['🚀', '🍂', 'Bug', 'Rocket'].includes(name ?? ''))
+  expect(screen.getByText('Недавние')).toBeTruthy()
+  expect(picks()).toEqual(['🚀', '🍂'])
+  fireEvent.click(screen.getByText('Иконки'))
+  expect(picks()).toEqual(['Bug', 'Rocket'])
+  fireEvent.click(screen.getByRole('button', { name: 'Bug' }))
+  expect(onPick).toHaveBeenLastCalledWith(bug, true)
+  fireEvent.change(screen.getByPlaceholderText('Найти иконку'), { target: { value: 'ракета' } })
+  expect(screen.queryByText('Недавние')).toBeNull()
+})
+
+const row = (id: string, more: Partial<BcSession> = {}): BcSession => ({
+  id,
+  projectId: 'site',
+  title: `Чат ${id}`,
+  when: '14:02',
+  origin: 'phone',
+  group: 'today',
+  running: false,
+  ...more,
+})
+function projectPage(query = '') {
+  const old = row('c', { icon: rocket, group: 'older' })
+  const all = [row('a', { icon: rocket }), row('b')]
+  const onOpen = vi.fn()
+  const page = (q: string) => (
+    <NativeProvider icons={icons} locale="ru">
+      <SessionsScreen
+        install={{
+          id: 'm',
+          kind: 'machine',
+          name: 'MacBook',
+          status: { kind: 'online' },
+          attention: 0,
+        }}
+        status={{ kind: 'online' }}
+        sessions={all.filter((s) => s.title.includes(q))}
+        marked={[all[0]!, old]}
+        query={q}
+        onOpen={onOpen}
+        search={{
+          hits: ['a', 'b'].map((session) => ({
+            session,
+            projectId: 'site',
+            message: 'm1',
+            title: `Найдено ${session}`,
+            before: '',
+            match: 'слово',
+            after: '',
+          })),
+        }}
+      />
+    </NativeProvider>
+  )
+  const { rerender } = render(page(query))
+  return { onOpen, ask: (q: string) => rerender(page(q)) }
+}
+
+test('a project page finds its chats by an icon, beside the search and together with it (#1257)', () => {
+  const { onOpen, ask } = projectPage()
+  expect(titles()).toEqual(['Чат a', 'Чат b'])
+  fireEvent.click(screen.getByRole('button', { name: 'Найти по иконке' }))
+  fireEvent.click(screen.getByRole('button', { name: '🚀, 2' }))
+  expect(titles()).toEqual(['Чат a', 'Чат c'])
+  expect(screen.queryByText('Найдено a')).not.toBeNull()
+  expect(screen.queryByText('Найдено b')).toBeNull()
+  fireEvent.click(screen.getByText('Чат c'))
+  expect(onOpen).toHaveBeenCalledWith('c')
+  ask('Чат c')
+  expect(titles()).toEqual(['Чат c'])
+  ask('')
+  fireEvent.click(screen.getByRole('button', { name: 'Найти по иконке' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Показать все чаты' }))
+  expect(titles()).toEqual(['Чат a', 'Чат b'])
+})
+
+test("the chat's own menu offers its icon only where it can be changed (#1257)", () => {
+  const onIcon = vi.fn()
+  const menu = (more: object) => (
+    <NativeProvider icons={icons} locale="ru">
+      <ViewMenu {...more} />
+    </NativeProvider>
+  )
+  const { rerender } = render(menu({}))
+  expect(screen.queryByText('Сменить иконку')).toBeNull()
+  rerender(menu({ onIcon }))
+  fireEvent.click(screen.getByText('Сменить иконку'))
+  expect(onIcon).toHaveBeenCalledOnce()
 })
