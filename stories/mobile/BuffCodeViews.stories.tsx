@@ -102,6 +102,43 @@ export const HtmlPage: Story = {
     />
   ),
 }
+/** #1282: файл с компьютера — «Сохранить» и меню; часть файла докачивается или ждёт связи. */
+const STEP = `ISO-10303-21;\nHEADER;\n${Array.from({ length: 40 }, (_, i) => `#${i + 10}=CONTEXT_DEPENDENT_SHAPE_REPRESENTATION(#${i + 62},#${i + 176});`).join('\n')}`
+const step = { path: 'work/поиск корпуса DTN085/Корпус DTN085 с крышкой.step', content: STEP }
+const handing = {
+  onSaveFile: () => undefined,
+  onShareFile: () => undefined,
+  onCopyFile: () => undefined,
+  onAddFileToChat: () => undefined,
+}
+export const FileSave: Story = {
+  render: () => <SessionScreen {...base} {...handing} view="files" openFile={step} />,
+}
+export const FileFetching: Story = {
+  render: () => (
+    <SessionScreen
+      {...base}
+      {...handing}
+      view="files"
+      openFile={{
+        ...step,
+        partial: true,
+        fetching: { done: 1.2 * 1024 * 1024, total: 4.8 * 1024 * 1024, eta: 9 },
+      }}
+    />
+  ),
+}
+export const FilePartOffline: Story = {
+  render: () => (
+    <SessionScreen
+      {...base}
+      {...handing}
+      status={{ kind: 'offline', since: '20:12' }}
+      view="files"
+      openFile={{ ...step, partial: true }}
+    />
+  ),
+}
 /** Файл в пути (#809): сколько пришло из скольких и сколько ещё ждать. */
 export const FileDownloading: Story = {
   render: () => (

@@ -344,7 +344,14 @@ export const S = defineStrings({
   // #808: a page shown rendered or as its source.
   'buffcode.viewCode': { ru: 'Код', en: 'Code' },
   'buffcode.viewText': { ru: 'Текст', en: 'Text' },
-  'buffcode.copyFile': { ru: 'Скопировать текст файла', en: 'Copy the file’s text' },
+  'buffcode.copyFile': { ru: 'Скопировать текст', en: 'Copy the text' },
+  // #1282: the open file's menu, and why a part of a file cannot be handed on.
+  'buffcode.shareFile': { ru: 'Поделиться файлом', en: 'Share the file' },
+  'buffcode.addFileToChat': { ru: 'Добавить в чат', en: 'Add to chat' },
+  'buffcode.filePartial': {
+    ru: 'Файл загружен не целиком. Сохранить его можно будет, когда вернётся связь с компьютером.',
+    en: 'Only a part of the file is here. You can save it once the computer is connected again.',
+  },
   'buffcode.goalPause': { ru: 'Пауза', en: 'Pause' },
   'buffcode.goalResume': { ru: 'Продолжить', en: 'Resume' },
   'buffcode.goalReset': { ru: 'Сбросить', en: 'Reset' },

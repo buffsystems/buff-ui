@@ -134,6 +134,9 @@ export interface SessionScreenProps {
     loading?: boolean
     /** How much of it came (#809). */
     progress?: Download
+    /** Only its first part is here; the rest is on its way to be handed on (#1282). */
+    partial?: boolean
+    fetching?: Download
   }
   terminal?: string[]
   usage?: Usage
@@ -197,6 +200,8 @@ export interface SessionScreenProps {
   onTerminalCommand?: (text: string) => void
   onTerminalRun?: () => void
   onTerminalInterrupt?: () => void
+  /** The open file goes to a place on the phone (#1282). */
+  onSaveFile?: () => void
   onShareFile?: () => void
   /** The open file's whole text goes to the clipboard (#936). */
   onCopyFile?: () => void
@@ -502,6 +507,9 @@ export function SessionScreen(p: SessionScreenProps) {
           language={p.openFile.language}
           disabled={!live}
           onBack={p.onCloseFile}
+          partial={p.openFile.partial}
+          fetching={p.openFile.fetching}
+          onSave={p.onSaveFile}
           onShare={p.onShareFile}
           onCopy={p.onCopyFile}
           onPreview={p.onPreviewFile}

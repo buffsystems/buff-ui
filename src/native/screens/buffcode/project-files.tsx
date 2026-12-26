@@ -38,6 +38,7 @@ export function ProjectFilesScreen({
   title,
   onRetry,
   onCloseFile,
+  onSaveFile,
   onShareFile,
   onCopyFile,
   onPreviewFile,
@@ -63,6 +64,7 @@ export function ProjectFilesScreen({
   title?: string
   onRetry?: () => void
   onCloseFile?: () => void
+  onSaveFile?: () => void
   onShareFile?: () => void
   onCopyFile?: () => void
   onPreviewFile?: () => void
@@ -93,6 +95,9 @@ export function ProjectFilesScreen({
           language={openFile.language}
           disabled={!live}
           onBack={onCloseFile}
+          partial={openFile.partial}
+          fetching={openFile.fetching}
+          onSave={onSaveFile}
           onShare={onShareFile}
           onCopy={onCopyFile}
           onPreview={onPreviewFile}

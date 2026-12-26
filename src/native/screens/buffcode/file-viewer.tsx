@@ -2,8 +2,8 @@
 import { useContext, useMemo, type ReactNode } from 'react'
 import { Image, Pressable, ScrollView, View } from 'react-native'
 import { Button, IconButton } from '../../Button.tsx'
-import { DownloadProgress } from '../../Download.tsx'
-import { sizeLabel, type Download } from '../../download.ts'
+import { DownloadProgress, ProgressBar } from '../../Download.tsx'
+import { downloadLabel, downloadShare, sizeLabel, type Download } from '../../download.ts'
 import { EmptyState, Spinner } from '../../Feedback.tsx'
 import { Icon } from '../../Icon.tsx'
 import { AnchoredScroll } from '../../prose-anchors.tsx'
@@ -12,6 +12,7 @@ import { besideFiles, ProseFilesContext } from '../../SelectableFlow.tsx'
 import { Text } from '../../Text.tsx'
 import { useLocale, useT, useTheme } from '../../theme.tsx'
 import { pathName } from '../../../shared/paths.ts'
+import { useFileMenu, type FileAction } from './file-menu.tsx'
 import { isMarkdown, PageOrSource, Source } from './file-source.tsx'
 
 /** What a document is, for its card: PDF, Word, Excel, PowerPoint or just a file. */
@@ -26,7 +27,8 @@ function documentKind(mime: string): string {
 /**
  * A file, read-only: its source, a picture, a page shown rendered or as code (#808), the host's
  * preview of a document (#710), or a document card that hands it to another app; while it comes,
- * how much came and how long is left (#809). «Share» and, in a session, «add to chat».
+ * how much came and how long is left (#809). «Save» puts the file on the phone (#1282); share, copy
+ * the text and, in a session, «add to chat» are in the menu beside it.
  */
 export function FileViewer({
   path,
@@ -40,8 +42,11 @@ export function FileViewer({
   language,
   notFound = false,
   disabled = false,
+  partial = false,
+  fetching,
   backLabel,
   onBack,
+  onSave,
   onShare,
   onPreview,
   onCopy,
@@ -63,10 +68,17 @@ export function FileViewer({
   progress?: Download
   language?: string
   notFound?: boolean
+  /** No connection to the file's computer. */
   disabled?: boolean
+  /** Only the file's first part is here (#1282): the rest comes when it is handed on. */
+  partial?: boolean
+  /** The rest is on its way, to be saved, shared or copied (#1282). */
+  fetching?: Download
   /** What «back» leads to; in a session — all files. */
   backLabel?: string
   onBack?: () => void
+  /** The file goes to a place on the phone the person picks (#1282). */
+  onSave?: () => void
   onShare?: () => void
   /** The system's viewer of the whole file — Quick Look on iOS (#710). */
   onPreview?: () => void
@@ -87,6 +99,30 @@ export function FileViewer({
   )
   // What shows as text — a source, a page, a Markdown document — has a text to copy.
   const text = !notFound && !loading && !preview && !binary && !image
+  const here = !notFound && !loading
+  // The rest of the file is on the computer, and the computer is out of reach.
+  const cut = here && partial && disabled
+  const actions: FileAction[] = here
+    ? [
+        ...(onShare
+          ? [{ icon: 'share' as const, title: t('buffcode.shareFile'), off: cut, onPress: onShare }]
+          : []),
+        ...(onCopy && text
+          ? [{ icon: 'copy' as const, title: t('buffcode.copyFile'), off: cut, onPress: onCopy }]
+          : []),
+        ...(onAddToChat
+          ? [
+              {
+                icon: 'messageSquare' as const,
+                title: t('buffcode.addFileToChat'),
+                off: disabled,
+                onPress: onAddToChat,
+              },
+            ]
+          : []),
+      ]
+    : []
+  const menu = useFileMenu(actions, !!fetching)
   const body = (): ReactNode => {
     if (notFound) return <EmptyState icon="fileText" title={t('common.error')} text={path} />
     if (loading)
@@ -139,6 +175,7 @@ export function FileViewer({
             variant={onPreview ? 'secondary' : 'primary'}
             leadingIcon="externalLink"
             onPress={onShare}
+            disabled={cut || !!fetching}
           >
             {t('buffcode.openIn')}
           </Button>
@@ -202,24 +239,52 @@ export function FileViewer({
           onPress={onBack}
           size="sm"
         />
-        <Text variant="mono" numberOfLines={1} style={{ flex: 1 }}>
-          {path}
+        <Text
+          variant="mono"
+          numberOfLines={1}
+          ellipsizeMode="middle"
+          accessibilityLabel={path}
+          style={{ flex: 1 }}
+        >
+          {name}
         </Text>
-        {onAddToChat && (
-          <IconButton
-            icon="messageSquare"
-            label={t('buffcode.addToChat')}
-            onPress={onAddToChat}
+        {onSave && here && (
+          <Button
+            // A document's card has the screen's primary button already.
+            variant={binary ? 'outline' : 'primary'}
             size="sm"
-            disabled={disabled}
-          />
+            leadingIcon="download"
+            onPress={onSave}
+            loading={!!fetching}
+            disabled={cut}
+          >
+            {t('common.save')}
+          </Button>
         )}
-        {onCopy && text && (
-          <IconButton icon="copy" label={t('buffcode.copyFile')} onPress={onCopy} size="sm" />
-        )}
-        <IconButton icon="share" label={t('common.share')} onPress={onShare} size="sm" />
+        {menu.button}
       </View>
+      {fetching && (
+        <View
+          accessibilityLiveRegion="polite"
+          style={{ paddingHorizontal: theme.space(4), paddingVertical: theme.space(2), gap: 6 }}
+        >
+          <ProgressBar value={downloadShare(fetching)} />
+          <Text variant="caption" tone="muted">
+            {downloadLabel(fetching, t, locale)}
+          </Text>
+        </View>
+      )}
+      {cut && (
+        <Text
+          variant="caption"
+          tone="muted"
+          style={{ paddingHorizontal: theme.space(4), paddingVertical: theme.space(2) }}
+        >
+          {t('buffcode.filePartial')}
+        </Text>
+      )}
       {body()}
+      {menu.menu}
     </View>
   )
 }

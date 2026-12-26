@@ -60,21 +60,33 @@ test('a page keeps «Preview / Code»', () => {
   expect(screen.queryByRole('tab', { name: 'Текст' })).toBeNull()
 })
 
-test('«Copy» takes the whole text of a text file; a picture or a file on its way has none', () => {
+test('«Copy the text» is for a text file; a picture or a file on its way has none', () => {
   const onCopy = vi.fn()
+  const onShare = vi.fn()
+  const menu = () => fireEvent.click(screen.getByRole('button', { name: 'Ещё' }))
+  const copy = () => screen.queryByRole('menuitem', { name: 'Скопировать текст' })
   const { rerender } = render(
     wrap(<FileViewer path="src/search.js" content={CODE} language="javascript" onCopy={onCopy} />),
   )
-  fireEvent.click(screen.getByRole('button', { name: 'Скопировать текст файла' }))
+  menu()
+  fireEvent.click(copy()!)
   expect(onCopy).toHaveBeenCalledTimes(1)
   rerender(wrap(<FileViewer path="docs/README.md" content={MD} onCopy={onCopy} />))
-  expect(screen.getByRole('button', { name: 'Скопировать текст файла' })).toBeTruthy()
+  menu()
+  expect(copy()).toBeTruthy()
   rerender(
-    wrap(<FileViewer path="a.png" content="" image="data:image/png;base64,AA" onCopy={onCopy} />),
+    wrap(
+      <FileViewer
+        path="a.png"
+        content=""
+        image="data:image/png;base64,AA"
+        onCopy={onCopy}
+        onShare={onShare}
+      />,
+    ),
   )
-  expect(screen.queryByRole('button', { name: 'Скопировать текст файла' })).toBeNull()
+  expect(screen.getByRole('menu')).toBeTruthy()
+  expect(copy()).toBeNull()
   rerender(wrap(<FileViewer path="src/search.js" content="" loading onCopy={onCopy} />))
-  expect(screen.queryByRole('button', { name: 'Скопировать текст файла' })).toBeNull()
-  rerender(wrap(<FileViewer path="src/search.js" content={CODE} />))
-  expect(screen.queryByRole('button', { name: 'Скопировать текст файла' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Ещё' })).toBeNull()
 })

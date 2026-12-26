@@ -70,7 +70,8 @@ test('a loading file with its progress shows the bar, not a bare spinner', () =>
     ),
   )
   expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('50')
-  expect(screen.getByText('report.pdf')).toBeTruthy()
+  // In the viewer's head and under the bar.
+  expect(screen.getAllByText('report.pdf')).toHaveLength(2)
 })
 
 test('a page opens rendered; «Code» shows its source', () => {

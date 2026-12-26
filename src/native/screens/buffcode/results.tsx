@@ -149,6 +149,7 @@ export function ResultsScreen({
   onMenu,
   onRetry,
   onCloseFile,
+  onSaveFile,
   onShareFile,
   onCopyFile,
   onPreviewFile,
@@ -170,6 +171,7 @@ export function ResultsScreen({
   onMenu?: () => void
   onRetry?: () => void
   onCloseFile?: () => void
+  onSaveFile?: () => void
   onShareFile?: () => void
   onCopyFile?: () => void
   onPreviewFile?: () => void
@@ -199,6 +201,9 @@ export function ResultsScreen({
           language={openFile.language}
           disabled={!live}
           onBack={onCloseFile}
+          partial={openFile.partial}
+          fetching={openFile.fetching}
+          onSave={onSaveFile}
           onShare={onShareFile}
           onCopy={onCopyFile}
           onPreview={onPreviewFile}
