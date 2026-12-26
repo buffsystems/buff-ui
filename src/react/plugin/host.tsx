@@ -20,6 +20,11 @@ export interface ChatPluginsHost {
   blocks: Readonly<Record<string, ChatPluginRef>>
   /** The plugin's view as it lies on the machine. */
   view: (plugin: ChatPluginRef) => Promise<string>
+  /**
+   * Where the app serves `FRAME_SHELL`, when its own policy forbids inline scripts (#1284): the
+   * frames open there. By default a frame's page is written into the app's.
+   */
+  frameUrl?: string
   /** The plugin's language tag (`ru`, `en`). */
   locale: string
   /** Send a message into the open chat as the person. */

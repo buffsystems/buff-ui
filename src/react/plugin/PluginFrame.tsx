@@ -7,6 +7,7 @@ import {
   hostContext,
   pluginPage,
   schemeOf,
+  SHELL_READY,
   type PageFonts,
   type PluginBlock,
 } from '../../shared/plugin-frame/index.ts'
@@ -204,6 +205,9 @@ export function PluginFrame({
     [view],
   )
 
+  const written = useRef(page)
+  written.current = page
+
   const controller = useMemo(
     () =>
       createPluginHost({
@@ -261,8 +265,10 @@ export function PluginFrame({
 
   useEffect(() => {
     const listen = (event: MessageEvent) => {
-      if (event.source && event.source === frame.current?.contentWindow)
-        controller.receive(event.data)
+      const from = frame.current?.contentWindow
+      if (!event.source || !from || event.source !== from) return
+      if (event.data?.type === SHELL_READY) from.postMessage({ page: written.current }, '*')
+      else controller.receive(event.data)
     }
     window.addEventListener('message', listen)
     return () => window.removeEventListener('message', listen)
@@ -289,7 +295,7 @@ export function PluginFrame({
             ref={frame}
             className="ui-plugin__frame"
             title={plugin.name}
-            srcDoc={page}
+            {...(host.frameUrl ? { src: host.frameUrl } : { srcDoc: page })}
             sandbox="allow-scripts"
             referrerPolicy="no-referrer"
             style={{

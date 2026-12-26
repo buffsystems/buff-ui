@@ -5,8 +5,9 @@ import { Icon } from './Icon.tsx'
 import type { IconName } from './icons.ts'
 import { notePressed } from './opener.ts'
 import { holdOpen, noteInside, onPressStart } from './outside-press.ts'
+import { Sheet } from './Sheet.tsx'
 import { Text } from './Text.tsx'
-import { useTheme } from './theme.tsx'
+import { useAndroidReader, useTheme } from './theme.tsx'
 
 /** One choice of a `MenuButton`: its icon, its name and what it means. */
 export interface MenuChoice<Id extends string> {
@@ -19,7 +20,9 @@ export interface MenuChoice<Id extends string> {
 /**
  * An icon that names a setting by its icon alone and opens its choices in a small menu over it
  * (#1072): the current one marked, each with a line of what it means. The name is read aloud.
- * A press anywhere else closes the menu (#1089).
+ * A press anywhere else closes the menu (#1089). For TalkBack the choices come in a sheet (#1283):
+ * Android gives a view that hangs outside its parent an upside-down place, and the reader can
+ * neither frame such a choice nor press it.
  */
 export function MenuButton<Id extends string>({
   label,
@@ -40,10 +43,42 @@ export function MenuButton<Id extends string>({
 }) {
   const theme = useTheme()
   const c = theme.colors
+  const reader = useAndroidReader()
   const [open, setOpen] = useState(false)
   useEffect(() => (open ? holdOpen(() => setOpen(false)) : undefined), [open])
   const current = choices.find((choice) => choice.id === value) ?? choices[0]
   if (!current) return null
+  const items = choices.map((choice) => (
+    <Pressable
+      key={choice.id}
+      accessibilityRole="menuitem"
+      accessibilityState={{ selected: choice.id === value }}
+      onPress={() => (setOpen(false), choice.id !== value && onPick?.(choice.id))}
+      style={({ pressed }) => ({
+        flexDirection: 'row',
+        alignItems: 'flex-start',
+        gap: theme.space(3),
+        minHeight: 44,
+        paddingVertical: 8,
+        // The sheet has its own side padding.
+        paddingHorizontal: reader ? 0 : 14,
+        backgroundColor: pressed ? c.muted : 'transparent',
+      })}
+    >
+      <View style={{ paddingTop: 2 }}>
+        <Icon name={choice.icon} size={16} color={c.fg2} />
+      </View>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text variant="label">{choice.title}</Text>
+        {choice.hint && (
+          <Text variant="caption" tone="muted">
+            {choice.hint}
+          </Text>
+        )}
+      </View>
+      {choice.id === value && <Icon name="check" size={16} color={c.primary} />}
+    </Pressable>
+  ))
   return (
     <View {...(open ? onPressStart(noteInside) : {})}>
       <Pressable
@@ -65,7 +100,12 @@ export function MenuButton<Id extends string>({
       >
         <Icon name={current.icon} size={18} color={tone ?? c.fg2} />
       </Pressable>
-      {open && (
+      {open && reader && (
+        <Sheet title={label} onClose={() => setOpen(false)}>
+          <View accessibilityRole="menu">{items}</View>
+        </Sheet>
+      )}
+      {open && !reader && (
         <View
           accessibilityRole="menu"
           style={{
@@ -92,36 +132,7 @@ export function MenuButton<Id extends string>({
           >
             {label}
           </Text>
-          {choices.map((choice) => (
-            <Pressable
-              key={choice.id}
-              accessibilityRole="menuitem"
-              accessibilityState={{ selected: choice.id === value }}
-              onPress={() => (setOpen(false), choice.id !== value && onPick?.(choice.id))}
-              style={({ pressed }) => ({
-                flexDirection: 'row',
-                alignItems: 'flex-start',
-                gap: theme.space(3),
-                minHeight: 44,
-                paddingVertical: 8,
-                paddingHorizontal: 14,
-                backgroundColor: pressed ? c.muted : 'transparent',
-              })}
-            >
-              <View style={{ paddingTop: 2 }}>
-                <Icon name={choice.icon} size={16} color={c.fg2} />
-              </View>
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text variant="label">{choice.title}</Text>
-                {choice.hint && (
-                  <Text variant="caption" tone="muted">
-                    {choice.hint}
-                  </Text>
-                )}
-              </View>
-              {choice.id === value && <Icon name="check" size={16} color={c.primary} />}
-            </Pressable>
-          ))}
+          {items}
         </View>
       )}
     </View>

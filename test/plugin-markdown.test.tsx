@@ -13,7 +13,7 @@ import {
   PluginFrame,
   type ChatPluginsHost,
 } from '../src/react/index.ts'
-import { PLUGIN_METHOD } from '../src/shared/plugin-frame/index.ts'
+import { PLUGIN_METHOD, SHELL_READY } from '../src/shared/plugin-frame/index.ts'
 import { OWN_CHANGE_EVENT } from '../src/react/own-change.ts'
 
 const charts = { id: 'charts', version: 'v1', name: 'Charts' }
@@ -65,6 +65,26 @@ test("a plugin's block is a sandboxed frame with the plugin's view; other blocks
   expect(host.view).toHaveBeenCalledWith(charts)
   expect(container.querySelectorAll('.ui-codeblock')).toHaveLength(1)
   expect(container.textContent).not.toContain('{"a":1}')
+})
+
+test("an app whose policy forbids inline scripts opens the frame at an address and hands it the plugin's page", async () => {
+  const { show } = rig({ frameUrl: '/plugin-frame.html' })
+  const { container } = render(show('```chart\n{"a":1}\n```'))
+  const frame = await frameOf(container)
+  expect(frame.getAttribute('src')).toBe('/plugin-frame.html')
+  expect(frame.hasAttribute('srcdoc')).toBe(false)
+  expect(frame.getAttribute('sandbox')).toBe('allow-scripts')
+  const posted: { page?: string }[] = []
+  frame.contentWindow!.postMessage = ((message: never) => void posted.push(message)) as never
+  const ready = (source: MessageEventSource | null) =>
+    act(() => {
+      window.dispatchEvent(new MessageEvent('message', { source, data: { type: SHELL_READY } }))
+    })
+  ready(window)
+  expect(posted).toEqual([])
+  ready(frame.contentWindow)
+  expect(posted).toHaveLength(1)
+  expect(posted[0]!.page).toContain('<div id="app"></div>')
 })
 
 test('without plugins, or for a block nobody draws, the answer is code as before', () => {

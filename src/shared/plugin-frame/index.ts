@@ -19,6 +19,7 @@ export {
   schemeOf,
   type PageFonts,
 } from './page.ts'
+export { FRAME_SHELL, FRAME_SHELL_POLICY, SHELL_READY } from './shell.ts'
 export {
   LIMITS as PLUGIN_LIMITS,
   METHOD as PLUGIN_METHOD,
