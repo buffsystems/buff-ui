@@ -219,3 +219,16 @@ test('the model is told why its block failed, not that a view did not load (#127
   await waitFor(() => expect(shown()).toContain('{"a":1}'))
   expect(setFailure).toHaveBeenCalledTimes(1)
 })
+
+test('a script that failed before the block was finished is told once it is finished (#1278)', async () => {
+  const setFailure = vi.fn()
+  const r = rig({ setFailure })
+  const view = render(r.show('```chart\n{"a":1}', true))
+  await screen.findByTestId('plugin-frame')
+  r.say(PLUGIN_METHOD.error, { message: 'x is null' })
+  await screen.findByTestId('plugin-frame')
+  r.say(PLUGIN_METHOD.error, { message: 'x is null' })
+  expect(setFailure).not.toHaveBeenCalled()
+  view.rerender(r.show('```chart\n{"a":1}\n```'))
+  expect(setFailure.mock.calls).toEqual([['msg_1:0', 'x is null', charts]])
+})

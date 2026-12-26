@@ -109,18 +109,21 @@ export function NativePluginFrame({
       return
     }
     setFailure({ detail, ...(text === undefined ? {} : { text }) })
-    const key = live.current.frameKey
-    // What the model wrote failed (a view that did not load is not its doing): it is to be told.
-    if (key && text !== undefined && live.current.block.complete) {
-      reported.current = true
-      live.current.host.setFailure?.(key, detail, live.current.plugin)
-    }
     live.current.onFailure?.(detail)
   }
   const failed =
     failure && (failure.text === undefined || failure.text === block.text)
       ? failure.detail
       : undefined
+  // What the model wrote failed (a view that did not load is not its doing): it is to be told —
+  // once the block is finished, also when its script failed before that.
+  const toTell = failure?.text !== undefined && block.complete ? failed : undefined
+  useEffect(() => {
+    const key = live.current.frameKey
+    if (toTell === undefined || !key) return
+    reported.current = true
+    live.current.host.setFailure?.(key, toTell, live.current.plugin)
+  }, [toTell])
 
   useEffect(() => {
     let current = true

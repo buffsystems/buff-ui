@@ -280,3 +280,15 @@ test('the model is told why its block failed (#1271)', async () => {
   say(await frameOf(container), PLUGIN_METHOD.error, { message: 'x is null' })
   expect(setFailure.mock.calls).toEqual([['msg_1:0', 'x is null', charts]])
 })
+
+test('a script that failed before the block was finished is told once it is finished (#1278)', async () => {
+  const setFailure = vi.fn()
+  const { show } = rig({ setFailure })
+  const { container, rerender } = render(show('```chart\n{"a":1}', true))
+  say(await frameOf(container), PLUGIN_METHOD.error, { message: 'x is null' })
+  say(await frameOf(container), PLUGIN_METHOD.error, { message: 'x is null' })
+  expect(setFailure).not.toHaveBeenCalled()
+  rerender(show('```chart\n{"a":1}\n```', true))
+  rerender(show('```chart\n{"a":1}\n```\n\nDone.'))
+  expect(setFailure.mock.calls).toEqual([['msg_1:0', 'x is null', charts]])
+})
