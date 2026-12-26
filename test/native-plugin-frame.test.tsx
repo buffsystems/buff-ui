@@ -3,10 +3,12 @@
 // as a page that can reach nothing; the same protocol as on the web drives it.
 import { afterEach, expect, test, vi } from 'vitest'
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
+import { useState } from 'react'
 import {
   ICON_NAMES,
   NativePluginsProvider,
   NativeProvider,
+  NativePluginFrame,
   Prose,
   type IconSet,
   type NativePluginFrameViewProps,
@@ -230,5 +232,35 @@ test('a script that failed before the block was finished is told once it is fini
   r.say(PLUGIN_METHOD.error, { message: 'x is null' })
   expect(setFailure).not.toHaveBeenCalled()
   view.rerender(r.show('```chart\n{"a":1}\n```'))
+  expect(setFailure.mock.calls).toEqual([['msg_1:0', 'x is null', charts]])
+})
+
+test('the model is told even when the app takes the failed frame away at once (#1278)', async () => {
+  const setFailure = vi.fn()
+  const r = rig({ setFailure })
+  const block = { name: 'chart', text: '{"a":1}', complete: true }
+  function App() {
+    const [failed, setFailed] = useState('')
+    if (failed) return <p>{failed}</p>
+    return (
+      <NativePluginFrame
+        plugin={charts}
+        host={r.host}
+        block={block}
+        frameKey="msg_1:0"
+        onFailure={setFailed}
+      />
+    )
+  }
+  render(
+    <NativeProvider icons={icons} locale="en">
+      <App />
+    </NativeProvider>,
+  )
+  await screen.findByTestId('plugin-frame')
+  r.say(PLUGIN_METHOD.error, { message: 'x is null' })
+  await screen.findByTestId('plugin-frame')
+  r.say(PLUGIN_METHOD.error, { message: 'x is null' })
+  expect(shown()).toContain('x is null')
   expect(setFailure.mock.calls).toEqual([['msg_1:0', 'x is null', charts]])
 })

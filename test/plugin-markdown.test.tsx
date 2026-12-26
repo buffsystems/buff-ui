@@ -6,7 +6,13 @@ import { act, cleanup, render, waitFor } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 
 afterEach(cleanup)
-import { ChatPluginsProvider, Markdown, type ChatPluginsHost } from '../src/react/index.ts'
+import { useState } from 'react'
+import {
+  ChatPluginsProvider,
+  Markdown,
+  PluginFrame,
+  type ChatPluginsHost,
+} from '../src/react/index.ts'
 import { PLUGIN_METHOD } from '../src/shared/plugin-frame/index.ts'
 import { OWN_CHANGE_EVENT } from '../src/react/own-change.ts'
 
@@ -290,5 +296,29 @@ test('a script that failed before the block was finished is told once it is fini
   expect(setFailure).not.toHaveBeenCalled()
   rerender(show('```chart\n{"a":1}\n```', true))
   rerender(show('```chart\n{"a":1}\n```\n\nDone.'))
+  expect(setFailure.mock.calls).toEqual([['msg_1:0', 'x is null', charts]])
+})
+
+test('the model is told even when the app takes the failed frame away at once (#1278)', async () => {
+  const setFailure = vi.fn()
+  const { host } = rig({ setFailure })
+  const block = { name: 'chart', text: '{"a":1}', complete: true }
+  function App() {
+    const [failed, setFailed] = useState('')
+    if (failed) return <p>{failed}</p>
+    return (
+      <PluginFrame
+        plugin={charts}
+        host={host}
+        block={block}
+        frameKey="msg_1:0"
+        onFailure={setFailed}
+      />
+    )
+  }
+  const { container } = render(<App />)
+  say(await frameOf(container), PLUGIN_METHOD.error, { message: 'x is null' })
+  say(await frameOf(container), PLUGIN_METHOD.error, { message: 'x is null' })
+  expect(container.textContent).toBe('x is null')
   expect(setFailure.mock.calls).toEqual([['msg_1:0', 'x is null', charts]])
 })

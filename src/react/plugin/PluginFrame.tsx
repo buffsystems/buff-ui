@@ -161,21 +161,25 @@ export function PluginFrame({
       return
     }
     setFailure({ detail, ...(text === undefined ? {} : { text }) })
-    live.current.onFailure?.(detail)
   }
   const failed =
     failure && (failure.text === undefined || failure.text === block.text)
       ? failure.detail
       : undefined
-  // What the model wrote failed (a view that did not load is not its doing): it is to be told —
-  // once the block is finished, also when its script failed before that.
-  const toTell = failure?.text !== undefined && block.complete ? failed : undefined
+  // What the model wrote failed — not a view that did not load, which is not its doing.
+  const byText = failure?.text !== undefined
+  // A failure of a text is final once the block is finished, also when its script failed before.
+  const final = byText && !block.complete ? undefined : failed
   useEffect(() => {
-    const key = live.current.frameKey
-    if (toTell === undefined || !key) return
-    reported.current = true
-    live.current.host.setFailure?.(key, toTell, live.current.plugin)
-  }, [toTell])
+    if (final === undefined) return
+    const { frameKey: key, host, plugin, onFailure } = live.current
+    // The model first: the app may take the whole frame away on `onFailure`.
+    if (byText && key) {
+      reported.current = true
+      host.setFailure?.(key, final, plugin)
+    }
+    onFailure?.(final)
+  }, [final, byText])
 
   useEffect(() => {
     let current = true
