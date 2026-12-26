@@ -352,6 +352,15 @@ function bridgeRig(options: { native?: boolean } = {}) {
 describe.each([{ native: false }, { native: true }])(
   'the bridge (phone web view: $native)',
   (options) => {
+    it('a block whose own script failed is not told as drawn: the error stays the last word (#1271)', async () => {
+      const { rig, buff, pump, emit } = bridgeRig(options)
+      // The view puts the fragment's script into the page; the script's error is the page's.
+      buff.onBlock(() => emit('error', { error: new Error('x is null') }))
+      await pump()
+      expect(rig.calls.error).toHaveBeenCalledWith('x is null')
+      expect(rig.calls.rendered).not.toHaveBeenCalled()
+    })
+
     it('introduces itself, takes the theme and receives the block', async () => {
       const { rig, buff, root, pump } = bridgeRig(options)
       const seen: PluginBlock[] = []

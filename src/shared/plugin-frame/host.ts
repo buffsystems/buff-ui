@@ -52,6 +52,18 @@ export type PluginHost = {
   contextChanged: () => void
 }
 
+/**
+ * The tallest a frame grows, px. A visual is shown whole and the chat scrolls past it (#1271): a box
+ * that scrolls inside a scrolling chat hid its end. Only content past this scrolls in the frame.
+ */
+export const MAX_HEIGHT = 2400
+
+/**
+ * A frame whose content is no taller than this, px, shows the person nothing yet: an empty page,
+ * or a block of which only the styles are written.
+ */
+export const EMPTY_HEIGHT = 8
+
 const REFUSED = -32000
 const UNKNOWN = -32601
 

@@ -13,6 +13,7 @@ export const BRIDGE_FUNCTION = `function (window, document) {
   var blockListeners = []
   var hostListeners = []
   var lastBlock = null
+  var failedBlock = null
   var lastHeight = -1
   var touched = 0
   var problems = 0
@@ -35,6 +36,7 @@ export const BRIDGE_FUNCTION = `function (window, document) {
   }
   function fail(error) {
     var text = String((error && error.message) || error)
+    failedBlock = lastBlock
     notify('buff/notifications/error', { message: text.slice(0, 2000) })
   }
   // What did not stop the plugin but is still wrong; a test fails on it.
@@ -92,8 +94,9 @@ export const BRIDGE_FUNCTION = `function (window, document) {
     Promise.all(runs).then(
       function () {
         measure()
-        // A page that listens to no block has drawn nothing: it is not «rendered».
-        if (block.complete && lastBlock === block && runs.length)
+        // A page that listens to no block has drawn nothing: it is not «rendered». Nor is a block
+        // whose own script failed: that error is not the listener's, which ends well (#1271).
+        if (block.complete && lastBlock === block && failedBlock !== block && runs.length)
           notify('buff/notifications/rendered', { height: lastHeight })
       },
       function (error) {

@@ -4,7 +4,13 @@
 */
 export { BRIDGE } from './bridge.ts'
 export { KIT_CSS } from './kit.gen.ts'
-export { createPluginHost, type PluginHost, type PluginHostInput } from './host.ts'
+export {
+  createPluginHost,
+  EMPTY_HEIGHT,
+  MAX_HEIGHT,
+  type PluginHost,
+  type PluginHostInput,
+} from './host.ts'
 export {
   FRAME_POLICY,
   hostContext,

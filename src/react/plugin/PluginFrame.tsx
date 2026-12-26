@@ -2,6 +2,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   createPluginHost,
+  EMPTY_HEIGHT,
+  MAX_HEIGHT,
   hostContext,
   pluginPage,
   schemeOf,
@@ -12,12 +14,11 @@ import { OWN_CHANGE_EVENT } from '../own-change.ts'
 import { cssVarName } from '../../tokens/css.ts'
 import { tokens, type ColorToken, type Palette } from '../../tokens/tokens.ts'
 import { codeBlockHtml, type MarkdownWords } from '../markdown-html.ts'
+import { WorkingMark } from '../WorkingMark.tsx'
 import { useWords } from '../words.ts'
 import { pageFonts } from './fonts.ts'
 import type { ChatPluginRef, ChatPluginsHost } from './host.tsx'
 
-/** The tallest a frame grows, px; taller content scrolls inside it. */
-const MAX_HEIGHT = 720
 /** What a frame stands at before the plugin says its height. */
 const FIRST_HEIGHT = 160
 
@@ -142,6 +143,10 @@ export function PluginFrame({
     fonts: view?.fonts,
   }
   const drawn = useRef(false)
+  // Something of the block is on screen; until then the frame's place says it is being prepared.
+  const [seen, setSeen] = useState(false)
+  /** The model was told that this frame failed. */
+  const reported = useRef(false)
   // The frame's error may come late — from a text the answer has gone past (a script run on a
   // half-written block). The first error of a text builds the frame again on the text as it is now;
   // a second one on the same text is the plugin's own failure.
@@ -149,12 +154,19 @@ export function PluginFrame({
   const retried = useRef(new Set<string>())
   const fail = (detail: string, text?: string) => {
     drawn.current = false
+    setSeen(false)
     if (text !== undefined && !retried.current.has(text)) {
       retried.current.add(text)
       setAttempt((n) => n + 1)
       return
     }
     setFailure({ detail, ...(text === undefined ? {} : { text }) })
+    const key = live.current.frameKey
+    // What the model wrote failed (a view that did not load is not its doing): it is to be told.
+    if (key && text !== undefined && live.current.block.complete) {
+      reported.current = true
+      live.current.host.setFailure?.(key, detail, live.current.plugin)
+    }
     live.current.onFailure?.(detail)
   }
   const failed =
@@ -206,12 +218,19 @@ export function PluginFrame({
           // frame says it itself: the chat keeps its place and announces nothing «new».
           if (drawn.current && live.current.block.complete)
             frame.current?.dispatchEvent(new CustomEvent(OWN_CHANGE_EVENT, { bubbles: true }))
+          if (px > EMPTY_HEIGHT) setSeen(true)
           setHeight(
             Math.min(Math.max(px, drawn.current ? 1 : live.current.waitingHeight), MAX_HEIGHT),
           )
         },
         onRendered: (px) => {
           drawn.current = true
+          setSeen(true)
+          const key = live.current.frameKey
+          if (key && reported.current && live.current.block.complete) {
+            reported.current = false
+            live.current.host.setFailure?.(key, undefined, live.current.plugin)
+          }
           if (px) setHeight(Math.min(Math.max(px, 1), MAX_HEIGHT))
           live.current.onRendered?.(px)
         },
@@ -254,27 +273,42 @@ export function PluginFrame({
         detail={failed}
       />
     )
-  if (page === undefined)
-    return (
-      <div
-        className="ui-skeleton ui-plugin__wait"
-        style={{ height: waitingHeight }}
-        aria-busy="true"
-      />
-    )
   return (
-    <iframe
-      key={attempt}
-      ref={frame}
-      className="ui-plugin__frame"
-      title={plugin.name}
-      srcDoc={page}
-      sandbox="allow-scripts"
-      referrerPolicy="no-referrer"
-      // The same scheme as the page inside: a frame whose scheme differs from its page's gets an
-      // opaque backdrop from the browser, and a plugin is drawn on the chat's own surface.
-      style={{ height, colorScheme: schemeOf(palette) }}
-    />
+    <>
+      <div className="ui-plugin__stage" style={seen ? undefined : { minHeight: waitingHeight }}>
+        {page !== undefined && (
+          <iframe
+            key={attempt}
+            ref={frame}
+            className="ui-plugin__frame"
+            title={plugin.name}
+            srcDoc={page}
+            sandbox="allow-scripts"
+            referrerPolicy="no-referrer"
+            style={{
+              height,
+              // The same scheme as the page inside: a frame whose scheme differs from its page's gets
+              // an opaque backdrop from the browser, and a plugin is drawn on the chat's own surface.
+              colorScheme: schemeOf(palette),
+              // A press on an unfinished visual would be lost: its scripts run once it is whole.
+              ...(block.complete ? {} : { pointerEvents: 'none' as const }),
+            }}
+          />
+        )}
+        {!seen && (
+          <div className="ui-plugin__wait" role="status" aria-busy="true">
+            <WorkingMark size={20} />
+            <span>{w.pluginPreparing}</span>
+          </div>
+        )}
+      </div>
+      {seen && !block.complete && (
+        <div className="ui-plugin__writing" role="status">
+          <WorkingMark size={16} />
+          <span>{w.pluginWriting}</span>
+        </div>
+      )}
+    </>
   )
 }
 

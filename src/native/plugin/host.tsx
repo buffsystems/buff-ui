@@ -26,6 +26,8 @@ export interface NativePluginFrameViewProps {
   html: string
   /** The content's height, dp. */
   height: number
+  /** The content is taller than the frame: it scrolls inside. Otherwise the chat scrolls. */
+  scrolls: boolean
   title: string
   onMessage: (raw: string) => void
   bind: (post: ((json: string) => void) | null) => void
@@ -40,6 +42,11 @@ export interface NativePluginsHost {
   sendMessage: (text: string, from: NativePluginRef) => void | Promise<void>
   /** What the model should know with the person's next message, per frame; `undefined` clears it. */
   setContext?: (key: string, text: string | undefined, from: NativePluginRef) => void
+  /**
+   * Why the block of a frame (`key`) could not be drawn, in the plugin's own words: the model hears
+   * it with the person's next message (#1271). `undefined` — it is drawn after all.
+   */
+  setFailure?: (key: string, error: string | undefined, from: NativePluginRef) => void
   /** Open an address outside the app; `false` — the person declined. */
   openLink?: (url: string) => boolean | Promise<boolean>
   /** The app's faces as data, for a page that can fetch nothing. */

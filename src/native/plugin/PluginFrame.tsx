@@ -3,6 +3,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { View } from 'react-native'
 import {
   createPluginHost,
+  EMPTY_HEIGHT,
+  MAX_HEIGHT,
   hostContext,
   pluginPage,
   type PageFonts,
@@ -11,12 +13,11 @@ import {
 import type { Palette } from '../../tokens/tokens.ts'
 import { CodeBlock } from '../Code.tsx'
 import { useOwnChange } from '../follow-end.ts'
+import { Spinner } from '../Spinner.tsx'
 import { Text } from '../Text.tsx'
 import { useLocale, useT, useTheme } from '../theme.tsx'
 import type { NativePluginRef, NativePluginsHost } from './host.tsx'
 
-/** The tallest a frame grows, dp; taller content scrolls inside it. */
-const MAX_HEIGHT = 640
 /** What a frame stands at before the plugin says its height. */
 const FIRST_HEIGHT = 160
 
@@ -57,10 +58,15 @@ export function NativePluginFrame({
   const [view, setView] = useState<{ html: string; fonts: PageFonts }>()
   const waiting = plugin.height ?? FIRST_HEIGHT
   const [height, setHeight] = useState(waiting)
+  const [scrolls, setScrolls] = useState(false)
   // A failure belongs to the text it happened on; a view that did not load has none (see the web's).
   const [failure, setFailure] = useState<{ detail: string; text?: string }>()
   const post = useRef<((json: string) => void) | null>(null)
   const drawn = useRef(false)
+  // Something of the block is on screen; until then the frame's place says it is being prepared.
+  const [seen, setSeen] = useState(false)
+  /** The model was told that this frame failed. */
+  const reported = useRef(false)
   const own = useOwnChange()
   // The page is built once per view: a new theme or block reaches it by the protocol.
   const first = useRef({ palette, locale })
@@ -96,12 +102,19 @@ export function NativePluginFrame({
   const retried = useRef(new Set<string>())
   const fail = (detail: string, text?: string) => {
     drawn.current = false
+    setSeen(false)
     if (text !== undefined && !retried.current.has(text)) {
       retried.current.add(text)
       setAttempt((n) => n + 1)
       return
     }
     setFailure({ detail, ...(text === undefined ? {} : { text }) })
+    const key = live.current.frameKey
+    // What the model wrote failed (a view that did not load is not its doing): it is to be told.
+    if (key && text !== undefined && live.current.block.complete) {
+      reported.current = true
+      live.current.host.setFailure?.(key, detail, live.current.plugin)
+    }
     live.current.onFailure?.(detail)
   }
   const failed =
@@ -154,11 +167,22 @@ export function NativePluginFrame({
           // A whole block that has been drawn changes its height only by the person's doing (a
           // table opened under a chart): the chat stays where it is and nothing «new» is announced.
           if (drawn.current && live.current.block.complete) live.current.own()
+          if (dp > EMPTY_HEIGHT) setSeen(true)
+          setScrolls(dp > MAX_HEIGHT)
           setHeight(Math.min(Math.max(dp, drawn.current ? 1 : waiting), MAX_HEIGHT))
         },
         onRendered: (dp) => {
           drawn.current = true
-          if (dp) setHeight(Math.min(Math.max(dp, 1), MAX_HEIGHT))
+          setSeen(true)
+          if (dp) {
+            setScrolls(dp > MAX_HEIGHT)
+            setHeight(Math.min(Math.max(dp, 1), MAX_HEIGHT))
+          }
+          const key = live.current.frameKey
+          if (key && reported.current && live.current.block.complete) {
+            reported.current = false
+            live.current.host.setFailure?.(key, undefined, live.current.plugin)
+          }
           live.current.onRendered?.(dp)
         },
         onError: (detail) => fail(detail, live.current.block.text),
@@ -191,28 +215,63 @@ export function NativePluginFrame({
         <CodeBlock code={block.text} language={block.name} />
       </View>
     )
-  if (page === undefined)
-    return (
-      <View
-        accessibilityState={{ busy: true }}
-        style={{
-          height: waiting,
-          borderRadius: theme.radius.md,
-          backgroundColor: theme.colors.muted,
-        }}
-      />
-    )
   const Frame = host.Frame
   return (
-    <Frame
-      key={attempt}
-      html={page}
-      height={height}
-      title={plugin.name}
-      onMessage={controller.receive}
-      bind={(next) => {
-        post.current = next
-      }}
-    />
+    <View style={{ gap: theme.space(1.5) }}>
+      {/* A press on an unfinished visual would be lost: its scripts run once it is whole. */}
+      <View
+        style={{
+          pointerEvents: block.complete ? 'auto' : 'none',
+          ...(seen ? {} : { minHeight: waiting }),
+        }}
+      >
+        {page !== undefined && (
+          <Frame
+            key={attempt}
+            html={page}
+            height={height}
+            scrolls={scrolls}
+            title={plugin.name}
+            onMessage={controller.receive}
+            bind={(next) => {
+              post.current = next
+            }}
+          />
+        )}
+        {!seen && (
+          <View
+            testID="plugin-waiting"
+            accessibilityState={{ busy: true }}
+            style={{
+              position: 'absolute',
+              inset: 0,
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: theme.space(2),
+              borderRadius: theme.radius.md,
+              borderWidth: 1,
+              borderColor: theme.colors.borderStrong,
+              backgroundColor: theme.colors.muted,
+            }}
+          >
+            <Spinner />
+            <Text variant="caption" tone="muted">
+              {t('plugin.preparing')}
+            </Text>
+          </View>
+        )}
+      </View>
+      {seen && !block.complete && (
+        <View
+          testID="plugin-writing"
+          style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space(1.5) }}
+        >
+          <Spinner />
+          <Text variant="caption" tone="muted">
+            {t('plugin.writing')}
+          </Text>
+        </View>
+      )}
+    </View>
   )
 }

@@ -76,8 +76,11 @@ test('the frame takes the height the plugin reports, up to a ceiling', async () 
   const frame = await frameOf(container)
   say(frame, PLUGIN_METHOD.size, { height: 312 })
   expect(frame.style.height).toBe('312px')
+  // A tall visual is shown whole, the chat scrolls past it (#1271).
+  say(frame, PLUGIN_METHOD.size, { height: 905 })
+  expect(frame.style.height).toBe('905px')
   say(frame, PLUGIN_METHOD.size, { height: 5000 })
-  expect(frame.style.height).toBe('720px')
+  expect(frame.style.height).toBe('2400px')
 })
 
 test('a drawn frame that changes its height says it is the person’s own doing — the page sees no click inside it', async () => {
@@ -250,4 +253,30 @@ test('a theme that is neither light nor dark reaches the plugin by its colours a
   )
   expect(container.querySelector('iframe')).toBe(frame)
   root.removeAttribute('style')
+})
+
+test('the frame says it is being prepared, then written, and takes presses only once whole (#1271)', async () => {
+  const { show } = rig()
+  const { container, rerender } = render(show('```chart\n{"a":', true))
+  expect(container.querySelector('.ui-plugin__wait')).not.toBeNull()
+  const frame = await frameOf(container)
+  say(frame, PLUGIN_METHOD.size, { height: 1 })
+  expect(container.querySelector('.ui-plugin__wait')).not.toBeNull()
+  say(frame, PLUGIN_METHOD.size, { height: 120 })
+  expect(container.querySelector('.ui-plugin__wait')).toBeNull()
+  expect(container.querySelector('.ui-plugin__writing')).not.toBeNull()
+  expect(frame.style.pointerEvents).toBe('none')
+  rerender(show('```chart\n{"a":1}\n```'))
+  expect(container.querySelector('.ui-plugin__writing')).toBeNull()
+  expect((await frameOf(container)).style.pointerEvents).toBe('')
+})
+
+test('the model is told why its block failed (#1271)', async () => {
+  const setFailure = vi.fn()
+  const { show } = rig({ setFailure })
+  const { container } = render(show('```chart\n{"a":1}\n```'))
+  say(await frameOf(container), PLUGIN_METHOD.error, { message: 'x is null' })
+  expect(setFailure).not.toHaveBeenCalled()
+  say(await frameOf(container), PLUGIN_METHOD.error, { message: 'x is null' })
+  expect(setFailure.mock.calls).toEqual([['msg_1:0', 'x is null', charts]])
 })

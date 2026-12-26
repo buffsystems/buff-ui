@@ -29,6 +29,11 @@ export interface ChatPluginsHost {
    * `undefined` clears it.
    */
   setContext?: (key: string, text: string | undefined, from: ChatPluginRef) => void
+  /**
+   * Why the block of a frame (`key`) could not be drawn, in the plugin's own words: the model hears
+   * it with the person's next message (#1271). `undefined` — it is drawn after all.
+   */
+  setFailure?: (key: string, error: string | undefined, from: ChatPluginRef) => void
   /** Open an address outside the app; `false` — the person declined. */
   openLink?: (url: string) => boolean | Promise<boolean>
 }

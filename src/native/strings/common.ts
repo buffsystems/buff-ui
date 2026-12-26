@@ -12,6 +12,8 @@ export const S = defineStrings({
   'common.retry': { ru: 'Повторить', en: 'Retry' },
   'common.copyCode': { ru: 'Скопировать код', en: 'Copy the code' },
   'plugin.openTitle': { ru: 'Открыть адрес?', en: 'Open the address?' },
+  'plugin.preparing': { ru: 'Готовлю визуализацию…', en: 'Preparing the visual…' },
+  'plugin.writing': { ru: 'Дописываю визуализацию…', en: 'Still writing the visual…' },
   'plugin.failed': {
     ru: 'Плагин «{name}» не смог показать этот блок — ниже его текст',
     en: 'The plugin “{name}” could not show this block — its text is below',
