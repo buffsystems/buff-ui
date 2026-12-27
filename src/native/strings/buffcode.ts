@@ -382,6 +382,10 @@ export const S = defineStrings({
     ru: 'В очереди: {n} · уйдёт, когда появится интернет',
     en: 'Queued: {n} · goes once the internet is back',
   },
+  'buffcode.sentUnread': {
+    ru: 'Отправлено · агент ещё не прочитал',
+    en: 'Sent · the agent has not read it yet',
+  },
   'buffcode.queuedNow': { ru: 'Сейчас', en: 'Now' },
   'buffcode.queuedFiles': { ru: 'Файлов: {n}', en: 'Files: {n}' },
   'buffcode.queuedCancel': { ru: 'Вернуть в поле: {text}', en: 'Put back in the box: {text}' },

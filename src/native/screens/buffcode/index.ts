@@ -70,7 +70,7 @@ export {
   type ChatTarget,
 } from './chat-composer.tsx'
 export { ModelChip, ModelSheet, type ModelChoice } from './composer-model.tsx'
-export { QueuedMessages, type QueuedMessage } from './queue.tsx'
+export { QueuedMessages, SentUnread, type QueuedMessage } from './queue.tsx'
 export { AttachmentChip, ComposerChip } from './composer-parts.tsx'
 export { AttachmentSheet } from './attachment-sheet.tsx'
 export { DockFrame, PermissionDock } from './docks.tsx'

@@ -2,6 +2,7 @@
 import { Text, View } from 'react-native'
 import { Button, IconButton } from '../../Button.tsx'
 import { useT, useTheme } from '../../theme.tsx'
+import { UserTurn } from './timeline-parts.tsx'
 
 /** A message sent while the agent worked (#812): it waits for the end of the turn. */
 export interface QueuedMessage {
@@ -97,6 +98,34 @@ export function QueuedMessages({
           </View>
         )
       })}
+    </View>
+  )
+}
+
+/**
+ * Sent into the agent's current turn and not read by it yet (#1297): the message stands in the chat
+ * from the press, and the line under it says why nothing answers it so far.
+ */
+export function SentUnread({ item }: { item: QueuedMessage }) {
+  const t = useT()
+  return (
+    <View testID="sent-unread" accessibilityLiveRegion="polite">
+      <UserTurn
+        text={item.text}
+        when={t('buffcode.sentUnread')}
+        {...(item.files > 0
+          ? {
+              attachments: [
+                {
+                  id: `${item.id}:files`,
+                  name: t('buffcode.queuedFiles', { n: item.files }),
+                  kind: 'file' as const,
+                  size: 0,
+                },
+              ],
+            }
+          : {})}
+      />
     </View>
   )
 }

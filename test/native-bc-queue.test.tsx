@@ -181,3 +181,24 @@ test('a closed limit dims the queue button under typed text — never «Стоп
   expect(onSend).not.toHaveBeenCalled()
   expect(onStop).not.toHaveBeenCalled()
 })
+
+// #1297: «Сейчас» took the message off the strip, and until the agent's next step it was nowhere.
+test('a message sent into the running turn stands in the chat, said to be not read yet', () => {
+  render(
+    <NativeProvider icons={icons} locale="ru">
+      <SessionScreen
+        {...base}
+        running
+        sent={[
+          { id: 'q1', text: 'Проверь ещё и логин', files: 0 },
+          { id: 'q2', text: '', files: 2 },
+        ]}
+      />
+    </NativeProvider>,
+  )
+  expect(screen.getByText('Проверь ещё и логин')).toBeTruthy()
+  expect(screen.getByText('Файлов: 2')).toBeTruthy()
+  expect(screen.getAllByText('Отправлено · агент ещё не прочитал')).toHaveLength(2)
+  // It is no longer in the queue: nothing there to send or to take back.
+  expect(screen.queryByRole('button', { name: /Отправить сейчас/ })).toBeNull()
+})

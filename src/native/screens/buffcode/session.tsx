@@ -33,7 +33,7 @@ import {
   type ChatChoice,
 } from './chat-composer.tsx'
 import type { ModelChoice } from './composer-model.tsx'
-import { QueuedMessages, type QueuedMessage } from './queue.tsx'
+import { QueuedMessages, SentUnread, type QueuedMessage } from './queue.tsx'
 import { RevertedBar, RevertSheet } from './revert.tsx'
 import type { RevertPreview } from '../../../shared/chat/revert.ts'
 import { GoalBar, GoalTaskSheet } from './goal-bar.tsx'
@@ -112,6 +112,8 @@ export interface SessionScreenProps {
   queued?: QueuedMessage[]
   onQueuedCancel?: (id: string) => void
   onQueuedSend?: (id: string) => void
+  /** Sent into the agent's current turn, not read by it yet (#1297): under the turn at work. */
+  sent?: QueuedMessage[]
   trust?: TrustItem[]
   git?: GitState
   changes?: ChangedFile[]
@@ -691,6 +693,11 @@ export function SessionScreen(p: SessionScreenProps) {
                         </Button>
                       </View>
                     )}
+                    {/* Not among the items: a message after the running turn would read as the next
+                        one, and the turn at work as finished (C2-01). */}
+                    {p.sent?.map((item) => (
+                      <SentUnread key={item.id} item={item} />
+                    ))}
                   </OwnChange.Provider>
                 </StickyScroll.Provider>
                 {updating && <UpdatingLine />}
@@ -813,7 +820,7 @@ export function SessionScreen(p: SessionScreenProps) {
                 items={p.queued ?? []}
                 disabled={!live}
                 onCancel={p.onQueuedCancel}
-                onSendNow={p.onQueuedSend}
+                onSendNow={(id) => (follow.toEnd(), p.onQueuedSend?.(id))}
               />
               {/* The plan's limit, where the person is (SE-02, R2-14): close to its end, or used
                   up — then with the reason a message is not taken. */}

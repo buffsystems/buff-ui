@@ -192,6 +192,22 @@ export const RunningWithQueue: Story = {
     />
   ),
 }
+/** «Now» was pressed (#1297): the message is in the chat, the agent reads it at its next step. */
+export const SentIntoTurn: Story = {
+  render: () => (
+    <SessionScreen
+      {...base}
+      working={{ elapsed: '0:42' }}
+      sent={[
+        { id: 'q1', text: 'Проверь ещё и логин', files: 0 },
+        { id: 'q2', text: '', files: 2 },
+      ]}
+      queued={[{ id: 'q3', text: 'После тестов обнови README', files: 0 }]}
+      onQueuedCancel={() => undefined}
+      onQueuedSend={() => undefined}
+    />
+  ),
+}
 export const ModeFullAccess: Story = {
   render: () => <SessionScreen {...base} running={false} mode="full" />,
 }
