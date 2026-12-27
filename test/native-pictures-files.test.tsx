@@ -63,6 +63,27 @@ test('a picture that is not there is its name, no broken image', () => {
   expect(screen.getByText('Схема')).toBeTruthy()
 })
 
+test('a picture is a preview: pressed, it opens its file; one without a preview — by its name', () => {
+  const opened: string[] = []
+  const files: ProseFiles = {
+    fileOf: () => null,
+    open: () => undefined,
+    picture: (src) => (src === 'd/a.png' ? { uri: 'data:image/png;base64,AAAA' } : null),
+    openPicture: (src) => opened.push(src),
+  }
+  render(
+    <NativeProvider icons={storyIcons}>
+      <ProseFilesContext.Provider value={files}>
+        <Prose markdown={'![AS-IS](d/a.png)\n\n![Heavy](d/b.png)\n\n![web](https://e.com/p.png)'} />
+      </ProseFilesContext.Provider>
+    </NativeProvider>,
+  )
+  fireEvent.click(screen.getAllByLabelText('AS-IS')[0]!)
+  fireEvent.click(screen.getByText('Heavy'))
+  fireEvent.click(screen.getByLabelText('web'))
+  expect(opened).toEqual(['d/a.png', 'd/b.png'])
+})
+
 test('a link to a file there opens it; to one that is not, it is plain text', () => {
   const opened: string[] = []
   show('[приложение](appendices/inv.md) и [нет](nope/x.md)', opened)
@@ -78,17 +99,20 @@ test('a document shown on its own reads the names in it from its own folder', as
   const files: ProseFiles = {
     fileOf: (text) => (asked.push(text), text),
     open: () => undefined,
-    picture: (src) => (asked.push(`pic:${src}`), null),
+    picture: (src, near) => (asked.push(`pic:${src}:${near}`), null),
+    openPicture: (src) => asked.push(`open:${src}`),
   }
   const beside = besideFiles(files, 'litellm-adr/ADR-001.md')
   beside.fileOf('config.yaml')
   beside.fileOf('../README.md')
   beside.fileOf('/abs/x.md')
-  beside.picture?.('diagrams/a.svg')
+  beside.picture?.('diagrams/a.svg', false)
+  beside.openPicture?.('a.png')
   expect(asked).toEqual([
     'litellm-adr/config.yaml',
     'README.md',
     '/abs/x.md',
-    'pic:litellm-adr/diagrams/a.svg',
+    'pic:litellm-adr/diagrams/a.svg:false',
+    'open:litellm-adr/a.png',
   ])
 })

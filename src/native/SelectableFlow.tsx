@@ -30,9 +30,15 @@ export interface ProseFiles {
   open: (path: string) => void
   /**
    * A picture of the text (#1047) as the screen read it; undefined — being read; null — none to
-   * show (it is its name). A new value of the context draws what was read since.
+   * show (it is its name). A new value of the context draws what was read since. `near` false — it
+   * is far from the screen (#1295): only what the phone keeps is given, nothing is asked for.
    */
-  picture?: (src: string) => { uri: string } | { svg: string } | null | undefined
+  picture?: (src: string, near: boolean) => { uri: string } | { svg: string } | null | undefined
+  /**
+   * Opens the picture's file (#1293): the text draws a small preview, the file itself is read only
+   * when it is asked for. Absent — a picture is not pressed.
+   */
+  openPicture?: (src: string) => void
 }
 export const ProseFilesContext = createContext<ProseFiles | null>(null)
 
@@ -57,7 +63,12 @@ export function besideFiles(files: ProseFiles, file: string): ProseFiles {
   return {
     fileOf: (text) => files.fileOf(beside(file, text)),
     open: files.open,
-    ...(files.picture ? { picture: (src: string) => files.picture!(beside(file, src)) } : {}),
+    ...(files.picture
+      ? { picture: (src: string, near: boolean) => files.picture!(beside(file, src), near) }
+      : {}),
+    ...(files.openPicture
+      ? { openPicture: (src: string) => files.openPicture!(beside(file, src)) }
+      : {}),
   }
 }
 

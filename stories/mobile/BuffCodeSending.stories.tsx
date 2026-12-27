@@ -47,9 +47,3 @@ export const Creating = page(23, {
 })
 /** Без вложений — один шаг. */
 export const NoFiles = page(2, { phase: 'chat', name: vm })
-/** Облачная машина спит: сообщение ждёт её у сервиса. */
-export const Waking = page(72, {
-  phase: 'waking',
-  name: 'Buff',
-  files: { total: 1, sent: 1, share: 1 },
-})

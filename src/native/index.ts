@@ -106,7 +106,13 @@ export { S as starterStrings } from './strings/starter.ts'
 export { S as tourStrings } from './strings/tour.ts'
 export { S as sidebarStrings } from './strings/sidebar.ts'
 export { S as incomingStrings } from './strings/incoming.ts'
-export { InstallBanner, RevokedScreen, statusLabel, statusTone } from './screens/status.tsx'
+export {
+  InstallBanner,
+  NoInternetNote,
+  RevokedScreen,
+  statusLabel,
+  statusTone,
+} from './screens/status.tsx'
 export { SidebarDrawer } from './screens/sidebar.tsx'
 export type {
   DrawerChat,

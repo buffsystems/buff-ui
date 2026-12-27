@@ -205,7 +205,7 @@ test('a cloud machine still starting: its projects are on the way, a new one can
       onNewProject={onNewProject}
     />,
   )
-  expect(screen.getByText('Машина запускается…')).toBeTruthy()
+  expect(screen.getByText('Загрузка…')).toBeTruthy()
   for (const button of screen.getAllByRole('button', { name: 'Новый проект' }))
     fireEvent.click(button)
   expect(onNewProject).toHaveBeenCalledTimes(2)

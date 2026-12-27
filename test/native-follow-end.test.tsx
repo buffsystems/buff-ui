@@ -273,3 +273,37 @@ test('something folded with its head in sight moves nothing', () => {
   act(() => hook.result.current.fold(200))
   expect(scrollTo).not.toHaveBeenCalled()
 })
+
+test('the part in view is the list’s end while it is followed, then the reader’s place (#1295)', () => {
+  const { hook, scrollTo } = mount()
+  const { result } = hook
+  expect(result.current.inView()).toBeNull()
+  act(() => result.current.onLayout({ nativeEvent: { layout: { height: 400 } } } as never))
+  act(() => result.current.onContentSizeChange(300, 5000))
+  expect(result.current.inView()).toEqual({ top: 4600, bottom: 5000 })
+  act(() => result.current.shift(50))
+  expect(scrollTo).not.toHaveBeenCalled()
+  act(() => result.current.onScroll(scrolled(4600, 5000)))
+  act(() => result.current.onScrollBeginDrag())
+  act(() => result.current.onScroll(scrolled(1000, 5000)))
+  expect(result.current.inView()).toEqual({ top: 1000, bottom: 1400 })
+  act(() => result.current.shift(50))
+  expect(scrollTo).toHaveBeenCalledWith({ y: 1050, animated: false })
+})
+
+test('a picture taking its height below the reader is no news; a message after it is (#1295)', () => {
+  vi.useFakeTimers()
+  const { hook } = mount()
+  const { result } = hook
+  act(() => result.current.onContentSizeChange(300, 1000))
+  act(() => result.current.onScroll(scrolled(600)))
+  act(() => result.current.onScrollBeginDrag())
+  act(() => result.current.onScroll(scrolled(100)))
+  act(() => result.current.settle(500))
+  act(() => result.current.onContentSizeChange(300, 1300))
+  expect(result.current.fresh).toBe(false)
+  vi.advanceTimersByTime(600)
+  act(() => result.current.onContentSizeChange(300, 1400))
+  expect(result.current.fresh).toBe(true)
+  vi.useRealTimers()
+})

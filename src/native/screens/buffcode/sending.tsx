@@ -14,8 +14,8 @@ import type { Attachment } from '../../model.ts'
 import { Text } from '../../Text.tsx'
 import { useT, useTheme } from '../../theme.tsx'
 
-/** What goes on now, in the order it goes: the files, a sleeping cloud machine, the chat. */
-export type SendingPhase = 'files' | 'waking' | 'chat'
+/** What goes on now, in the order it goes: the files, then the chat. */
+export type SendingPhase = 'files' | 'chat'
 
 export interface SendingProps {
   phase: SendingPhase
@@ -79,14 +79,12 @@ function Step({
   state,
   label,
   detail,
-  hint,
   share,
 }: {
   state: 'done' | 'now' | 'later'
   label: string
   /** At the row's end: how many files. */
   detail?: string
-  hint?: string
   share?: number
 }) {
   const theme = useTheme()
@@ -125,11 +123,6 @@ function Step({
           )}
         </View>
         {share !== undefined && <ProgressBar value={share} />}
-        {hint && (
-          <Text variant="caption" tone="muted">
-            {hint}
-          </Text>
-        )}
       </View>
     </View>
   )
@@ -195,13 +188,6 @@ export function SendingView({ phase, name, since, files }: SendingProps) {
               detail={t('sending.filesCount', { n: files.total, total: files.total })}
             />
           ))}
-        {phase === 'waking' && (
-          <Step
-            state="now"
-            label={t('sending.wakingNow', { name })}
-            hint={t('sending.wakingHint')}
-          />
-        )}
         {phase === 'chat' ? (
           <Step state="now" label={t('sending.chatNow', { name })} />
         ) : (

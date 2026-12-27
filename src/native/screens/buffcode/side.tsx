@@ -101,6 +101,7 @@ export function SideConversationScreen({
       install={install}
       status={status}
       title={title ?? t('buffcode.sideTitle')}
+      writes
       subtitle={t('buffcode.sideTitle')}
       onBack={onBack}
       onRepair={onRepair}

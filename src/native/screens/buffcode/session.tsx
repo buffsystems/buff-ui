@@ -70,6 +70,7 @@ import { isLive, MachineShell } from './shell.tsx'
 import { BackgroundTasksLine, BackgroundTasksSheet } from './background-tasks.tsx'
 import { SubagentsLine, SubagentsSheet } from './subagents.tsx'
 import { TimelinePart } from './timeline-parts.tsx'
+import { NearRowView, NearScreenProvider, useNearArea } from '../../near-screen.tsx'
 import { ChangesView, UsageView } from './changes-usage.tsx'
 import { sessionViews, ViewSwitcher, type SessionView } from './views.tsx'
 import type { WorkMode } from './work-mode.tsx'
@@ -77,11 +78,6 @@ import type { WorkMode } from './work-mode.tsx'
 export interface SessionScreenProps {
   install: Install
   status: InstallStatus
-  /**
-   * #1092: while a cloud machine wakes, the box still takes a message and sends it — the service
-   * keeps it until the machine is up. Without it a waking machine takes none, like any not live.
-   */
-  writeWhileWaking?: boolean
   session: BcSession
   project: BcProject
   items: TimelineItem[]
@@ -240,6 +236,11 @@ export interface SessionScreenProps {
   onOpenSent?: (file: { path: string; name: string; mime: string }) => void
   /** A picture the person sent was tapped (#1033): the app shows it whole. */
   onOpenPicture?: (picture: { name: string; uri: string }) => void
+  /**
+   * A picture's tile — the agent's file or the person's attachment, by its id — is on the screen or
+   * near it (#1295): the host asks for its preview now, not when the chat opens.
+   */
+  onNearPicture?: (id: string) => void
   /** A file the person sent was tapped, by its chip or its mark (#1201): the host shows it. */
   onOpenSentAttachment?: (attachment: Attachment) => void
   /** A subagent's card or its line in the bar was tapped (#753). */
@@ -359,6 +360,9 @@ function DockView({
   }
 }
 
+/** How long after a picture takes its own height the list's growth is no new message. */
+const PICTURE_SETTLE_MS = 500
+
 /** Where the list tells of a pull itself (iOS), or nothing is pulled. */
 const PlainArea: PullArea = ({ style, children }) => <View style={style}>{children}</View>
 
@@ -367,7 +371,6 @@ export function SessionScreen(p: SessionScreenProps) {
   const t = useTheme()
   const tr = useT()
   const live = isLive(p.status)
-  const waking = (status: InstallStatus) => status.kind === 'cloud' && status.state === 'waking'
   const view = p.view ?? 'session'
   const keyboard = useKeyboardShown()
   useChatAnnouncements(tr, p.running ?? false, !!p.dock, p.items)
@@ -396,6 +399,13 @@ export function SessionScreen(p: SessionScreenProps) {
   // Once: the reader is taken to the found place when the chat opens, not thrown there again
   // when the row that shows it changes or a page they loaded later brings it (C4-05).
   const placed = useRef(false)
+  const near = useNearArea({
+    content: () => follow.ref.current?.getInnerViewRef?.(),
+    // Before the found message is shown the view is at no place of its own.
+    shown: () => (focusAt >= 0 && !placed.current ? null : follow.inView()),
+    scrollBy: follow.shift,
+    settling: () => follow.settle(PICTURE_SETTLE_MS),
+  })
   /** Where a found message is, when the view was not taken to it; the strip leads there. */
   const [foundAt, setFoundAt] = useState<number | null>(null)
   // The found message is marked for a moment (C3-05): a tint that fades.
@@ -439,6 +449,7 @@ export function SessionScreen(p: SessionScreenProps) {
       disabled={!live}
       onOpenSent={p.onOpenSent}
       onOpenPicture={p.onOpenPicture}
+      {...(p.onNearPicture ? { onNearPicture: p.onNearPicture } : {})}
       {...(p.onOpenSentAttachment ? { onOpenAttachment: p.onOpenSentAttachment } : {})}
       onOpenSubagent={p.onOpenSubagent}
       onFileChoice={p.onFileChoice}
@@ -561,6 +572,7 @@ export function SessionScreen(p: SessionScreenProps) {
                   useNativeDriver: NATIVE_DRIVER,
                   listener: (e: NativeSyntheticEvent<NativeScrollEvent>) => {
                     follow.onScroll(e)
+                    near.onScroll()
                     pull.onScroll(e)
                     top.onScroll(e)
                   },
@@ -572,7 +584,11 @@ export function SessionScreen(p: SessionScreenProps) {
                 }}
                 // A chat shorter than its window is pulled too (iOS).
                 alwaysBounceVertical
-                onMomentumScrollEnd={(e) => scrollY.setValue(e.nativeEvent.contentOffset.y)}
+                onMomentumScrollBegin={() => near.onFly(true)}
+                onMomentumScrollEnd={(e) => {
+                  scrollY.setValue(e.nativeEvent.contentOffset.y)
+                  near.onFly(false)
+                }}
                 onScrollBeginDrag={() => {
                   follow.onScrollBeginDrag()
                   pull.onScrollBeginDrag()
@@ -585,8 +601,12 @@ export function SessionScreen(p: SessionScreenProps) {
                     updating ? updatingHeight + t.space(4) : 0,
                   )
                   setLaidOut((n) => n + 1)
+                  near.onLaidOut()
                 }}
-                onLayout={follow.onLayout}
+                onLayout={(e) => {
+                  follow.onLayout(e)
+                  near.onLaidOut()
+                }}
                 // An earlier page lands above: the message being read stays where it was (#766).
                 maintainVisibleContentPosition={{ minIndexForVisible: 1 }}
               >
@@ -604,52 +624,54 @@ export function SessionScreen(p: SessionScreenProps) {
                 {!p.onEarlier && p.head}
                 <StickyScroll.Provider value={sticky}>
                   <OwnChange.Provider value={follow.own}>
-                    {/* Every row sits in a View of its own, so the row a found message is shown by is
+                    <NearScreenProvider value={near.area}>
+                      {/* Every row sits in a View of its own, so the row a found message is shown by is
                   not re-created when it is found — what was opened in it stays open (C5-07). */}
-                    {p.items.map((item, i) => (
-                      <View
-                        key={item.id}
-                        {...(i === focusAt
-                          ? {
-                              onLayout: (e: LayoutChangeEvent) => {
-                                if (placed.current) return
-                                placed.current = true
-                                mark.setValue(1)
-                                // The reader already took the list in hand while pages were read
-                                // (C4-04): the place is theirs. The mark stays on the row, so coming
-                                // to it they see what was found.
-                                // …and the strip offers the way to it (C7-05): said in words, for a
-                                // screen reader too, not by colour alone.
-                                if (follow.inHand()) return setFoundAt(e.nativeEvent.layout.y)
-                                follow.goTo(e.nativeEvent.layout.y)
-                                Animated.timing(mark, {
-                                  toValue: 0,
-                                  duration: 1800,
-                                  delay: 600,
-                                  useNativeDriver: NATIVE_DRIVER,
-                                }).start()
-                              },
-                            }
-                          : {})}
-                      >
-                        {i === focusAt && (
-                          <Animated.View
-                            pointerEvents="none"
-                            style={{
-                              position: 'absolute',
-                              top: -t.space(2),
-                              right: -t.space(2),
-                              bottom: -t.space(2),
-                              left: -t.space(2),
-                              borderRadius: t.radius.md,
-                              backgroundColor: t.colors.brandSoft,
-                              opacity: mark,
-                            }}
-                          />
-                        )}
-                        {part(item)}
-                      </View>
-                    ))}
+                      {p.items.map((item, i) => (
+                        <NearRowView
+                          key={item.id}
+                          {...(i === focusAt
+                            ? {
+                                onLayout: (e: LayoutChangeEvent) => {
+                                  if (placed.current) return
+                                  placed.current = true
+                                  mark.setValue(1)
+                                  // The reader already took the list in hand while pages were read
+                                  // (C4-04): the place is theirs. The mark stays on the row, so coming
+                                  // to it they see what was found.
+                                  // …and the strip offers the way to it (C7-05): said in words, for a
+                                  // screen reader too, not by colour alone.
+                                  if (follow.inHand()) return setFoundAt(e.nativeEvent.layout.y)
+                                  follow.goTo(e.nativeEvent.layout.y)
+                                  Animated.timing(mark, {
+                                    toValue: 0,
+                                    duration: 1800,
+                                    delay: 600,
+                                    useNativeDriver: NATIVE_DRIVER,
+                                  }).start()
+                                },
+                              }
+                            : {})}
+                        >
+                          {i === focusAt && (
+                            <Animated.View
+                              pointerEvents="none"
+                              style={{
+                                position: 'absolute',
+                                top: -t.space(2),
+                                right: -t.space(2),
+                                bottom: -t.space(2),
+                                left: -t.space(2),
+                                borderRadius: t.radius.md,
+                                backgroundColor: t.colors.brandSoft,
+                                opacity: mark,
+                              }}
+                            />
+                          )}
+                          {part(item)}
+                        </NearRowView>
+                      ))}
+                    </NearScreenProvider>
                     {moment === 'under' && <LastMoment words={p.lastMoment!} />}
                     {/* Under the turn, where the reading of a stopped answer ends — not over it. */}
                     {retried && (
@@ -822,7 +844,7 @@ export function SessionScreen(p: SessionScreenProps) {
                 <ChatComposer
                   value={p.prompt}
                   running={p.running}
-                  disabled={!live && !(p.writeWhileWaking && waking(p.status))}
+                  disabled={!live}
                   blocked={p.limit?.closed ?? false}
                   // A send on its way makes the button wait (C5-05) — it is still a send button.
                   sending={p.sending ?? false}
@@ -860,6 +882,7 @@ export function SessionScreen(p: SessionScreenProps) {
       install={p.install}
       status={p.status}
       title={p.session.title}
+      writes
       mark={p.session.icon && <ChatIconGlyph icon={p.session.icon} size={18} />}
       // #1066: the chat's place is read over it on every client — its project, then the machine.
       // A chat outside projects (the host gives no project name) names the machine alone.

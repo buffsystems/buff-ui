@@ -117,3 +117,9 @@ test('memory that cannot be read says so; «Сохранено в память»
   expect(screen.getByText('Убрано из памяти')).toBeTruthy()
   expect(screen.queryByRole('button', { name: /Удалить заметку/ })).toBeNull()
 })
+
+// #1292: a page has no message to wait for the internet — it says it updates by itself.
+test('with no internet a page without a box says it updates once it is back', () => {
+  show({ install: { ...install, cloud: true, noInternet: true } })
+  expect(screen.getByText('Нет интернета — обновим, когда он появится')).toBeTruthy()
+})

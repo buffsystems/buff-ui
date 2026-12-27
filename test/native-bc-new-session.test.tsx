@@ -98,11 +98,18 @@ test('a cloud machine starts without a project; its permissions and window are i
   expect(screen.getByText('Окно контекста')).toBeTruthy()
 })
 
-test('no model yet — nothing starts', () => {
+test('no model yet: a computer starts nothing, a cloud machine takes the message (#1292)', () => {
   let started = 0
-  page({ install: cloud, prompt: 'Сравни тарифы', onStart: () => started++ })
+  const project = { name: 'billing' }
+  page({ choice: { project }, prompt: 'Сравни тарифы', onStart: () => started++ })
   send()
   expect(started).toBe(0)
+  expect(screen.getByText('Выберите модель')).toBeTruthy()
+  cleanup()
+  page({ install: cloud, prompt: 'Сравни тарифы', onStart: () => started++ })
+  expect(screen.queryByText('Выберите модель')).toBeNull()
+  send()
+  expect(started).toBe(1)
 })
 
 test('a plan or a setup takes no agent of the person', () => {

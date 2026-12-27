@@ -282,7 +282,11 @@ export const SignedInDrawerAllChats: Story = {
     </>
   ),
 }
-/** Buff still starting: «Проекты» are there at once and say so. */
+/** No internet on the device (#1292): a message to Buff waits and goes by itself. */
+export const NoInternet: Story = {
+  render: () => user({ noInternet: true, value: 'Найди билеты в Казань' }),
+}
+/** Buff's projects are on their way. */
 export const SignedInDrawerStarting: Story = {
   render: () => (
     <>

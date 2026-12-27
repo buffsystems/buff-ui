@@ -318,7 +318,7 @@ export function ProjectsScreen({
                   {/* A cloud machine's projects are made here (PR-01). */}
                   {install.cloud && projects.length === 0 && (
                     <Text variant="caption" tone="muted">
-                      {t(starting ? 'project.machineStarting' : 'buffcode.noCloudProjects')}
+                      {t(starting ? 'sidebar.loading' : 'buffcode.noCloudProjects')}
                     </Text>
                   )}
                   {/* An empty list is where a first project is made (#999). */}

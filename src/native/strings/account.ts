@@ -116,10 +116,6 @@ export const S = defineStrings({
   },
   'account.deleteSend': { ru: 'Отправить код на почту', en: 'Send a code to my e-mail' },
   'account.deleteCancel': { ru: 'Не удалять', en: 'Keep the account' },
-  'cloud.wakingFor': {
-    ru: 'Прошло {time}. Обычно это меньше минуты.',
-    en: '{time} so far. It usually takes under a minute.',
-  },
   // The account's devices (#972), in the web client's words.
   'account.devices': { ru: 'Устройства', en: 'Devices' },
   'account.devicesHint': {
@@ -169,22 +165,16 @@ export const S = defineStrings({
   },
 
   'cloud.kind': { ru: 'ИИ-агент', en: 'AI agent' },
-  'cloud.waking': { ru: 'Готовится…', en: 'Getting ready…' },
   'cloud.noSubscription': { ru: 'Подписка не активна', en: 'No active subscription' },
   'cloud.blocked': { ru: 'Остановлен оператором', en: 'Stopped by the operator' },
   'cloud.failed': { ru: 'Не запустился', en: 'Failed to start' },
   'cloud.silent': { ru: 'Не отвечает', en: 'Not responding' },
   'cloud.reading': { ru: 'Только чтение', en: 'Read only' },
-  'cloud.wakingTitle': { ru: 'Buff готовится к работе', en: 'Buff is getting ready' },
   'cloud.noSubscriptionTitle': { ru: 'Подписка не активна', en: 'No active subscription' },
   'cloud.blockedTitle': { ru: 'Buff остановлен оператором', en: 'Stopped by the operator' },
   'cloud.failedTitle': { ru: 'Buff не запустился', en: 'Buff failed to start' },
   'cloud.silentTitle': { ru: 'Buff не отвечает', en: 'Buff is not responding' },
   'cloud.readingTitle': { ru: 'Период чтения', en: 'Reading period' },
-  'cloud.wakingText': {
-    ru: 'Когда вы не пишете, Buff отдыхает. Обычно он готов меньше чем за минуту.',
-    en: 'Buff rests while you are away. It is usually ready in under a minute.',
-  },
   'cloud.noSubscriptionText': {
     ru: 'Buff работает, пока действует подписка. Сейчас она не активна.',
     en: 'Buff works while a subscription is active. There is none now.',
@@ -198,8 +188,16 @@ export const S = defineStrings({
     en: 'The start ended with an error. Try again — if that does not help, write to support.',
   },
   'cloud.silentText': {
-    ru: 'Buff не ответил за отведённое время. Проверьте связь и повторите.',
-    en: 'Buff did not answer in time. Check the connection and try again.',
+    ru: 'Buff не ответил за отведённое время. Повторите — если не поможет, напишите в поддержку.',
+    en: 'Buff did not answer in time. Try again — if that does not help, write to support.',
+  },
+  'cloud.noInternet': {
+    ru: 'Нет интернета — сообщение уйдёт само, когда он появится',
+    en: 'No internet — the message goes by itself once it is back',
+  },
+  'cloud.noInternetPage': {
+    ru: 'Нет интернета — обновим, когда он появится',
+    en: 'No internet — this page updates once it is back',
   },
   'cloud.readingText': {
     ru: 'Подписка закончилась. Чаты и файлы открыты для чтения, модели отключены.',
@@ -235,7 +233,7 @@ export const S = defineStrings({
   },
   'cloudusage.failedTitle': { ru: 'Не удалось получить данные', en: 'Could not load the data' },
   'cloudusage.failedText': {
-    ru: 'Сервис не ответил. Проверьте связь и повторите.',
-    en: 'The service did not answer. Check the connection and try again.',
+    ru: 'Сервис не ответил. Повторите попытку.',
+    en: 'The service did not answer. Try again.',
   },
 })

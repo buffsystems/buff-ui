@@ -43,11 +43,12 @@ export type InstallStatus =
   | { kind: 'cloud'; state: CloudState }
 
 /**
- * Why a cloud machine (#964) is not live, in its own words — it has no computer to look at:
- * `waking` — it is being started; `noSubscription` — nothing opens it; `blocked` — stopped by the
+ * Why a cloud machine (#964) is not live, in its own words — it has no computer to look at. One
+ * that only wakes is `online` (#1292): it comes by itself, and what is sent waits for it.
+ * `noSubscription` — nothing opens it; `blocked` — stopped by the
  * operator; `failed` — it did not start; `silent` — it did not come up in time, the person retries.
  */
-export type CloudState = 'waking' | 'noSubscription' | 'blocked' | 'failed' | 'silent'
+export type CloudState = 'noSubscription' | 'blocked' | 'failed' | 'silent'
 
 export interface Install {
   id: string
@@ -67,6 +68,9 @@ export interface Install {
   cloud?: boolean
   /** A cloud machine in its reading period: sessions and files open, the models are off. */
   reading?: boolean
+  /** The person's cloud machine while the device has no internet (#1292): what is written waits
+   *  and goes by itself — the machine is not «away». */
+  noInternet?: boolean
   /** Its notifications are off on this phone (#1243). */
   muted?: boolean
 }
@@ -119,6 +123,8 @@ export interface Attachment {
   progress?: number
   /** The picture itself (a data: or file: URI), once the host has it: shown, not just named (#27). */
   preview?: string
+  /** A sent picture whose preview has not come yet: its tile holds the place (#1295). */
+  pending?: boolean
 }
 
 /** Whether a dialog's model sees pictures (#27): the camera and the gallery only where it does. */

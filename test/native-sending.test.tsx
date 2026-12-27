@@ -72,12 +72,8 @@ test('the chat is being made: no share to show, the timer goes on', () => {
   screen.getByText('0:12')
 })
 
-test('a message without files has one step; a sleeping machine has its own', () => {
+test('a message without files has one step', () => {
   show({ phase: 'chat' }, 'en')
   screen.getByText('Creating the chat on MacBook')
   expect(screen.queryByText('Attachments uploaded')).toBeNull()
-  cleanup()
-  show({ phase: 'waking' })
-  screen.getByText('MacBook готовится к работе')
-  screen.getByText('Сообщение отправится само')
 })

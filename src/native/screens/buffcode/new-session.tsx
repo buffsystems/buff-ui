@@ -133,12 +133,15 @@ export function NewSessionScreen({
   const [focus, setFocus] = useState(0)
   const send = () => {
     if (needsProject && !hasProject) return setMissing(true)
-    if (choice.model?.id) onStart?.()
+    // A cloud machine that has not named its models yet takes the message all the same (#1292).
+    if (choice.model?.id || install.cloud) onStart?.()
   }
   const { project, agents, onPickAgent, mode, onMode, context, onPickContext, ...rest } = choice
   const shown: ChatChoice = {
     ...rest,
-    model: choice.model ?? {},
+    // #1292: a cloud machine that has not named its models yet has no chip — it is not the person's
+    // to choose.
+    ...(choice.model || !install.cloud ? { model: choice.model ?? {} } : {}),
     ...(setup || !project ? {} : { project: { ...project, missing, disabled: !live } }),
     ...(!setup && choice.work !== 'plan' && onPickAgent
       ? { onPickAgent, ...(agents ? { agents } : {}) }
@@ -158,6 +161,7 @@ export function NewSessionScreen({
       install={install}
       status={status}
       title={t(setup ? 'buffcode.newSetup' : 'buffcode.newSession')}
+      writes
       onMenu={onMenu}
       onBack={onBack}
       onRepair={onRepair}

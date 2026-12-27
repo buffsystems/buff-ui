@@ -378,6 +378,10 @@ export const S = defineStrings({
     ru: 'В очереди: {n} · уйдёт, когда агент закончит ответ',
     en: 'Queued: {n} · goes when the agent finishes its answer',
   },
+  'buffcode.queuedOffline': {
+    ru: 'В очереди: {n} · уйдёт, когда появится интернет',
+    en: 'Queued: {n} · goes once the internet is back',
+  },
   'buffcode.queuedNow': { ru: 'Сейчас', en: 'Now' },
   'buffcode.queuedFiles': { ru: 'Файлов: {n}', en: 'Files: {n}' },
   'buffcode.queuedCancel': { ru: 'Вернуть в поле: {text}', en: 'Put back in the box: {text}' },

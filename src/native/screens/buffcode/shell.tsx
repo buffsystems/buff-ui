@@ -8,7 +8,7 @@ import '../../strings/account.ts'
 import { Screen, TopBar } from '../../Screen.tsx'
 import { Text } from '../../Text.tsx'
 import { useT, useTheme, type NativeTheme } from '../../theme.tsx'
-import { InstallBanner } from '../status.tsx'
+import { InstallBanner, NoInternetNote } from '../status.tsx'
 import type { SessionOrigin } from './model.ts'
 import { TopBarBell } from '../../NotificationsBell.tsx'
 import { useDrawerSwipe } from '../../drawer-swipe.ts'
@@ -62,6 +62,7 @@ export function MachineShell({
   refreshing,
   onRefresh,
   fill,
+  writes = false,
   children,
 }: {
   install: Install
@@ -82,6 +83,8 @@ export function MachineShell({
   refreshing?: boolean
   onRefresh?: () => void
   fill?: boolean
+  /** The screen has a box for a message: without internet the message is what waits (#1292). */
+  writes?: boolean
   children: ReactNode
 }) {
   // A screen with the menu opens it by a swipe to the right too (#1010); one with «back» does not:
@@ -116,6 +119,7 @@ export function MachineShell({
         fill={fill}
       >
         <InstallBanner status={status} onRepair={onRepair} />
+        {install.noInternet && isLive(status) && <NoInternetNote writes={writes} />}
         {install.reading && isLive(status) && <ReadingBanner />}
         {children}
       </Screen>

@@ -36,10 +36,6 @@ export const S = defineStrings({
     ru: '{name} не в сети — сообщение не отправлено, текст остался в поле.',
     en: '{name} is offline — the message was not sent; the text is still in the box.',
   },
-  'start.buffWaking': {
-    ru: 'Buff готовится к работе — сообщение уйдёт, как только он будет готов.',
-    en: 'Buff is getting ready — the message goes as soon as it is.',
-  },
   'start.cancel': { ru: 'Отменить', en: 'Cancel' },
   'start.understood': { ru: 'Понятно', en: 'Got it' },
   'start.account': { ru: 'Ваш аккаунт', en: 'Your account' },

@@ -1,5 +1,5 @@
 /** @jsxRuntime automatic */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState, type ComponentRef } from 'react'
 import { Image, Pressable, View } from 'react-native'
 import {
   PICTURE_RATIO,
@@ -10,6 +10,7 @@ import {
 } from '../../../shared/chat/pictures.ts'
 import type { PictureFile } from '../../../shared/chat-model.ts'
 import { MarkNumber } from './composer-parts.tsx'
+import { useNear } from '../../near-screen.tsx'
 import { useWide } from '../../wide.ts'
 import { Icon } from '../../Icon.tsx'
 import { Text } from '../../Text.tsx'
@@ -92,13 +93,15 @@ export function SentFile({
  * Pictures the agent handed over (#1033), as small previews of themselves: tiles of one height
  * that keep each picture's proportions, wrapping onto the next row. A tap opens the picture in
  * the file's viewer — its name, zoom and «Share» are there. A tile whose picture has not come
- * yet holds its place.
+ * yet holds its place; `onNear` says it is about to be seen (#1295).
  */
 export function SentPictures({
   files,
   onOpen,
+  onNear,
 }: {
   files: PictureFile[]
+  onNear?: (id: string) => void
   onOpen?: (file: PictureFile) => void
 }) {
   const theme = useTheme()
@@ -115,6 +118,7 @@ export function SentPictures({
           file={file}
           height={height}
           {...(onOpen ? { onOpen: () => onOpen(file) } : {})}
+          {...(onNear ? { onNear } : {})}
         />
       ))}
     </View>
@@ -125,9 +129,11 @@ function PictureTile({
   file,
   height,
   onOpen,
+  onNear,
 }: {
   file: PictureFile
   height: number
+  onNear?: (id: string) => void
   onOpen?: () => void
 }) {
   const t = useT()
@@ -136,6 +142,13 @@ function PictureTile({
   // The picture's own proportions, once it is here, win over the ones it was announced with.
   const [seen, setSeen] = useState<{ uri: string; ratio: number; small: boolean } | null>(null)
   const uri = file.preview
+  const tile = useRef<ComponentRef<typeof View>>(null)
+  const near = useNear(tile)
+  const tell = useRef(onNear)
+  tell.current = onNear
+  useEffect(() => {
+    if (near) tell.current?.(file.id)
+  }, [near, file.id])
   useEffect(() => {
     if (!uri) return
     let live = true
@@ -156,6 +169,7 @@ function PictureTile({
   const box = tileBox(ratio, height)
   return (
     <Pressable
+      ref={tile}
       accessibilityRole="button"
       accessibilityLabel={`${t('buffcode.openPicture')}: ${file.name}`}
       aria-busy={!uri}

@@ -66,6 +66,17 @@ test('a guest with nothing connected: the composer, the starters and the card to
   expect(screen.queryByLabelText('Команды')).toBeNull()
 })
 
+// #1292: the line is about messages to Buff; a computer's own state is on its row.
+test('with no internet the start screen says the message to Buff will go by itself', () => {
+  const line = 'Нет интернета — сообщение уйдёт само, когда он появится'
+  const show = (target: { id: string; name: string }) =>
+    wrap(<StartScreen guest={false} noInternet installs={[mac]} value="Привет" target={target} />)
+  const view = render(show(BUFF))
+  expect(screen.getByText(line)).toBeTruthy()
+  view.rerender(show({ id: 'mac', name: 'Mac mini' }))
+  expect(screen.queryByText(line)).toBeNull()
+})
+
 test('a connected computer opens in a tap; the send goes to the host', () => {
   const onOpenInstall = vi.fn()
   const onSend = vi.fn()
@@ -408,7 +419,7 @@ test('the start drawer lists Buff’s projects; while Buff starts it says so', (
       />,
     ),
   )
-  expect(screen.getByText('Машина запускается…')).toBeTruthy()
+  expect(screen.getByText('Загрузка…')).toBeTruthy()
 })
 
 // #1007: «?» by «Подключить» opens what connecting a computer is — by the list and by the card.

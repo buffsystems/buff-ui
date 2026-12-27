@@ -42,7 +42,7 @@ const cloud: Install = {
   status: { kind: 'online' },
   attention: 0,
 }
-const STATES: CloudState[] = ['waking', 'noSubscription', 'blocked', 'failed', 'silent']
+const STATES: CloudState[] = ['noSubscription', 'blocked', 'failed', 'silent']
 
 test('every cloud state has its own words in both languages', () => {
   for (const locale of ['ru', 'en'] as const) {
@@ -54,13 +54,12 @@ test('every cloud state has its own words in both languages', () => {
         expect(t(key)).not.toBe(key)
     }
   }
-  expect(statusTone({ kind: 'cloud', state: 'waking' })).toBe('neutral')
   expect(statusTone({ kind: 'cloud', state: 'blocked' })).toBe('crit')
 })
 
 test('the list names a cloud machine, its state and its reading period', () => {
-  render(wrap(<InstallRow install={{ ...cloud, status: { kind: 'cloud', state: 'waking' } }} />))
-  expect(screen.getByText('ИИ-агент · Готовится…')).toBeTruthy()
+  render(wrap(<InstallRow install={{ ...cloud, status: { kind: 'cloud', state: 'silent' } }} />))
+  expect(screen.getByText('ИИ-агент · Не отвечает')).toBeTruthy()
   cleanup()
   render(wrap(<InstallRow install={{ ...cloud, reading: true }} />))
   expect(screen.getByText('ИИ-агент · На связи · Только чтение')).toBeTruthy()

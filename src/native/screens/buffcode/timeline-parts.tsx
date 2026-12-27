@@ -33,6 +33,7 @@ export function UserTurn({
   onShare,
   onRevert,
   onOpenPicture,
+  onNearPicture,
   onOpenFile,
 }: {
   text: string
@@ -42,6 +43,8 @@ export function UserTurn({
   onOpenFile?: (attachment: Attachment) => void
   /** A picture of the message was tapped (#1033): the host shows it whole. */
   onOpenPicture?: (picture: { name: string; uri: string }) => void
+  /** A picture of the message is about to be seen (#1295); `id` — the attachment. */
+  onNearPicture?: (id: string) => void
   /** Copy the message: the host gets its text. */
   onCopy?: (text: string) => void
   onShare?: () => void
@@ -50,7 +53,8 @@ export function UserTurn({
 }) {
   const theme = useTheme()
   const locale = useLocale()
-  const pictures = attachments.filter((a) => a.preview)
+  const isTile = (a: Attachment) => !!a.preview || !!a.pending
+  const pictures = attachments.filter(isTile)
   const numbered = attachments.filter((a) => a.mark !== undefined)
   // A text block shown in place under the words (#1146); a second press folds it.
   const [reading, setReading] = useState<string | null>(null)
@@ -103,16 +107,20 @@ export function UserTurn({
               name: a.name,
               mime: 'image/*',
               bytes: a.size,
-              preview: a.preview!,
+              ...(a.preview ? { preview: a.preview } : { pending: true }),
               ...(a.mark !== undefined ? { mark: a.mark } : {}),
             }))}
             {...(onOpenPicture
-              ? { onOpen: (file) => onOpenPicture({ name: file.name, uri: file.preview! }) }
+              ? {
+                  onOpen: (file) =>
+                    file.preview && onOpenPicture({ name: file.name, uri: file.preview }),
+                }
               : {})}
+            {...(onNearPicture ? { onNear: onNearPicture } : {})}
           />
         )}
         {attachments
-          .filter((a) => !a.preview)
+          .filter((a) => !isTile(a))
           .map((a) => (
             <Pressable
               key={a.id}
@@ -256,6 +264,8 @@ type PartProps = {
   onOpenSent?: (file: { path: string; name: string; mime: string }) => void
   /** A picture the person sent was tapped (#1033): its bytes are in the message. */
   onOpenPicture?: (picture: { name: string; uri: string }) => void
+  /** A picture's tile is about to be seen (#1295); `id` — the file's or the attachment's. */
+  onNearPicture?: (id: string) => void
   /** Another file the person sent was tapped, by its chip or its mark (#1201): the host shows it. */
   onOpenAttachment?: (attachment: Attachment) => void
   /** A subagent's card was tapped (#753): its session opens read-only. */
@@ -341,6 +351,7 @@ function PartBody({
   disabled = false,
   onOpenSent,
   onOpenPicture,
+  onNearPicture,
   onOpenAttachment,
   onOpenSubagent,
   onFileChoice,
@@ -362,6 +373,7 @@ function PartBody({
             onOpenSent({ path: file.path, name: file.name, mime: file.mime }),
         }
       : {}
+  const nearPress = onNearPicture ? { onNear: onNearPicture } : {}
   const actions = (id: string) => ({
     ...(onCopyMessage ? { onCopy: onCopyMessage } : {}),
     ...(onShareMessage ? { onShare: () => onShareMessage(id) } : {}),
@@ -374,6 +386,7 @@ function PartBody({
           when={item.when}
           attachments={item.attachments}
           {...(onOpenPicture && !disabled ? { onOpenPicture } : {})}
+          {...(onNearPicture ? { onNearPicture } : {})}
           {...(onOpenAttachment && !disabled ? { onOpenFile: onOpenAttachment } : {})}
           {...actions(item.id)}
           {...(onRevertMessage && !disabled ? { onRevert: () => onRevertMessage(item.id) } : {})}
@@ -445,11 +458,11 @@ function PartBody({
     case 'asked':
       return <AskedCard status={item.status} items={item.items} />
     case 'pictures':
-      return <SentPictures files={item.files} {...sentPress} />
+      return <SentPictures files={item.files} {...sentPress} {...nearPress} />
     case 'file':
       // A picture with a small view is a tile, alone or in a row (#1033); any other file — a card.
       if (item.mime.startsWith('image/') && (item.preview || item.pending))
-        return <SentPictures files={[item]} {...sentPress} />
+        return <SentPictures files={[item]} {...sentPress} {...nearPress} />
       return (
         <SentFile
           name={item.name}

@@ -22,7 +22,7 @@ import { useT, useTheme } from '../theme.tsx'
 import { ChatComposer, type ChatChoice } from './buffcode/chat-composer.tsx'
 import { AttentionRow, installIcon } from './home.tsx'
 import { MutedMark } from './notifications/mute.tsx'
-import { statusLabel, statusTone } from './status.tsx'
+import { NoInternetNote, statusLabel, statusTone } from './status.tsx'
 import { TopBarBell } from '../NotificationsBell.tsx'
 import { useDrawerSwipe } from '../drawer-swipe.ts'
 
@@ -263,6 +263,7 @@ export function StartScreen({
   target,
   sending = false,
   blocked,
+  noInternet = false,
   focus,
   choice = {},
   offers = [],
@@ -298,6 +299,8 @@ export function StartScreen({
   sending?: boolean
   /** Buff takes no new task now (a used-up limit): which window, when it opens. */
   blocked?: StartShut
+  /** The device has no internet (#1292): a message to Buff waits and goes by itself. */
+  noInternet?: boolean
   focus?: number
   /**
    * What the target's chat runs with (#994, #1074), shown as every chat's composer shows it; the
@@ -406,6 +409,7 @@ export function StartScreen({
           )}
         </View>
       </Screen>
+      {noInternet && toBuff && <NoInternetNote writes />}
       {shut && blocked && <ShutCard shut={blocked} onUseComputer={onUseComputer} />}
       <ChatComposer
         opened

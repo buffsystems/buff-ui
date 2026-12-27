@@ -76,7 +76,6 @@ export function statusLabel(
 }
 
 const CLOUD_TONE: Record<CloudState, Tone> = {
-  waking: 'neutral',
   noSubscription: 'warn',
   silent: 'warn',
   blocked: 'crit',
@@ -152,6 +151,22 @@ export function InstallBanner({
       >
         {text}
       </Callout>
+    </View>
+  )
+}
+
+/** The device has no internet (#1292): the one trouble with the link the person can do something
+ *  about. Whoever shows it lets a blink pass first. `writes` — a screen with a box for a message. */
+export function NoInternetNote({ writes = false }: { writes?: boolean }) {
+  const t = useT()
+  const theme = useTheme()
+  return (
+    <View style={{ padding: theme.space(3), paddingBottom: 0 }}>
+      <Callout
+        tone="info"
+        icon="wifiOff"
+        title={t(writes ? 'cloud.noInternet' : 'cloud.noInternetPage')}
+      />
     </View>
   )
 }

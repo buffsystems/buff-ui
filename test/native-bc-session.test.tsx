@@ -536,51 +536,27 @@ test('the chat names its project over it, on a computer and in the cloud', () =>
   expect(screen.getByText('Облако Buff')).toBeTruthy()
 })
 
-// #1092: while a cloud machine wakes, a message still goes — the service keeps it until the machine
-// is up. The screen that says so keeps the box and the send; otherwise a waking machine takes none.
-test('a waking cloud machine still takes a message where the screen allows it', () => {
-  const chat = {
-    id: 's',
-    projectId: 'p',
-    title: 'S',
-    origin: 'phone',
-    when: '',
-    group: 'today',
-  } as const
-  const waking = { kind: 'cloud' as const, state: 'waking' as const }
-  const cloud = { ...install, name: 'Buff', cloud: true, status: waking }
-  const sent: string[] = []
-  const view = render(
+// #1292: the device without internet — said over every screen of the cloud machine, and the box is
+// open: the message waits and goes by itself.
+test('with no internet the chat says so and still takes a message', () => {
+  const cloud = { ...install, name: 'Buff', cloud: true, noInternet: true }
+  const onSend = vi.fn()
+  render(
     wrap(
       <SessionScreen
         install={cloud}
-        status={waking}
-        session={chat}
+        status={{ kind: 'online' }}
+        session={{ id: 's', projectId: 'p', title: 'S', origin: 'phone', when: '', group: 'today' }}
         project={{ id: 'p', name: '', path: '', sessions: 0 }}
         items={[]}
         prompt="Ещё вопрос"
-        writeWhileWaking
-        onSend={() => sent.push('sent')}
+        onSend={onSend}
       />,
     ),
   )
+  screen.getByText('Нет интернета — сообщение уйдёт само, когда он появится')
   fireEvent.click(screen.getByLabelText('Отправить'))
-  expect(sent).toEqual(['sent'])
-  view.rerender(
-    wrap(
-      <SessionScreen
-        install={cloud}
-        status={waking}
-        session={chat}
-        project={{ id: 'p', name: '', path: '', sessions: 0 }}
-        items={[]}
-        prompt="Ещё вопрос"
-        onSend={() => sent.push('again')}
-      />,
-    ),
-  )
-  fireEvent.click(screen.getByLabelText('Отправить'))
-  expect(sent).toEqual(['sent'])
+  expect(onSend).toHaveBeenCalledOnce()
 })
 
 // #1101: the composer sits in a strip at the chat's foot; its model sheet was drawn in that strip

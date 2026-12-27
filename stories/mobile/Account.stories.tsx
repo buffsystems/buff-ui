@@ -48,7 +48,7 @@ const live = cloud({ kind: 'online' })
 // The app names no permission mode for a cloud machine: its rules are its own.
 const { mode: _mode, ...session } = base
 const reading = cloud({ kind: 'online' }, { reading: true })
-const states: CloudState[] = ['waking', 'noSubscription', 'blocked', 'failed', 'silent']
+const states: CloudState[] = ['noSubscription', 'blocked', 'failed', 'silent']
 
 export const SignIn: Story = {
   render: () => (
@@ -167,11 +167,6 @@ export const WelcomeWithSignIn: Story = {
 export const Account: Story = {
   render: () => <AccountScreen login="ivan.petrov" machine={live} />,
 }
-export const AccountMachineWaking: Story = {
-  render: () => (
-    <AccountScreen login="ivan.petrov" machine={cloud({ kind: 'cloud', state: 'waking' })} />
-  ),
-}
 export const AccountEnglish: Story = {
   globals: { locale: 'en' },
   render: () => <AccountScreen login="ivan.petrov" machine={reading} />,
@@ -192,9 +187,6 @@ export const HomeStates: Story = {
 }
 export const HomeStatesEnglish: Story = { ...HomeStates, globals: { locale: 'en' } }
 
-export const MachineWaking: Story = {
-  render: () => <CloudStateScreen name="Buff Cloud" state="waking" />,
-}
 export const MachineNoSubscription: Story = {
   render: () => <CloudStateScreen name="Buff Cloud" state="noSubscription" onUsage={() => {}} />,
 }
@@ -264,12 +256,16 @@ export const MachineNewSession: Story = {
 export const MachineSession: Story = {
   render: () => <SessionScreen {...session} install={live} />,
 }
-/** Известная машина просыпается: её экраны остаются — только чтение, под плашкой. */
-export const MachineWakingBanner: Story = {
-  render: () => {
-    const waking = cloud({ kind: 'cloud', state: 'waking' })
-    return <SessionScreen {...session} install={waking} status={waking.status} running={false} />
-  },
+/** На устройстве нет интернета (#1292): сообщение ждёт над полем и уйдёт само. */
+export const MachineNoInternet: Story = {
+  render: () => (
+    <SessionScreen
+      {...session}
+      install={cloud({ kind: 'online' }, { noInternet: true })}
+      running={false}
+      queued={[{ id: 'o1', text: 'И посчитай то же за ноябрь', files: 0, offline: true }]}
+    />
+  ),
 }
 /** Период чтения: машина открыта, модели отключены — плашка над каждым её экраном. */
 export const MachineReading: Story = {

@@ -206,8 +206,8 @@ export function useFollowEnd(start: 'end' | 'top' = 'end') {
    * The list is changing for a reason that is not an answer arriving — an earlier page landing
    * above (C3-06): for a moment its growth is not «something new below».
    */
-  const settle = () => {
-    settlingUntil.current = Date.now() + SETTLE_MS
+  const settle = (ms = SETTLE_MS) => {
+    settlingUntil.current = Math.max(settlingUntil.current, Date.now() + ms)
   }
   /** The person sent a message: the view goes to it and follows the answer's start. */
   const sent = () => {
@@ -230,8 +230,24 @@ export function useFollowEnd(start: 'end' | 'top' = 'end') {
     offset.current = top
     ref.current?.scrollTo({ y: top, animated: false })
   }
+  /** The part of the content the reader sees — or is being taken to; null — not laid out yet. */
+  const inView = (): { top: number; bottom: number } | null => {
+    if (!viewport.current || !height.current) return null
+    const top =
+      place.current?.y ??
+      (state.current.following ? Math.max(0, height.current - viewport.current) : offset.current)
+    return { top, bottom: top + viewport.current }
+  }
+  /** The content above the view changed its height by so much: what is read stays where it is. */
+  const shift = (by: number) => {
+    if (state.current.following || place.current || returning.current) return
+    offset.current = Math.max(0, offset.current + by)
+    ref.current?.scrollTo({ y: offset.current, animated: false })
+  }
   return {
     ref,
+    inView,
+    shift,
     atEnd: !shown.away,
     fresh: shown.fresh,
     onScroll,

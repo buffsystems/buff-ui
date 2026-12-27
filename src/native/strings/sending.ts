@@ -7,11 +7,6 @@ export const S = defineStrings({
   'sending.filesNow': { ru: 'Загружаем вложения на {name}', en: 'Uploading attachments to {name}' },
   'sending.filesDone': { ru: 'Вложения загружены', en: 'Attachments uploaded' },
   'sending.filesCount': { ru: '{n} из {total}', en: '{n} of {total}' },
-  'sending.wakingNow': { ru: '{name} готовится к работе', en: '{name} is getting ready' },
-  'sending.wakingHint': {
-    ru: 'Сообщение отправится само',
-    en: 'The message goes by itself',
-  },
   'sending.chatNow': { ru: 'Создаём чат на {name}', en: 'Creating the chat on {name}' },
   'sending.chatLater': { ru: 'Создание чата', en: 'Creating the chat' },
 })

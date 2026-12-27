@@ -79,6 +79,24 @@ test('the queued messages are listed; one is dropped, another sent at once', () 
   expect(onSendNow).toHaveBeenCalledWith('q2')
 })
 
+// #1292: written without internet, it waits for the network, not for the turn.
+test('a message waiting for the internet can be taken back; there is no «send now»', () => {
+  const onCancel = vi.fn()
+  render(
+    <NativeProvider icons={icons} locale="ru">
+      <SessionScreen
+        {...base}
+        queued={[{ id: 'o1', text: 'из метро', files: 0, offline: true }]}
+        onQueuedCancel={onCancel}
+      />
+    </NativeProvider>,
+  )
+  screen.getByText('В очереди: 1 · уйдёт, когда появится интернет')
+  expect(screen.queryByRole('button', { name: /^Отправить сейчас/ })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Вернуть в поле: из метро' }))
+  expect(onCancel).toHaveBeenCalledWith('o1')
+})
+
 test('nothing waits — no queue block', () => {
   render(
     <NativeProvider icons={icons} locale="ru">

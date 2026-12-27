@@ -63,7 +63,7 @@ const SCREENS: [string, (bar: Bar) => ReactElement][] = [
     (bar) => <NewSessionScreen install={install} status={install.status} choice={{}} {...bar} />,
   ],
   ['the chat search', (bar) => <ChatSearchScreen search={search} {...bar} />],
-  ['a cloud machine not up', (bar) => <CloudStateScreen name="Buff" state="waking" {...bar} />],
+  ['a cloud machine not up', (bar) => <CloudStateScreen name="Buff" state="silent" {...bar} />],
   ['the chats to hand over', (bar) => <ImprovePickScreen chats={[]} {...bar} />],
   [
     'the handing over',

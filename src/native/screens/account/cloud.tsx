@@ -1,5 +1,4 @@
 /** @jsxRuntime automatic */
-import { useEffect, useState } from 'react'
 import { View } from 'react-native'
 import { Button } from '../../Button.tsx'
 import { Card, KeyValue } from '../../Card.tsx'
@@ -88,34 +87,19 @@ export function AccountScreen({
 }
 
 const STATE_ICON: Record<CloudState, IconName> = {
-  waking: 'brain',
   noSubscription: 'brain',
   blocked: 'lock',
   failed: 'alertTriangle',
   silent: 'wifiOff',
 }
 
-/** «0:42» since a moment, ticking each second; undefined — no moment given. */
-function useElapsed(since: number | undefined): string | undefined {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    if (since === undefined) return
-    const timer = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(timer)
-  }, [since])
-  if (since === undefined) return undefined
-  const s = Math.max(0, Math.floor((now - since) / 1000))
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
-}
-
 /**
- * The cloud machine while it is not live: what is going on and what the person can do. Waking
- * needs nothing — the screen is replaced by the machine once it answers.
+ * The cloud machine while it is not live for a reason of its own: what is going on and what the
+ * person can do. One that only wakes has no screen (#1292).
  */
 export function CloudStateScreen({
   name,
   state,
-  since,
   onRetry,
   onUsage,
   onMenu,
@@ -123,8 +107,6 @@ export function CloudStateScreen({
 }: {
   name: string
   state: CloudState
-  /** When the machine began to start (ms): the screen counts the wait (FL-08). */
-  since?: number
   /** Start the machine again: offered when it failed or fell silent. */
   onRetry?: () => void
   onUsage?: () => void
@@ -133,7 +115,6 @@ export function CloudStateScreen({
 }) {
   const t = useT()
   const again = state === 'failed' || state === 'silent'
-  const waited = useElapsed(state === 'waking' ? since : undefined)
   return (
     <>
       <TopBar title={name} subtitle={t('cloud.kind')} onMenu={onMenu} onBack={onBack} />
@@ -141,17 +122,12 @@ export function CloudStateScreen({
         <EmptyState
           icon={STATE_ICON[state]}
           title={t(`cloud.${state}Title`)}
-          text={
-            waited
-              ? `${t(`cloud.${state}Text`)}\n${t('cloud.wakingFor', { time: waited })}`
-              : t(`cloud.${state}Text`)
-          }
-          loading={state === 'waking'}
+          text={t(`cloud.${state}Text`)}
           {...(again && onRetry
             ? { action: { label: t('common.retry'), icon: 'refreshCw', onPress: onRetry } }
             : {})}
         />
-        {onUsage && state !== 'waking' && (
+        {onUsage && (
           <View style={{ alignItems: 'center', paddingBottom: 24 }}>
             <Button variant="ghost" leadingIcon="zap" onPress={onUsage}>
               {t('account.usage')}

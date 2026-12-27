@@ -9,6 +9,8 @@ export interface QueuedMessage {
   text: string
   /** Attached files, by count. */
   files: number
+  /** It waits for the internet (#1292), not for the agent's turn: there is no «send now». */
+  offline?: boolean
 }
 
 /**
@@ -35,7 +37,9 @@ export function QueuedMessages({
       style={{ paddingHorizontal: theme.space(3), paddingTop: theme.space(2), gap: theme.space(1) }}
     >
       <Text style={{ fontFamily: theme.font.sans, fontSize: 12, color: c.mutedForeground }}>
-        {t('buffcode.queued', { n: items.length })}
+        {t(items.every((i) => i.offline) ? 'buffcode.queuedOffline' : 'buffcode.queued', {
+          n: items.length,
+        })}
       </Text>
       {items.map((item) => {
         const files = item.files > 0 ? t('buffcode.queuedFiles', { n: item.files }) : ''
@@ -72,21 +76,23 @@ export function QueuedMessages({
               )}
             </View>
             {/* In words: the paper plane of the composer's own send said nothing of «now». */}
-            <Button
-              size="sm"
-              variant="ghost"
-              accessibilityLabel={t('buffcode.queuedSendNow', { text: name })}
-              onPress={() => onSendNow?.(item.id)}
-              disabled={disabled}
-            >
-              {t('buffcode.queuedNow')}
-            </Button>
+            {!item.offline && (
+              <Button
+                size="sm"
+                variant="ghost"
+                accessibilityLabel={t('buffcode.queuedSendNow', { text: name })}
+                onPress={() => onSendNow?.(item.id)}
+                disabled={disabled}
+              >
+                {t('buffcode.queuedNow')}
+              </Button>
+            )}
             <IconButton
               icon="x"
               label={t('buffcode.queuedCancel', { text: name })}
               onPress={() => onCancel?.(item.id)}
               size="sm"
-              disabled={disabled}
+              disabled={disabled && !item.offline}
             />
           </View>
         )

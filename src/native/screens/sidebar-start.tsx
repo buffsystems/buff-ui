@@ -161,13 +161,7 @@ export function StartDrawerPart({
           })}
           {projects.length === 0 && (
             <Note>
-              {t(
-                projectsStarting
-                  ? 'project.machineStarting'
-                  : loading
-                    ? 'sidebar.loading'
-                    : 'buffcode.noProjectsCloud',
-              )}
+              {t(projectsStarting || loading ? 'sidebar.loading' : 'buffcode.noProjectsCloud')}
             </Note>
           )}
         </>
