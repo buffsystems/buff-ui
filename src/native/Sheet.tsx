@@ -1,5 +1,13 @@
 /** @jsxRuntime automatic */
-import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react'
+import {
+  Fragment,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentRef,
+  type ReactNode,
+} from 'react'
 import {
   AccessibilityInfo,
   Animated,
@@ -17,7 +25,7 @@ import { NATIVE_DRIVER, useAppear } from './motion.ts'
 import { focusOn, returnTo, takeOpener } from './opener.ts'
 import { useWide } from './wide.ts'
 import { Text } from './Text.tsx'
-import { useAndroidReader, useT, useTheme } from './theme.tsx'
+import { useAndroidReader, useHost, useT, useTheme } from './theme.tsx'
 
 /** The sheet rises from below as the scrim fades in; a pull past this closes it. */
 const RISE_MS = 240
@@ -66,13 +74,16 @@ export function useSheetMotion(onClose?: () => void) {
  */
 export function ReaderModal({ onClose, children }: { onClose?: () => void; children: ReactNode }) {
   const reader = useAndroidReader()
+  const { safeArea: SafeArea = Fragment } = useHost()
   if (!reader) return <>{children}</>
   return (
     <Modal transparent statusBarTranslucent animationType="none" onRequestClose={onClose}>
-      {/* A window of its own is not resized by the keyboard: its fields are lifted here. */}
-      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-        {children}
-      </KeyboardAvoidingView>
+      <SafeArea>
+        {/* A window of its own is not resized by the keyboard: its fields are lifted here. */}
+        <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+          {children}
+        </KeyboardAvoidingView>
+      </SafeArea>
     </Modal>
   )
 }

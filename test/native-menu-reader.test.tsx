@@ -3,7 +3,7 @@
 // gave the choices of the hung menu an upside-down place, and the reader could not press them.
 import { afterEach, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { ICON_NAMES, NativeProvider, type IconSet } from '../src/native/index.ts'
+import { ICON_NAMES, NativeProvider, type IconSet, type NativeHost } from '../src/native/index.ts'
 import { MenuButton } from '../src/native/MenuButton.tsx'
 
 vi.mock('../src/native/theme.tsx', async (original) => ({
@@ -23,9 +23,9 @@ function press(el: Element) {
   fireEvent.click(el)
 }
 
-function menu(onPick: (id: string) => void) {
+function menu(onPick: (id: string) => void, host?: NativeHost) {
   render(
-    <NativeProvider icons={icons} locale="ru">
+    <NativeProvider icons={icons} locale="ru" {...(host ? { host } : {})}>
       <MenuButton
         label="Режим работы"
         value="work"
@@ -55,4 +55,12 @@ test('the sheet closes by its own button and picks nothing', () => {
   press(screen.getByRole('button', { name: 'Закрыть' }))
   expect(screen.queryByRole('menu')).toBeNull()
   expect(pick).not.toHaveBeenCalled()
+})
+
+// The window of its own is outside the app's safe area: the last choice lay under Android's
+// navigation bar.
+test('the sheet is drawn inside the safe area the app gives', () => {
+  menu(vi.fn(), { safeArea: ({ children }) => <div data-testid="safe">{children}</div> })
+  const last = screen.getByRole('menuitem', { name: /План/ })
+  expect(screen.getByTestId('safe').contains(last)).toBe(true)
 })

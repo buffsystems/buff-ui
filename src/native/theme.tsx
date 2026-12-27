@@ -150,6 +150,12 @@ export interface NativeHost {
    * selectable with handles. Without it running text is React Native's text.
    */
   markdownText?: ComponentType<NativeMarkdownProps>
+  /**
+   * Keeps its children clear of the system's bars (#1283). An overlay drawn in a window of its own
+   * (`ReaderModal`) is outside the app's safe area: without this its last row lies under the
+   * navigation bar. Absent — the overlay fills the window.
+   */
+  safeArea?: ComponentType<{ children: ReactNode }>
 }
 
 interface NativeContextValue {
