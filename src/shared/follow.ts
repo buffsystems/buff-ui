@@ -31,6 +31,8 @@ export type FollowEvent =
   /** The person opened or closed something: the view stays put; how far the end is now. */
   | { type: 'own'; fromEnd: number }
   | { type: 'sent' }
+  /** Another chat in the same view: where the reader stood in the last one says nothing of it. */
+  | { type: 'opened' }
   /** The screen put the view at a place inside the transcript (a found message). */
   | { type: 'placed' }
   | { type: 'toEnd' }
@@ -44,6 +46,8 @@ export const FOLLOWING: Follow = { following: true, away: false, fresh: false, t
 
 export function follow(state: Follow, event: FollowEvent): { state: Follow; move?: Move } {
   switch (event.type) {
+    case 'opened':
+      return { state: FOLLOWING, move: 'toEnd' }
     case 'sent':
     case 'toEnd':
       return {

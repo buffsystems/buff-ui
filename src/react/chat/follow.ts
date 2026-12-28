@@ -1,6 +1,6 @@
 // The transcript's scroll rule (`shared/follow.ts`) wired to a scroller (#969, #972): one hook
 // for every client that shows a chat in `ChatLayout` — the web client and the desktop window.
-import { useCallback, useReducer, useRef, type RefObject } from 'react'
+import { useCallback, useLayoutEffect, useReducer, useRef, type RefObject } from 'react'
 import { follow, FOLLOWING, type Follow, type FollowEvent } from '../../shared/follow.ts'
 
 export interface TranscriptFollow {
@@ -16,7 +16,11 @@ export interface TranscriptFollow {
   onOwnChange: (fromEnd: number) => void
 }
 
-export function useTranscriptFollow(): TranscriptFollow {
+/**
+ * `chat` — which chat the view shows, for a client that shows one after another in the same view:
+ * each opens at its end, wherever the reader stood in the one before (#1306).
+ */
+export function useTranscriptFollow(chat?: string): TranscriptFollow {
   const [view, moved] = useReducer(
     (state: Follow, event: FollowEvent) => follow(state, event).state,
     FOLLOWING,
@@ -38,6 +42,12 @@ export function useTranscriptFollow(): TranscriptFollow {
     },
     [toEnd],
   )
+  const shown = useRef(chat)
+  useLayoutEffect(() => {
+    if (shown.current === chat) return
+    shown.current = chat
+    act({ type: 'opened' })
+  }, [chat, act])
   const onScroll = useCallback(() => {
     const el = scroller.current
     if (!el) return

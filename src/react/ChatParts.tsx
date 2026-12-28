@@ -360,6 +360,7 @@ export function ChatLayout({
   scrollRef,
   onScroll,
   onGrow,
+  arriving = false,
   onOwnChange,
   skip,
   status,
@@ -384,6 +385,11 @@ export function ChatLayout({
    * the chat was opened on it as tall as it is: either way the end may be followed.
    */
   onGrow?: (fits: boolean) => void
+  /**
+   * What is on screen is not the whole chat yet: a copy kept from before, the rest on its way.
+   * What comes meanwhile was written earlier — nobody watched it grow (#1306).
+   */
+  arriving?: boolean
   /** The person opened or closed something in the transcript; how far the end is now (px). */
   onOwnChange?: (fromEnd: number) => void
   /** «К полю сообщения» — the first Tab stop of the chat. */
@@ -482,6 +488,24 @@ export function ChatLayout({
   // The newest exchange a chat was opened on already taller than its room (#1306): nobody watched
   // it grow, so the view goes to its end and stays there. `undefined` — no exchange measured yet.
   const openedTall = useRef<Element | null | undefined>(undefined)
+  const room = () =>
+    Math.max(0, (scrollEl.current?.clientHeight ?? 0) - (dockEl.current?.offsetHeight ?? 0) - 44)
+  /** The newest exchange as it stands: does its end stay in sight, or was it opened on so tall. */
+  const measureNewest = (anew: boolean): boolean => {
+    const last = logEl.current?.querySelector<HTMLElement>(':scope > .ui-turn--last')
+    const fits = !last || last.offsetHeight <= room() + 1
+    if (!last) openedTall.current = undefined
+    else if (anew || openedTall.current === undefined) openedTall.current = fits ? null : last
+    return fits || last === openedTall.current
+  }
+  const onItsWay = useRef(arriving)
+  // The rest has come, in this commit or before it: from here on the reader watches. Not a layout
+  // effect: an answer's text is put into the page by its own effect, which runs before this one.
+  useEffect(() => {
+    if (onItsWay.current && !arriving) measureNewest(true)
+    onItsWay.current = arriving
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `measureNewest` reads only refs
+  }, [arriving])
   // How much of the window the newest exchange may fill: the scroller less the dock and the
   // transcript's own padding. `.ui-turn--last` keeps that room, so it can stand at the top.
   useLayoutEffect(() => {
@@ -489,7 +513,6 @@ export function ChatLayout({
     const dockNode = dockEl.current
     const log = logEl.current
     if (!scroll || !dockNode || !log || typeof ResizeObserver === 'undefined') return
-    const room = () => Math.max(0, scroll.clientHeight - dockNode.offsetHeight - 44)
     const measure = () => {
       scroll.style.setProperty('--ui-chat-room', `${room()}px`)
       scroll.style.setProperty('--ui-chat-dock', `${dockNode.offsetHeight}px`)
@@ -504,11 +527,7 @@ export function ChatLayout({
         return mark()
       }
       keepAnchor()
-      const last = log.querySelector<HTMLElement>(':scope > .ui-turn--last')
-      const fits = !last || last.offsetHeight <= room() + 1
-      if (!last) openedTall.current = undefined
-      else if (openedTall.current === undefined) openedTall.current = fits ? null : last
-      grow.current?.(fits || last === openedTall.current)
+      grow.current?.(measureNewest(onItsWay.current))
       mark()
     })
     content.observe(log)

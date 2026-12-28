@@ -6,7 +6,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { FileText, Upload, Wrench } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { afterEach, beforeAll, expect, test, vi } from 'vitest'
 import {
   ActivityList,
@@ -35,7 +35,10 @@ import {
 import { shimLayoutApis } from './jsdom-shims.ts'
 
 beforeAll(shimLayoutApis)
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
 
 const frame = () => new Promise((done) => requestAnimationFrame(() => done(null)))
 
@@ -145,8 +148,8 @@ function measured() {
     disconnect(): void {}
   }
   const onGrow = vi.fn()
-  const chat = (turns: ReactNode) => (
-    <ChatLayout label="Chat" onGrow={onGrow} dock={null}>
+  const chat = (turns: ReactNode, arriving = false) => (
+    <ChatLayout label="Chat" onGrow={onGrow} dock={null} arriving={arriving}>
       {turns}
     </ChatLayout>
   )
@@ -155,12 +158,19 @@ function measured() {
   const size = (el: Element, name: string, value: number) =>
     Object.defineProperty(el, name, { configurable: true, value })
   size(document.querySelector('.ui-chat__scroll')!, 'clientHeight', 644)
+  // The layout measures in the commit itself too: the height is there before it.
+  const sizes: { tall?: number | undefined } = {}
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    return this.matches('.ui-turn--last') ? (sizes.tall ?? 0) : 0
+  })
   return {
+    sizes,
     /** The transcript is drawn with these turns and the last one is this tall. */
-    grown(turns: ReactNode, tall?: number) {
-      rerender(chat(turns))
-      const last = document.querySelector('.ui-turn--last')
-      if (last && tall !== undefined) size(last, 'offsetHeight', tall)
+    grown(turns: ReactNode, tall?: number, arriving?: boolean) {
+      sizes.tall = tall
+      rerender(chat(turns, arriving))
       observed([], {} as ResizeObserver)
       return onGrow.mock.lastCall?.[0] as boolean
     },
@@ -198,6 +208,40 @@ test('an answer that outgrows the window before the reader is left at its start 
   )
   expect(chat.grown(next, 300)).toBe(true)
   expect(chat.grown(next, 900)).toBe(false)
+})
+
+test('an answer that comes after the copy kept of the chat is not one that grew before the reader (#1306)', () => {
+  const chat = measured()
+  const turn = (key: string) => (
+    <Turn key={key} last>
+      a long answer
+    </Turn>
+  )
+  // The browser's copy holds the question alone; the whole answer comes in one piece, before the
+  // chat is said to have arrived or with it.
+  chat.grown(turn('kept'), 300, true)
+  expect(chat.grown(turn('1'), 5000, true)).toBe(true)
+  expect(chat.grown(turn('1'), 5200, false)).toBe(true)
+  chat.grown(<p>Loading</p>, undefined, true)
+  chat.grown(turn('kept'), 300, true)
+  expect(chat.grown(turn('2'), 5000, false)).toBe(true)
+  // The text of an answer is put into the page a moment after the answer itself.
+  function Late() {
+    useEffect(() => void (chat.sizes.tall = 5000), [])
+    return null
+  }
+  chat.grown(<p>Loading</p>, undefined, true)
+  chat.grown(turn('kept'), 300, true)
+  const late = (
+    <Turn key="late" last>
+      <Late />
+    </Turn>
+  )
+  expect(chat.grown(late, 300, false)).toBe(true)
+  // Arrived whole and short: the next answer is read from its start, as ever.
+  chat.grown(<p>Loading</p>, undefined, true)
+  chat.grown(turn('3'), 300, false)
+  expect(chat.grown(turn('3'), 900, false)).toBe(false)
 })
 
 test('another chat opened in the same window goes to its end too (#1306)', () => {
