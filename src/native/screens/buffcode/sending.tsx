@@ -5,8 +5,8 @@
   hang. This says what goes on now, how much of the files is up and how long it has taken.
 */
 import '../../strings/sending.ts'
-import { useEffect, useState } from 'react'
 import { View } from 'react-native'
+import { Clock } from '../../Clock.tsx'
 import { ProgressBar } from '../../Download.tsx'
 import { Icon } from '../../Icon.tsx'
 import { Spinner } from '../../Spinner.tsx'
@@ -46,33 +46,10 @@ export function sendingFiles(staged: readonly Attachment[]): SendingFiles | unde
   }
 }
 
-/** «0:07», «1:42», «1:02:10». */
-export function elapsedLabel(ms: number): string {
-  const s = Math.max(0, Math.floor(ms / 1000))
-  const [h, m, sec] = [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60]
-  const two = (n: number) => String(n).padStart(2, '0')
-  return h ? `${h}:${two(m)}:${two(sec)}` : `${m}:${two(sec)}`
-}
-
 /** The time since the press, ticking: the sign that the send goes on. */
 function Elapsed({ since }: { since: number }) {
   const t = useT()
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(timer)
-  }, [])
-  const time = elapsedLabel(now - since)
-  return (
-    <Text
-      variant="body"
-      tone="muted"
-      accessibilityLabel={t('sending.elapsed', { time })}
-      style={{ fontVariant: ['tabular-nums'] }}
-    >
-      {time}
-    </Text>
-  )
+  return <Clock since={since} variant="body" label={(time) => t('sending.elapsed', { time })} />
 }
 
 function Step({

@@ -382,7 +382,7 @@ test("the running turn's line says what is being done and carries the screen's c
       <SessionScreen
         {...props}
         items={[{ ...turn, state: 'running', doing: 'Читает a.txt' }]}
-        working={{ elapsed: '0:42' }}
+        working={{ since: Date.now() - 42_000 }}
       />,
     ),
   )
@@ -397,7 +397,7 @@ test("the running turn's line says what is being done and carries the screen's c
         {...props}
         running={false}
         items={[{ ...turn, state: 'done', line: 'Работал 43 с · 2 шага' }]}
-        working={{ elapsed: '0:43' }}
+        working={{ since: Date.now() - 43_000 }}
       />,
     ),
   )

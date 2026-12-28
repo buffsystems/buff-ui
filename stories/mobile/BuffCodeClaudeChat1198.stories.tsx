@@ -85,7 +85,7 @@ export const Working: Story = {
       {...chat}
       items={working}
       running
-      working={{ elapsed: '0:42' }}
+      working={{ since: Date.now() - 42_000 }}
       claudeChat={note}
     />
   ),
@@ -98,7 +98,7 @@ export const WorkingNoteHidden: Story = {
       {...chat}
       items={working}
       running
-      working={{ elapsed: '0:42' }}
+      working={{ since: Date.now() - 42_000 }}
       claudeChat={{ ...note, hidden: true }}
     />
   ),

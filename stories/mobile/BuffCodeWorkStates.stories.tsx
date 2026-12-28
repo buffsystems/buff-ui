@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { SessionScreen, type TimelineItem } from '../../src/native/screens/buffcode/index.ts'
-import { activityOf, chatWords, clock, foldChat, piecesOf } from '../../src/shared/chat/index.ts'
+import { activityOf, chatWords, foldChat, piecesOf } from '../../src/shared/chat/index.ts'
 import { workChat, type WorkChat, type WorkState } from '../chat/work-states.ts'
 import { base } from './BuffCodeSession.stories.tsx'
 import { withPhone } from './PhoneFrame.tsx'
@@ -47,7 +47,7 @@ function States({ state }: { state: WorkState }) {
     <SessionScreen
       {...base}
       running={chat.running}
-      {...(chat.running ? { working: { elapsed: clock(chat.now) } } : {})}
+      {...(chat.running ? { working: { since: Date.now() - chat.now } } : {})}
       items={itemsOf(chat)}
     />
   )

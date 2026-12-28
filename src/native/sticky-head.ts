@@ -30,7 +30,12 @@ export function useStickyHead(open: boolean) {
     )
   }
   // The card's place in the chat moves whenever the content above it changes size.
-  useEffect(measure, [open, frame])
+  const latest = useRef(measure)
+  latest.current = measure
+  useEffect(() => {
+    latest.current()
+    return open ? frame?.onLaidOut(() => latest.current()) : undefined
+  }, [open, frame])
   const range = box && open ? Math.max(0, box.height - box.head) : 0
   const shift =
     frame && box && range > 0

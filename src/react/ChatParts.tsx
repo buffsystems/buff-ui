@@ -379,7 +379,10 @@ export function ChatLayout({
   overlay?: ReactNode
   scrollRef?: Ref<HTMLDivElement>
   onScroll?: () => void
-  /** The transcript grew by itself. `fits` — the newest exchange is no taller than its room. */
+  /**
+   * The transcript grew by itself. `fits` — the newest exchange is no taller than its room, or
+   * the chat was opened on it as tall as it is: either way the end may be followed.
+   */
   onGrow?: (fits: boolean) => void
   /** The person opened or closed something in the transcript; how far the end is now (px). */
   onOwnChange?: (fromEnd: number) => void
@@ -456,22 +459,29 @@ export function ChatLayout({
   // What the reader is looking at: the element a third down the window and where it stood.
   // When something above it grows by itself (a picture that loaded), the view keeps it in place —
   // the way a browser anchors a scrolled page, done here because the transcript swaps elements.
-  const anchor = useRef<{ el: Element; top: number } | null>(null)
+  // `at` — how far the view was scrolled then: a scroll since (to the end, #1306) is a move of the
+  // view, not of the text, and is never taken back.
+  const anchor = useRef<{ el: Element; top: number; at: number } | null>(null)
   const mark = () => {
     const scroll = scrollEl.current
     if (!scroll || typeof document.elementFromPoint !== 'function') return
     const box = scroll.getBoundingClientRect()
     const el = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 3)
     anchor.current =
-      el && logEl.current?.contains(el) ? { el, top: el.getBoundingClientRect().top } : null
+      el && logEl.current?.contains(el)
+        ? { el, top: el.getBoundingClientRect().top, at: scroll.scrollTop }
+        : null
   }
   const keepAnchor = () => {
     const scroll = scrollEl.current
-    const at = anchor.current
-    if (!scroll || !at || !at.el.isConnected) return
-    const moved = at.el.getBoundingClientRect().top - at.top
+    const was = anchor.current
+    if (!scroll || !was || !was.el.isConnected) return
+    const moved = was.el.getBoundingClientRect().top - was.top + (scroll.scrollTop - was.at)
     if (Math.abs(moved) >= 1) scroll.scrollTop += moved
   }
+  // The newest exchange a chat was opened on already taller than its room (#1306): nobody watched
+  // it grow, so the view goes to its end and stays there. `undefined` — no exchange measured yet.
+  const openedTall = useRef<Element | null | undefined>(undefined)
   // How much of the window the newest exchange may fill: the scroller less the dock and the
   // transcript's own padding. `.ui-turn--last` keeps that room, so it can stand at the top.
   useLayoutEffect(() => {
@@ -495,7 +505,10 @@ export function ChatLayout({
       }
       keepAnchor()
       const last = log.querySelector<HTMLElement>(':scope > .ui-turn--last')
-      grow.current?.(!last || last.offsetHeight <= room() + 1)
+      const fits = !last || last.offsetHeight <= room() + 1
+      if (!last) openedTall.current = undefined
+      else if (openedTall.current === undefined) openedTall.current = fits ? null : last
+      grow.current?.(fits || last === openedTall.current)
       mark()
     })
     content.observe(log)

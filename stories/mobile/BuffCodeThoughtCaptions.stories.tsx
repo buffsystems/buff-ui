@@ -1,6 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { SessionScreen } from '../../src/native/screens/buffcode/index.ts'
-import { clock } from '../../src/shared/chat/index.ts'
 import { captionChat } from '../chat/caption-chat.ts'
 import { itemsOf } from './chat-items.ts'
 import { base } from './BuffCodeSession.stories.tsx'
@@ -26,7 +25,7 @@ function Captions({ upTo }: { upTo?: number }) {
       {...base}
       session={{ ...base.session, title: 'Поддержка DeepSeek v4.1 flash в maya и strata' }}
       running={chat.running}
-      {...(chat.running ? { working: { elapsed: clock(chat.now) } } : {})}
+      {...(chat.running ? { working: { since: Date.now() - chat.now } } : {})}
       items={itemsOf(chat)}
     />
   )

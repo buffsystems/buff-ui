@@ -15,6 +15,7 @@ import {
 } from 'react'
 import { AccessibilityInfo, Platform, View, type ViewStyle } from 'react-native'
 import { tokens, type Palette } from '../tokens/tokens.ts'
+import type { BreathProps } from './Breath.tsx'
 import type { IconSet } from './icons.ts'
 import type { NativeMarkdownProps } from './NativeMarkdown.tsx'
 import { type Locale, type Translate, makeTranslate } from './i18n.ts'
@@ -150,6 +151,17 @@ export interface NativeHost {
    * selectable with handles. Without it running text is React Native's text.
    */
   markdownText?: ComponentType<NativeMarkdownProps>
+  /**
+   * Whether some text of the screen is selected now, and the way to put that selection away
+   * (#1303): a chat the agent writes in stands still while the reader selects text in it.
+   * Absent — it goes on as the text comes.
+   */
+  selection?: { active: () => Promise<boolean>; clear: () => Promise<void> }
+  /**
+   * Its children fade and come back on and on, run by the system (#1303): the waiting mark. Absent
+   * — CSS on the web, still elsewhere.
+   */
+  breath?: ComponentType<BreathProps>
   /**
    * Keeps its children clear of the system's bars (#1283). An overlay drawn in a window of its own
    * (`ReaderModal`) is outside the app's safe area: without this its last row lies under the

@@ -12,7 +12,7 @@ import {
   type IconSet,
   type SendingProps,
 } from '../src/native/index.ts'
-import { elapsedLabel } from '../src/native/screens/buffcode/sending.tsx'
+import { elapsedLabel } from '../src/shared/elapsed.ts'
 
 const icons = Object.fromEntries(
   ICON_NAMES.map((name) => [name, () => <span data-icon={name} />]),

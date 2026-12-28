@@ -5,7 +5,7 @@ import {
   type SessionScreenProps,
 } from '../../src/native/screens/buffcode/index.ts'
 import { AttachSourceSheet } from '../../src/native/screens/cabinet/attachments.tsx'
-import { clock, composerView } from '../../src/shared/chat/index.ts'
+import { composerView } from '../../src/shared/chat/index.ts'
 import { captionChat } from '../chat/caption-chat.ts'
 import { base } from './BuffCodeSession.stories.tsx'
 import { itemsOf } from './chat-items.ts'
@@ -84,7 +84,7 @@ export const RunningAtRest: Story = {
       {...noGit}
       items={itemsOf(live)}
       running
-      working={{ elapsed: clock(live.now) }}
+      working={{ since: Date.now() - live.now }}
     />
   ),
 }
@@ -95,7 +95,7 @@ export const RunningTyped: Story = {
       {...noGit}
       items={itemsOf(live)}
       running
-      working={{ elapsed: clock(live.now) }}
+      working={{ since: Date.now() - live.now }}
       prompt="И проверь заодно Strata 0.2.13 на Mac"
     />
   ),

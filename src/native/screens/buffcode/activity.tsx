@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from '
 import { Animated, Pressable, ScrollView, View } from 'react-native'
 import { plainText } from '../../../shared/chat/words.ts'
 import { Badge } from '../../Badge.tsx'
+import { Clock } from '../../Clock.tsx'
 import { CodeBlock } from '../../Code.tsx'
 import { useOwnChange } from '../../follow-end.ts'
 import { Icon } from '../../Icon.tsx'
@@ -321,12 +322,12 @@ export function ThoughtPeek({
  */
 export function Activity({
   item,
-  elapsed,
+  since,
   onOpenRow,
 }: {
   item: ActivityItem
-  /** The running turn's clock («0:42»): the screen ticks it, the item does not change with it. */
-  elapsed?: string
+  /** When the running turn began: its clock («0:42») ticks by itself, nothing else with it. */
+  since?: number
   /** A row whose details are cut (#903) was opened: the host fetches the whole. */
   onOpenRow?: (id: string) => void
 }) {
@@ -381,12 +382,8 @@ export function Activity({
       >
         {line}
       </Text>
-      {running && elapsed && (
-        // The clock is never cut with the words beside it.
-        <Text variant="label" tone="muted" style={{ fontVariant: ['tabular-nums'] }}>
-          {elapsed}
-        </Text>
-      )}
+      {/* The clock is never cut with the words beside it. */}
+      {running && since !== undefined && <Clock since={since} />}
       {opens && (
         <View style={running ? { marginTop: (lineHeight - 14) / 2 } : null}>
           <Icon name={open ? 'chevronDown' : 'chevronRight'} size={14} color={c.mutedForeground} />

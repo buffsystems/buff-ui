@@ -52,7 +52,9 @@ function mount() {
   const fold = vi.fn()
   render(
     <NativeProvider icons={icons} locale="ru">
-      <StickyScroll.Provider value={{ y, content: () => content, laidOut: 0, fold }}>
+      <StickyScroll.Provider
+        value={{ y, content: () => content, onLaidOut: () => () => undefined, fold }}
+      >
         <TimelinePart item={item} />
       </StickyScroll.Provider>
     </NativeProvider>,

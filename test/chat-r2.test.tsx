@@ -6,6 +6,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { FileText, Upload, Wrench } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { afterEach, beforeAll, expect, test, vi } from 'vitest'
 import {
   ActivityList,
@@ -25,6 +26,7 @@ import {
   TierPicker,
   Toaster,
   TranscriptSkeleton,
+  Turn,
   TurnStatus,
   UserMessage,
   suggestOptionId,
@@ -93,6 +95,121 @@ test('a picture that loads above the line being read does not move it', () => {
   expect(scroll.scrollTop).toBe(690)
   expect(onGrow).toHaveBeenCalled()
   delete (document as Partial<Document>).elementFromPoint
+})
+
+test('the view sent to the end is not taken back by the line that was being read (#1306)', () => {
+  let observed: ResizeObserverCallback = () => {}
+  const Real = globalThis.ResizeObserver
+  globalThis.ResizeObserver = class {
+    constructor(callback: ResizeObserverCallback) {
+      observed = callback
+    }
+    observe(): void {}
+    unobserve(): void {}
+    disconnect(): void {}
+  }
+  render(
+    <ChatLayout label="Chat" dock={null}>
+      <p>The first line</p>
+    </ChatLayout>,
+  )
+  globalThis.ResizeObserver = Real
+  const line = screen.getByText('The first line')
+  const scroll = document.querySelector<HTMLElement>('.ui-chat__scroll')!
+  document.elementFromPoint = () => line
+  let above = 0
+  line.getBoundingClientRect = () => ({ top: 200 + above - scroll.scrollTop }) as DOMRect
+  fireEvent.scroll(scroll)
+  // The screen scrolls to the end; the transcript grows before the scroll is told of.
+  scroll.scrollTop = 5000
+  observed([], {} as ResizeObserver)
+  expect(scroll.scrollTop).toBe(5000)
+  // What grew above in the same moment is still made up for.
+  scroll.scrollTop = 4000
+  above = 190
+  observed([], {} as ResizeObserver)
+  expect(scroll.scrollTop).toBe(4190)
+  delete (document as Partial<Document>).elementFromPoint
+})
+
+/** A chat whose layout is told by hand: the window's height and each turn's own. */
+function measured() {
+  let observed: ResizeObserverCallback = () => {}
+  const Real = globalThis.ResizeObserver
+  globalThis.ResizeObserver = class {
+    constructor(callback: ResizeObserverCallback) {
+      observed = callback
+    }
+    observe(): void {}
+    unobserve(): void {}
+    disconnect(): void {}
+  }
+  const onGrow = vi.fn()
+  const chat = (turns: ReactNode) => (
+    <ChatLayout label="Chat" onGrow={onGrow} dock={null}>
+      {turns}
+    </ChatLayout>
+  )
+  const { rerender } = render(chat(<p>Loading</p>))
+  globalThis.ResizeObserver = Real
+  const size = (el: Element, name: string, value: number) =>
+    Object.defineProperty(el, name, { configurable: true, value })
+  size(document.querySelector('.ui-chat__scroll')!, 'clientHeight', 644)
+  return {
+    /** The transcript is drawn with these turns and the last one is this tall. */
+    grown(turns: ReactNode, tall?: number) {
+      rerender(chat(turns))
+      const last = document.querySelector('.ui-turn--last')
+      if (last && tall !== undefined) size(last, 'offsetHeight', tall)
+      observed([], {} as ResizeObserver)
+      return onGrow.mock.lastCall?.[0] as boolean
+    },
+  }
+}
+
+test('a chat opened on an answer taller than the window goes to its end, and stays there (#1306)', () => {
+  const chat = measured()
+  const turns = (
+    <Turn key="1" last>
+      a long answer
+    </Turn>
+  )
+  expect(chat.grown(<p>Loading</p>)).toBe(true)
+  expect(chat.grown(turns, 5000)).toBe(true)
+  // A picture of the same answer loads: the end is still followed.
+  expect(chat.grown(turns, 5200)).toBe(true)
+})
+
+test('an answer that outgrows the window before the reader is left at its start (#1306)', () => {
+  const chat = measured()
+  const opened = (last: boolean) => (
+    <Turn key="1" last={last}>
+      a long answer
+    </Turn>
+  )
+  chat.grown(opened(true), 5000)
+  const next = (
+    <>
+      {opened(false)}
+      <Turn key="2" last>
+        the next answer
+      </Turn>
+    </>
+  )
+  expect(chat.grown(next, 300)).toBe(true)
+  expect(chat.grown(next, 900)).toBe(false)
+})
+
+test('another chat opened in the same window goes to its end too (#1306)', () => {
+  const chat = measured()
+  const turn = (key: string) => (
+    <Turn key={key} last>
+      a long answer
+    </Turn>
+  )
+  chat.grown(turn('1'), 5000)
+  chat.grown(<p>Loading</p>)
+  expect(chat.grown(turn('2'), 5000)).toBe(true)
 })
 
 test('the chat has a skip link to the box and two live regions', async () => {

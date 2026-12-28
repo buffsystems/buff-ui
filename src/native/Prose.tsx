@@ -24,6 +24,7 @@ import {
 import { Text } from './Text.tsx'
 import { ProseMarksContext, type ProseMarks } from './prose-marks.tsx'
 import { useTheme } from './theme.tsx'
+import { withClosedTail } from '../shared/open-tail.ts'
 
 /**
  * Inline text of a table cell or a quote — selectable, like every word of prose (#696); a header
@@ -118,7 +119,7 @@ function ProseBody({
   const plugins = useNativePlugins()
   // The blocks plugins draw are numbered in their order, as on the web.
   let drawn = 0
-  const parsed = parseMarkdown(markdown, { math })
+  const parsed = parseMarkdown(streaming ? withClosedTail(markdown) : markdown, { math })
   const lead = parsed[0]
   const blocks =
     title && lead?.kind === 'heading' && same(lead.text, title) ? parsed.slice(1) : parsed

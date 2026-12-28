@@ -104,7 +104,7 @@ export const Waiting: Story = {
   render: () => (
     <SessionScreen
       {...base}
-      working={{ elapsed: '0:26' }}
+      working={{ since: Date.now() - 26_000 }}
       items={[
         ...before,
         {

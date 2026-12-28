@@ -18,6 +18,9 @@ import { useNearTop } from '../../near-top.ts'
 import { useEndPull, type PullArea } from '../../end-pull.ts'
 import { useLasting } from '../../../shared/use-lasting.ts'
 import { StickyScroll } from '../../sticky-scroll.ts'
+import { useSteady } from '../../steady.ts'
+import { SelectionCopied, useStill } from '../../still.ts'
+import { keptItems } from '../../../shared/kept-items.ts'
 import { ConfirmSheet } from '../../Sheet.tsx'
 import type { Attachment, Install, InstallStatus } from '../../model.ts'
 import type { Download } from '../../download.ts'
@@ -69,8 +72,8 @@ import { PullHint, UpdatingLine, useUpdatingHeight } from './updating.tsx'
 import { isLive, MachineShell } from './shell.tsx'
 import { BackgroundTasksLine, BackgroundTasksSheet } from './background-tasks.tsx'
 import { SubagentsLine, SubagentsSheet } from './subagents.tsx'
-import { TimelinePart } from './timeline-parts.tsx'
-import { NearRowView, NearScreenProvider, useNearArea } from '../../near-screen.tsx'
+import { TimelineRow, type RowHandlers } from './timeline-row.tsx'
+import { NearScreenProvider, useNearArea } from '../../near-screen.tsx'
 import { ChangesView, UsageView } from './changes-usage.tsx'
 import { sessionViews, ViewSwitcher, type SessionView } from './views.tsx'
 import type { WorkMode } from './work-mode.tsx'
@@ -82,8 +85,8 @@ export interface SessionScreenProps {
   project: BcProject
   items: TimelineItem[]
   running?: boolean
-  /** The machine works on the latest turn (#742): the line under the timeline, with the timer. */
-  working?: { elapsed?: string }
+  /** The machine works on the latest turn (#742): since when, for the clock of its line. */
+  working?: { since?: number }
   /** When the agent last spoke or did something (#1223), in words: said by the chat's last item. */
   lastMoment?: string
   /** The turn is over, a background task of the chat still goes (#1215): it will go on by itself. */
@@ -375,28 +378,37 @@ export function SessionScreen(p: SessionScreenProps) {
   const live = isLive(p.status)
   const view = p.view ?? 'session'
   const keyboard = useKeyboardShown()
-  useChatAnnouncements(tr, p.running ?? false, !!p.dock, p.items)
+  const kept = useRef<TimelineItem[]>([])
+  kept.current = keptItems(kept.current, p.items)
+  // While the reader selects text the timeline stands still (#1303).
+  const still = useStill(kept.current)
+  const items = still.shown
+  const since = p.working?.since
+  useChatAnnouncements(tr, p.running ?? false, !!p.dock, kept.current)
   // The timeline opens at the latest message, keeps up with the agent while the reader is at the
   // bottom (#703) and offers a way back to it once scrolled up.
   const follow = useFollowEnd(p.initialScroll === 'top' || p.focusItem ? 'top' : 'end')
   // Where the chat is scrolled to, for a head that sticks at its top: a helper card's (#1057), a
   // turn's opened steps' (#1216).
   const scrollY = useRef(new Animated.Value(0)).current
-  const [laidOut, setLaidOut] = useState(0)
+  const laidOut = useRef(new Set<() => void>()).current
   const fold = useRef(follow.fold)
   fold.current = follow.fold
   const sticky = useMemo(
     () => ({
       y: scrollY,
       content: () => follow.ref.current?.getInnerViewRef?.(),
-      laidOut,
+      onLaidOut: (hear: () => void) => {
+        laidOut.add(hear)
+        return () => void laidOut.delete(hear)
+      },
       fold: (top: number) => fold.current(top),
     }),
     [scrollY, follow.ref, laidOut],
   )
   // A chat opened from a found place (C2-04) shows that message, once it is in the list.
   const focusAt = p.focusItem
-    ? p.items.findIndex((i) => i.id === p.focusItem || i.id.startsWith(`${p.focusItem}:`))
+    ? items.findIndex((i) => i.id === p.focusItem || i.id.startsWith(`${p.focusItem}:`))
     : -1
   // Once: the reader is taken to the found place when the chat opens, not thrown there again
   // when the row that shows it changes or a page they loaded later brings it (C4-05).
@@ -412,6 +424,13 @@ export function SessionScreen(p: SessionScreenProps) {
   const [foundAt, setFoundAt] = useState<number | null>(null)
   // The found message is marked for a moment (C3-05): a tint that fades.
   const mark = useRef(new Animated.Value(0)).current
+  const fadeMark = () =>
+    Animated.timing(mark, {
+      toValue: 0,
+      duration: 1800,
+      delay: 600,
+      useNativeDriver: NATIVE_DRIVER,
+    }).start()
   // The host gave the place up (the message is gone, or too far back): the chat shows its end.
   const hadFocus = useRef(!!p.focusItem)
   useEffect(() => {
@@ -441,32 +460,40 @@ export function SessionScreen(p: SessionScreenProps) {
   )
   const Area = p.pullArea ?? PlainArea
   const updatingHeight = useUpdatingHeight()
-  const top = useNearTop(p.loadingEarlier ? undefined : p.onEarlier)
-  const lastItem = p.items.at(-1)
+  const top = useNearTop(p.loadingEarlier || still.behind ? undefined : p.onEarlier)
+  const lastItem = items.at(-1)
   const moment = p.lastMoment ? momentPlace(lastItem) : null
-  const part = (item: TimelineItem) => (
-    <TimelinePart
-      item={item}
-      {...(moment === 'inline' && item === lastItem ? { when: p.lastMoment } : {})}
-      disabled={!live}
-      onOpenSent={p.onOpenSent}
-      onOpenPicture={p.onOpenPicture}
-      {...(p.onNearPicture ? { onNearPicture: p.onNearPicture } : {})}
-      {...(p.onOpenSentAttachment ? { onOpenAttachment: p.onOpenSentAttachment } : {})}
-      onOpenSubagent={p.onOpenSubagent}
-      onFileChoice={p.onFileChoice}
-      onOpenCompaction={p.onOpenCompaction}
-      onShowAll={p.onShowAll}
-      onCopyMessage={p.onCopyMessage}
-      onShareMessage={p.onShareMessage}
-      {...(p.onRevertMessage && !p.readOnly && !p.claudeChat
-        ? { onRevertMessage: p.onRevertMessage }
-        : {})}
-      {...(p.onBranchMessage && !p.readOnly ? { onBranchMessage: p.onBranchMessage } : {})}
-      {...(p.working?.elapsed ? { elapsed: p.working.elapsed } : {})}
-      {...(p.onForgetMemory && !p.readOnly ? { onForgetMemory: p.onForgetMemory } : {})}
-    />
-  )
+  // The rows are drawn again only when their own item changes (#1303): their presses are steady.
+  const handlers = useSteady<RowHandlers>({
+    onOpenSent: p.onOpenSent,
+    onOpenPicture: p.onOpenPicture,
+    onNearPicture: p.onNearPicture,
+    onOpenAttachment: p.onOpenSentAttachment,
+    onOpenSubagent: p.onOpenSubagent,
+    onFileChoice: p.onFileChoice,
+    onOpenCompaction: p.onOpenCompaction,
+    onShowAll: p.onShowAll,
+    onCopyMessage: p.onCopyMessage,
+    onShareMessage: p.onShareMessage,
+    onRevertMessage: p.readOnly || p.claudeChat ? undefined : p.onRevertMessage,
+    onBranchMessage: p.readOnly ? undefined : p.onBranchMessage,
+    onForgetMemory: p.readOnly ? undefined : p.onForgetMemory,
+  })
+  const { own, onFound } = useSteady({
+    own: follow.own,
+    onFound: (e: LayoutChangeEvent) => {
+      if (placed.current) return
+      placed.current = true
+      mark.setValue(1)
+      // The reader already took the list in hand while pages were read (C4-04): the place is
+      // theirs. The mark stays on the row, so coming to it they see what was found…
+      // …and the strip offers the way to it (C7-05): said in words, for a screen reader too, not
+      // by colour alone.
+      if (follow.inHand()) return setFoundAt(e.nativeEvent.layout.y)
+      follow.goTo(e.nativeEvent.layout.y)
+      fadeMark()
+    },
+  })
   // The working subagents (#762): the composer's icon and its list.
   const working = (p.subagents ?? []).filter((x) => x.status === 'running')
   const [subagentsOpen, setSubagentsOpen] = useState(false)
@@ -566,6 +593,10 @@ export function SessionScreen(p: SessionScreenProps) {
                 // the opened composer would take the focus out of it (#1072): there, never.
                 keyboardDismissMode={Platform.OS === 'web' ? 'none' : 'on-drag'}
                 keyboardShouldPersistTaps="handled"
+                // Android: a text pressed to be selected takes the focus, and the list went to its
+                // top — the words under the finger were others (#1303).
+                scrollsChildToFocus={false}
+                {...still.touch}
                 // Every frame: a helper card's head follows the scroll without lagging (#1057).
                 scrollEventThrottle={16}
                 // The offset drives a helper card's sticky head on the native side (#1057); the
@@ -602,7 +633,7 @@ export function SessionScreen(p: SessionScreenProps) {
                     height,
                     updating ? updatingHeight + t.space(4) : 0,
                   )
-                  setLaidOut((n) => n + 1)
+                  for (const hear of laidOut) hear()
                   near.onLaidOut()
                 }}
                 onLayout={(e) => {
@@ -625,80 +656,56 @@ export function SessionScreen(p: SessionScreenProps) {
                 )}
                 {!p.onEarlier && p.head}
                 <StickyScroll.Provider value={sticky}>
-                  <OwnChange.Provider value={follow.own}>
-                    <NearScreenProvider value={near.area}>
-                      {/* Every row sits in a View of its own, so the row a found message is shown by is
-                  not re-created when it is found — what was opened in it stays open (C5-07). */}
-                      {p.items.map((item, i) => (
-                        <NearRowView
-                          key={item.id}
-                          {...(i === focusAt
-                            ? {
-                                onLayout: (e: LayoutChangeEvent) => {
-                                  if (placed.current) return
-                                  placed.current = true
-                                  mark.setValue(1)
-                                  // The reader already took the list in hand while pages were read
-                                  // (C4-04): the place is theirs. The mark stays on the row, so coming
-                                  // to it they see what was found.
-                                  // …and the strip offers the way to it (C7-05): said in words, for a
-                                  // screen reader too, not by colour alone.
-                                  if (follow.inHand()) return setFoundAt(e.nativeEvent.layout.y)
-                                  follow.goTo(e.nativeEvent.layout.y)
-                                  Animated.timing(mark, {
-                                    toValue: 0,
-                                    duration: 1800,
-                                    delay: 600,
-                                    useNativeDriver: NATIVE_DRIVER,
-                                  }).start()
-                                },
-                              }
-                            : {})}
-                        >
-                          {i === focusAt && (
-                            <Animated.View
-                              pointerEvents="none"
-                              style={{
-                                position: 'absolute',
-                                top: -t.space(2),
-                                right: -t.space(2),
-                                bottom: -t.space(2),
-                                left: -t.space(2),
-                                borderRadius: t.radius.md,
-                                backgroundColor: t.colors.brandSoft,
-                                opacity: mark,
-                              }}
-                            />
+                  <SelectionCopied.Provider value={still.release}>
+                    <OwnChange.Provider value={own!}>
+                      <NearScreenProvider value={near.area}>
+                        {/* Every row sits in a View of its own, so the row a found message is shown
+                          by is not re-created when it is found — what was opened in it stays open
+                          (C5-07). */}
+                        {items.map((item, i) => (
+                          <TimelineRow
+                            key={item.id}
+                            item={item}
+                            disabled={!live}
+                            handlers={handlers}
+                            {...(moment === 'inline' && item === lastItem
+                              ? { when: p.lastMoment! }
+                              : {})}
+                            {...(since !== undefined &&
+                            item.kind === 'activity' &&
+                            item.state === 'running'
+                              ? { since }
+                              : {})}
+                            {...(i === focusAt ? { found: mark, onFound: onFound! } : {})}
+                          />
+                        ))}
+                      </NearScreenProvider>
+                      {moment === 'under' && <LastMoment words={p.lastMoment!} />}
+                      {/* Under the turn, where the reading of a stopped answer ends — not over it. */}
+                      {retried && (
+                        <View style={{ alignItems: 'flex-start', gap: t.space(2) }}>
+                          {retried.kind === 'activity' && retried.reason && (
+                            <Text variant="caption" tone="muted">
+                              {retried.reason}
+                            </Text>
                           )}
-                          {part(item)}
-                        </NearRowView>
-                      ))}
-                    </NearScreenProvider>
-                    {moment === 'under' && <LastMoment words={p.lastMoment!} />}
-                    {/* Under the turn, where the reading of a stopped answer ends — not over it. */}
-                    {retried && (
-                      <View style={{ alignItems: 'flex-start', gap: t.space(2) }}>
-                        {retried.kind === 'activity' && retried.reason && (
-                          <Text variant="caption" tone="muted">
-                            {retried.reason}
-                          </Text>
-                        )}
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          leadingIcon="refreshCw"
-                          onPress={() => (follow.sent(), p.onRetry?.(retried.id))}
-                        >
-                          {tr('common.retry')}
-                        </Button>
-                      </View>
-                    )}
-                    {/* Not among the items: a message after the running turn would read as the next
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            leadingIcon="refreshCw"
+                            onPress={() => (follow.sent(), p.onRetry?.(retried.id))}
+                          >
+                            {tr('common.retry')}
+                          </Button>
+                        </View>
+                      )}
+                      {/* Not among the items: a message after the running turn would read as the next
                         one, and the turn at work as finished (C2-01). */}
-                    {p.sent?.map((item) => (
-                      <SentUnread key={item.id} item={item} />
-                    ))}
-                  </OwnChange.Provider>
+                      {p.sent?.map((item) => (
+                        <SentUnread key={item.id} item={item} />
+                      ))}
+                    </OwnChange.Provider>
+                  </SelectionCopied.Provider>
                 </StickyScroll.Provider>
                 {updating && <UpdatingLine />}
               </Animated.ScrollView>
@@ -711,17 +718,19 @@ export function SessionScreen(p: SessionScreenProps) {
               onPress={() => {
                 follow.goTo(foundAt)
                 setFoundAt(null)
-                Animated.timing(mark, {
-                  toValue: 0,
-                  duration: 1800,
-                  delay: 600,
-                  useNativeDriver: NATIVE_DRIVER,
-                }).start()
+                fadeMark()
               }}
             />
           ) : (
-            !follow.atEnd && (
-              <JumpToLatest fresh={follow.fresh} updating={updating} onPress={follow.toEnd} />
+            (!follow.atEnd || still.behind) && (
+              <JumpToLatest
+                fresh={follow.fresh || still.behind}
+                updating={updating}
+                onPress={() => {
+                  still.release()
+                  follow.toEnd()
+                }}
+              />
             )
           )}
         </View>
@@ -880,7 +889,7 @@ export function SessionScreen(p: SessionScreenProps) {
   // The newest turn, stopped or failed, may be asked again (the host marks it).
   const retried =
     p.onRetry && !p.readOnly && live
-      ? [...p.items].reverse().find((item) => item.kind === 'activity' && item.retry)
+      ? [...items].reverse().find((item) => item.kind === 'activity' && item.retry)
       : undefined
   const views = sessionViews(p.install.cloud)
   const beside = twoPane && opened !== null

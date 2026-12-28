@@ -102,7 +102,7 @@ test('Claude Code at work: the chat shows the working line, and nothing to stop 
       <SessionScreen
         {...base}
         running
-        working={{ elapsed: '0:42' }}
+        working={{ since: Date.now() - 42_000 }}
         items={[
           { kind: 'user', id: 'u', text: 'Почини сборку', when: '13:34' },
           { kind: 'activity', id: 'u:activity', state: 'running', line: 'Работает', rows: [] },

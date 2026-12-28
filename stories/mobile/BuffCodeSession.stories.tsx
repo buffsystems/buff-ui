@@ -74,7 +74,7 @@ export const UpdatingAbove: Story = {
 
 /** The machine works on the turn: the breathing brain and the timer under the timeline (#742). */
 export const Running: Story = {
-  render: () => <SessionScreen {...base} working={{ elapsed: '0:42' }} />,
+  render: () => <SessionScreen {...base} working={{ since: Date.now() - 42_000 }} />,
 }
 /**
  * A long turn under way (#1024): the line is the model's latest sentence — two lines at most —
@@ -84,7 +84,7 @@ export const RunningSentence: Story = {
   render: () => (
     <SessionScreen
       {...base}
-      working={{ elapsed: '3:42' }}
+      working={{ since: Date.now() - 222_000 }}
       items={[
         { kind: 'user', id: 'u', text: 'Разбери непрочитанную почту', when: '13:34' },
         {
@@ -138,7 +138,7 @@ export const RunningStep: Story = {
   render: () => (
     <SessionScreen
       {...base}
-      working={{ elapsed: '0:12' }}
+      working={{ since: Date.now() - 12_000 }}
       items={[
         { kind: 'user', id: 'u', text: 'Разбери непрочитанную почту', when: '13:34' },
         {
@@ -197,7 +197,7 @@ export const SentIntoTurn: Story = {
   render: () => (
     <SessionScreen
       {...base}
-      working={{ elapsed: '0:42' }}
+      working={{ since: Date.now() - 42_000 }}
       sent={[
         { id: 'q1', text: 'Проверь ещё и логин', files: 0 },
         { id: 'q2', text: '', files: 2 },
@@ -247,7 +247,7 @@ export const Activity: Story = {
       <SessionScreen
         {...base}
         running
-        working={{ elapsed: '0:42' }}
+        working={{ since: Date.now() - 42_000 }}
         items={[
           { kind: 'user', id: 'u1', text: 'Почини экспорт PDF', when: '14:02' },
           {

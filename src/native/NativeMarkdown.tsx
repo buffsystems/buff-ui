@@ -1,8 +1,9 @@
 /** @jsxRuntime automatic */
-import { useContext, useMemo } from 'react'
+import { memo, useContext, useMemo } from 'react'
 import { Linking } from 'react-native'
 import { linkTarget } from './flow-markdown.ts'
 import { ProseAnchorsContext } from './prose-anchors.tsx'
+import { SelectionCopied } from './still.ts'
 import { ProseMarksContext } from './prose-marks.tsx'
 import { ProseFilesContext } from './SelectableFlow.tsx'
 import {
@@ -63,6 +64,7 @@ export interface NativeMarkdownProps {
   flavor: 'github'
   selectable: boolean
   onLinkPress: (event: { url: string }) => void
+  onSelectionCopy: () => void
   selectionMenuConfig: { copy: { label: string }; copyAsMarkdown: { label: string } }
 }
 
@@ -128,13 +130,20 @@ function markdownStyle(theme: NativeTheme, color: string | undefined): NativeMar
  * Running text drawn by the host's Markdown view; a press on a link goes where the package lets it.
  * `color` — the text's own colour, where it stands on a tint (the person's bubble).
  */
-export function NativeMarkdown({ markdown, color }: { markdown: string; color?: string }) {
+export const NativeMarkdown = memo(function NativeMarkdown({
+  markdown,
+  color,
+}: {
+  markdown: string
+  color?: string
+}) {
   const theme = useTheme()
   const t = useT()
   const { markdownText: View, openUrl } = useHost()
   const files = useContext(ProseFilesContext)
   const anchors = useContext(ProseAnchorsContext)
   const marks = useContext(ProseMarksContext)
+  const copied = useContext(SelectionCopied)
   const style = useMemo(() => markdownStyle(theme, color), [theme, color])
   if (!View) return null
   const press = ({ url }: { url: string }): void => {
@@ -152,10 +161,11 @@ export function NativeMarkdown({ markdown, color }: { markdown: string; color?: 
       flavor="github"
       selectable
       onLinkPress={press}
+      onSelectionCopy={copied}
       selectionMenuConfig={{
         copy: { label: t('common.selectionCopy') },
         copyAsMarkdown: { label: t('common.selectionCopyMarkdown') },
       }}
     />
   )
-}
+})

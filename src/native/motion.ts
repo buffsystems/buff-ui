@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AccessibilityInfo, Animated, Easing, Platform } from 'react-native'
 
 /** The native driver where there is one; the web animates on the JS side. */
@@ -28,4 +28,22 @@ export function useAppear(ms: number): Animated.Value {
     }
   }, [appear, ms])
   return appear
+}
+
+/**
+  Whether the person asked the system for less motion; the answer follows the system. «Yes» until
+  the system has answered, so nothing moves that should not.
+*/
+export function useReduceMotion(): boolean {
+  const [reduce, setReduce] = useState(true)
+  useEffect(() => {
+    let live = true
+    void AccessibilityInfo.isReduceMotionEnabled().then((on) => live && setReduce(on))
+    const heard = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduce)
+    return () => {
+      live = false
+      heard?.remove?.()
+    }
+  }, [])
+  return reduce
 }

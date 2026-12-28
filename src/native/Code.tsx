@@ -1,5 +1,5 @@
 /** @jsxRuntime automatic */
-import { useEffect, useState } from 'react'
+import { memo, useEffect, useState } from 'react'
 import { Pressable, ScrollView, View } from 'react-native'
 import { highlight, type TokenKind } from './highlight.ts'
 import { Icon } from './Icon.tsx'
@@ -177,7 +177,13 @@ export function HighlightedCode({
 }
 
 /** A block of code inside prose: its language and a «copy» over it when the host can copy (CH-10). */
-export function CodeBlock({ code, language }: { code: string; language?: string }) {
+export const CodeBlock = memo(function CodeBlock({
+  code,
+  language,
+}: {
+  code: string
+  language?: string
+}) {
   const t = useT()
   const theme = useTheme()
   const c = theme.colors
@@ -222,7 +228,7 @@ export function CodeBlock({ code, language }: { code: string; language?: string 
       </ScrollView>
     </View>
   )
-}
+})
 
 /**
  * Inline code: `name`. In the text's own colour on a quiet ground — a file's name in an answer

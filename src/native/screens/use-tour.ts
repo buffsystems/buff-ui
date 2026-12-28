@@ -1,30 +1,28 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AccessibilityInfo, Animated, Easing, Platform } from 'react-native'
+import { useReduceMotion } from '../motion.ts'
 
 /**
  * Whether cards may turn by themselves: not when the person asked the system for less motion or
  * a screen reader is on — and the answer follows the system while the tour is open.
  */
 function useSelfTurning(wanted: boolean): boolean {
-  const [reduce, setReduce] = useState(true)
+  const reduce = useReduceMotion()
   const [reader, setReader] = useState(true)
   useEffect(() => {
     if (!wanted) return
     let live = true
-    void AccessibilityInfo.isReduceMotionEnabled().then((on) => live && setReduce(on))
     // The web cannot tell a screen reader and answers «on» to be safe: there «reduce motion»
     // alone decides.
-    if (Platform.OS === 'web') setReader(false)
-    else void AccessibilityInfo.isScreenReaderEnabled().then((on) => live && setReader(on))
-    const subs = [
-      AccessibilityInfo.addEventListener('reduceMotionChanged', setReduce),
-      ...(Platform.OS === 'web'
-        ? []
-        : [AccessibilityInfo.addEventListener('screenReaderChanged', setReader)]),
-    ]
+    if (Platform.OS === 'web') {
+      setReader(false)
+      return
+    }
+    void AccessibilityInfo.isScreenReaderEnabled().then((on) => live && setReader(on))
+    const heard = AccessibilityInfo.addEventListener('screenReaderChanged', setReader)
     return () => {
       live = false
-      for (const s of subs) s?.remove?.()
+      heard?.remove?.()
     }
   }, [wanted])
   return wanted && !reduce && !reader

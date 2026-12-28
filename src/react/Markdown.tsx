@@ -10,6 +10,7 @@ import { useChatPlugins } from './plugin/host.tsx'
 import { PluginFrame } from './plugin/PluginFrame.tsx'
 import { useFileFacts } from './markdown-files.ts'
 import { useWords } from './words.ts'
+import { withClosedTail } from '../shared/open-tail.ts'
 
 export interface MarkdownProps {
   /** The Markdown text; raw HTML in it is shown as text. */
@@ -99,7 +100,7 @@ export function Markdown({
     if (!el) return
     const isPlugin = (name: string) => Boolean(plugins && Object.hasOwn(plugins.blocks, name))
     const href = hrefOf.current
-    const html = markdownHtml(source, {
+    const html = markdownHtml(streaming ? withClosedTail(source) : source, {
       words: { copy: words.copy, wrap: words.wrap, table: words.table, code: words.code },
       ...(href ? { pathHref: files.gate(href) } : {}),
       ...(files.reads ? { picture: files.picture } : {}),
@@ -159,6 +160,7 @@ export function Markdown({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `drawn` stands for `plugins`, `held` for `marks`
   }, [
     source,
+    streaming,
     drawn,
     math,
     draws,

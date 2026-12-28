@@ -95,7 +95,7 @@ export const Running: Story = {
   render: () => (
     <SessionScreen
       {...base}
-      working={{ elapsed: '3:42' }}
+      working={{ since: Date.now() - 222_000 }}
       items={[
         ...chain,
         {

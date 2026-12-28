@@ -282,8 +282,8 @@ type PartProps = {
   onRevertMessage?: (id: string) => void
   /** Branch a new chat from an answer (#1159); `id` — that answer. */
   onBranchMessage?: (id: string) => void
-  /** The running turn's clock, for its activity line (#972). */
-  elapsed?: string
+  /** When the running turn began, for the clock of its activity line (#972). */
+  since?: number
   /** A stopped or failed turn is asked again (#972); `id` — its activity item. */
   onRetry?: (id: string) => void
   /** «Отменить» beside «Сохранено в память» (#972); `id` — the memory item. */
@@ -360,7 +360,7 @@ function PartBody({
   onShareMessage,
   onRevertMessage,
   onBranchMessage,
-  elapsed,
+  since,
   onForgetMemory,
   onOpenRow,
 }: PartProps & { onOpenRow?: (id: string) => void }) {
@@ -411,7 +411,7 @@ function PartBody({
       return (
         <Activity
           item={item}
-          {...(elapsed && item.state === 'running' ? { elapsed } : {})}
+          {...(since !== undefined && item.state === 'running' ? { since } : {})}
           {...(onOpenRow ? { onOpenRow } : {})}
         />
       )

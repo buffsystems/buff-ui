@@ -2,8 +2,9 @@
 // A list row's own buttons sit beside its press, never inside it (#690), and the waiting mark is
 // the brand's brain, named for a screen reader.
 import { afterEach, expect, test, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
+import { AccessibilityInfo } from 'react-native'
 import {
   Choice,
   ICON_NAMES,
@@ -15,15 +16,20 @@ import {
   Spinner,
   ThreadComposer,
   type IconSet,
+  type NativeHost,
 } from '../src/native/index.ts'
+import type { BreathProps } from '../src/native/Breath.tsx'
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
 
 const icons = Object.fromEntries(
   ICON_NAMES.map((name) => [name, () => <span data-icon={name} />]),
 ) as unknown as IconSet
-const wrap = (children: ReactNode) => (
-  <NativeProvider icons={icons} locale="ru">
+const wrap = (children: ReactNode, host?: NativeHost) => (
+  <NativeProvider icons={icons} locale="ru" {...(host && { host })}>
     {children}
   </NativeProvider>
 )
@@ -78,6 +84,37 @@ test('the waiting mark: the brain, announced as loading', () => {
   const { container } = render(wrap(<Spinner />))
   expect(screen.getByRole('progressbar', { name: 'Загрузка…' })).toBeTruthy()
   expect(container.querySelector('[data-icon="brain"]')).toBeTruthy()
+})
+
+/** The system answers «reduce motion»: yes or no. */
+const reduceMotion = (reduce: boolean) =>
+  vi.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(reduce)
+
+test('the waiting mark breathes by the host, or by CSS where there is none (#1303)', async () => {
+  reduceMotion(false)
+  const seen: BreathProps[] = []
+  const breath = (props: BreathProps) => {
+    seen.push(props)
+    return <div data-testid="breath">{props.children}</div>
+  }
+  render(wrap(<Spinner />, { breath }))
+  await waitFor(() => expect(seen.at(-1)).toMatchObject({ active: true, low: 0.4, ms: 2000 }))
+  expect(screen.getByTestId('breath').querySelector('[data-icon="brain"]')).toBeTruthy()
+  cleanup()
+
+  render(wrap(<Spinner />))
+  const drawn = () => getComputedStyle(screen.getByRole('progressbar').firstElementChild!)
+  await waitFor(() => expect(drawn().animationDuration).toBe('1000ms'))
+  // Keyframes of its own, not only a duration: without them it stood still.
+  expect(drawn().animationName).toMatch(/^r-animation/)
+})
+
+test('the waiting mark is still for a person who asked for less motion', async () => {
+  const asked = reduceMotion(true)
+  render(wrap(<Spinner />))
+  await act(async () => void (await asked.mock.results[0]!.value))
+  const drawn = getComputedStyle(screen.getByRole('progressbar').firstElementChild!)
+  expect(drawn.animationDuration).toBe('')
 })
 
 test('a choice is a radio when one is picked, a check when several (#692)', () => {

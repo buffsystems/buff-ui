@@ -23,7 +23,7 @@ export const UnderWork: Story = {
   render: () => (
     <SessionScreen
       {...base}
-      working={{ elapsed: '27:46' }}
+      working={{ since: Date.now() - 1666_000 }}
       lastMoment={momentWords(NOW - 28 * 60_000, NOW, 'ru')}
       items={[
         asked,
