@@ -5,6 +5,7 @@ import { Icon } from '../../Icon.tsx'
 import { Spinner } from '../../Spinner.tsx'
 import { Text } from '../../Text.tsx'
 import { useT, useTheme } from '../../theme.tsx'
+import { steady } from '../../steady.ts'
 
 /** The line's height at the person's text size: the list is told it is not a new message. */
 export function useUpdatingHeight(): number {
@@ -32,7 +33,13 @@ export function UpdatingLine() {
 }
 
 /** Under a list pulled past its end: what the pull does, and that it is far enough. */
-export function PullHint({ progress, armed }: { progress: Animated.Value; armed: boolean }) {
+export const PullHint = steady(function PullHint({
+  progress,
+  armed,
+}: {
+  progress: Animated.Value
+  armed: boolean
+}) {
   const t = useT()
   const theme = useTheme()
   const color = armed ? theme.colors.primary : theme.colors.mutedForeground
@@ -68,4 +75,4 @@ export function PullHint({ progress, armed }: { progress: Animated.Value; armed:
       </Text>
     </Animated.View>
   )
-}
+})

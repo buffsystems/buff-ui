@@ -15,10 +15,16 @@ test('a part once written stays the same however the answer grows', () => {
   }
 })
 
-test('nothing is lost and a short answer is one part', () => {
+test('nothing is lost; short paragraphs share a part', () => {
   const blocks = [text(1), head, text(2), text(3), text(4), text(5)]
   expect(settledParts(blocks).flat()).toEqual(blocks)
-  expect(settledParts([text(1), text(2)])).toHaveLength(1)
+  const short: FlowBlock = { kind: 'paragraph', text: 'Готово.' }
+  expect(settledParts([short, short, short])).toHaveLength(1)
+})
+
+// What is laid out again with every word is the paragraph being written, not the screenful over it.
+test('a paragraph once written is not laid out with the one after it', () => {
+  expect(settledParts([text(1), text(2)])).toEqual([[text(1)], [text(2)]])
 })
 
 test('a heading is never the first of a part: its space above is the text’s own', () => {

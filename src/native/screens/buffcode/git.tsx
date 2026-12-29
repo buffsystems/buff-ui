@@ -10,9 +10,10 @@ import { Text } from '../../Text.tsx'
 import { useT, useTheme } from '../../theme.tsx'
 import { ComposerChip } from './composer-parts.tsx'
 import type { GitState } from './model.ts'
+import { steady } from '../../steady.ts'
 
 /** The branch chip under the prompt: the branch, changed files, commits ahead / behind. */
-export function GitChip({
+export const GitChip = steady(function GitChip({
   state,
   disabled = false,
   onPress,
@@ -37,7 +38,7 @@ export function GitChip({
       onPress={onPress}
     />
   )
-}
+})
 
 function syncLabel(
   t: (k: string, v?: Record<string, string | number>) => string,

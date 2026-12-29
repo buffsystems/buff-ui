@@ -18,7 +18,7 @@ import { useNearTop } from '../../near-top.ts'
 import { useEndPull, type PullArea } from '../../end-pull.ts'
 import { useLasting } from '../../../shared/use-lasting.ts'
 import { StickyScroll } from '../../sticky-scroll.ts'
-import { useSteady } from '../../steady.ts'
+import { steady, useSteady } from '../../steady.ts'
 import { SelectionCopied, useStill } from '../../still.ts'
 import { keptItems } from '../../../shared/kept-items.ts'
 import { ConfirmSheet } from '../../Sheet.tsx'
@@ -291,7 +291,7 @@ export interface SessionScreenProps {
   onRepair?: () => void
 }
 
-function DockView({
+const DockView = steady(function DockView({
   dock,
   dockId,
   disabled,
@@ -363,7 +363,13 @@ function DockView({
         />
       )
   }
-}
+})
+
+/** The presses of the composer's chips. */
+type ChatPicks = Pick<
+  ChatChoice,
+  'onPickModel' | 'onModel' | 'onPickVariant' | 'onDetails' | 'onMode' | 'onWork'
+>
 
 /** How long after a picture takes its own height the list's growth is no new message. */
 const PICTURE_SETTLE_MS = 500
@@ -501,21 +507,24 @@ export function SessionScreen(p: SessionScreenProps) {
   const [tasksOpen, setTasksOpen] = useState(false)
   // What the chat runs with, as the composer shows it (#1074); its sheets are drawn over the
   // whole screen, not in the composer's strip at the foot of the chat (#1101).
+  const picks = useSteady<ChatPicks>({
+    onPickModel: p.onPickModel,
+    onModel: p.onModel,
+    onPickVariant: p.onPickVariant,
+    onDetails: p.onDetails,
+    onMode: p.onModePick,
+    onWork: p.onWorkPick,
+  })
+  const { onMode, ...others } = picks
   const choice: ChatChoice = {
     ...(p.model ? { model: { name: p.model, ...(p.modelId ? { id: p.modelId } : {}) } } : {}),
     ...(p.models ? { models: p.models } : {}),
-    ...(p.onPickModel ? { onPickModel: p.onPickModel } : {}),
-    ...(p.onModel ? { onModel: p.onModel } : {}),
     ...(p.variant ? { variant: p.variant } : {}),
     ...(p.variants ? { variants: p.variants } : {}),
-    ...(p.onPickVariant ? { onPickVariant: p.onPickVariant } : {}),
-    ...(p.onDetails ? { onDetails: p.onDetails } : {}),
-    ...(p.mode && !p.install.cloud
-      ? { mode: p.mode, ...(p.onModePick ? { onMode: p.onModePick } : {}) }
-      : {}),
+    ...(p.mode && !p.install.cloud ? { mode: p.mode, ...(onMode ? { onMode } : {}) } : {}),
     work: p.work ?? (p.plan ? 'plan' : 'work'),
     works: p.works ?? [],
-    ...(p.onWorkPick ? { onWork: p.onWorkPick } : {}),
+    ...others,
   }
   const composerSheets = useComposerSheets()
   const [goalTask, setGoalTask] = useState(false)
@@ -886,6 +895,19 @@ export function SessionScreen(p: SessionScreenProps) {
     )
   }
   const opened = pane()
+  const { icon } = p.session
+  const glyph = useMemo(() => icon && <ChatIconGlyph icon={icon} size={18} />, [icon])
+  const side = useMemo(
+    () => (
+      <IconButton
+        icon="messageSquare"
+        label={tr('buffcode.sideTitle')}
+        onPress={() => setSideAsked(true)}
+        disabled={!live}
+      />
+    ),
+    [tr, live],
+  )
   // The newest turn, stopped or failed, may be asked again (the host marks it).
   const retried =
     p.onRetry && !p.readOnly && live
@@ -899,7 +921,7 @@ export function SessionScreen(p: SessionScreenProps) {
       status={p.status}
       title={p.session.title}
       writes
-      mark={p.session.icon && <ChatIconGlyph icon={p.session.icon} size={18} />}
+      mark={glyph}
       // #1066: the chat's place is read over it on every client — its project, then the machine.
       // A chat outside projects (the host gives no project name) names the machine alone.
       subtitle={p.project.name ? `${p.project.name} · ${p.install.name}` : p.install.name}
@@ -907,14 +929,7 @@ export function SessionScreen(p: SessionScreenProps) {
       onMenu={p.onMenu}
       onRepair={p.onRepair}
       scroll={false}
-      actions={
-        <IconButton
-          icon="messageSquare"
-          label={tr('buffcode.sideTitle')}
-          onPress={() => setSideAsked(true)}
-          disabled={!live}
-        />
-      }
+      actions={side}
     >
       {/* With two panes the strip is the right pane's own; else it heads the one column. */}
       {!beside && (

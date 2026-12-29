@@ -1,5 +1,5 @@
 /** @jsxRuntime automatic */
-import type { ReactNode } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { View } from 'react-native'
 import type { IconName } from '../../icons.ts'
 import type { Install, InstallStatus } from '../../model.ts'
@@ -12,6 +12,7 @@ import { InstallBanner, NoInternetNote } from '../status.tsx'
 import type { SessionOrigin } from './model.ts'
 import { TopBarBell } from '../../NotificationsBell.tsx'
 import { useDrawerSwipe } from '../../drawer-swipe.ts'
+import { steady } from '../../steady.ts'
 
 export type Translate = (key: string, vars?: Record<string, string | number>) => string
 
@@ -40,6 +41,10 @@ const ORIGIN_KEY: Record<SessionOrigin, string> = {
 export function originLabel(t: Translate, origin: SessionOrigin, noun = false): string {
   return t(noun && origin === 'device' ? 'buffcode.originDeviceNoun' : ORIGIN_KEY[origin])
 }
+
+// A chat being written draws its frame's body several times a second, not the frame (#1303).
+const Bar = steady(TopBar)
+const Banner = steady(InstallBanner)
 
 /**
  * The frame of every Buff Code machine screen: the top bar (the menu, and back
@@ -90,25 +95,29 @@ export function MachineShell({
   // A screen with the menu opens it by a swipe to the right too (#1010); one with «back» does not:
   // there the swipe is the system's way back.
   const swipe = useDrawerSwipe('right', onBack ? undefined : onMenu)
+  const inside = !!onBack
+  const buttons = useMemo(
+    () =>
+      inside ? (
+        actions
+      ) : (
+        <>
+          {actions}
+          <TopBarBell />
+        </>
+      ),
+    [inside, actions],
+  )
   return (
     <View style={{ flex: 1 }} {...swipe}>
-      <TopBar
+      <Bar
         title={title}
         mark={mark}
         subtitle={subtitle ?? install.name}
         // A root page is never without the menu's button.
         onMenu={onMenu ?? (onBack ? undefined : () => undefined)}
         onBack={onBack}
-        actions={
-          onBack ? (
-            actions
-          ) : (
-            <>
-              {actions}
-              <TopBarBell />
-            </>
-          )
-        }
+        actions={buttons}
       />
       <Screen
         scroll={scroll}
@@ -118,7 +127,7 @@ export function MachineShell({
         onRefresh={onRefresh}
         fill={fill}
       >
-        <InstallBanner status={status} onRepair={onRepair} />
+        <Banner status={status} onRepair={onRepair} />
         {install.noInternet && isLive(status) && <NoInternetNote writes={writes} />}
         {install.reading && isLive(status) && <ReadingBanner />}
         {children}

@@ -20,6 +20,7 @@ import {
 import { Composer, type ComposerProps } from './composer.tsx'
 import { ModelChip, ModelSheet, OptionsSheet } from './composer-model.tsx'
 import { ComposerChip } from './composer-parts.tsx'
+import { steady } from '../../steady.ts'
 
 export type { ChatChoice, ChatProject, ChatTarget } from '../../../shared/composer.ts'
 
@@ -88,7 +89,7 @@ export type ComposerSheetsState = ReturnType<typeof useComposerSheets>
  * the screen's foot draws them itself; one inside a strip of the screen hands them to its host,
  * which draws them over the whole screen (#1101) — in the strip the sheet had no room for its list.
  */
-export function ComposerSheets({
+export const ComposerSheets = steady(function ComposerSheets({
   choice,
   sheets,
 }: {
@@ -130,13 +131,13 @@ export function ComposerSheets({
       )}
     </>
   )
-}
+})
 
 /**
  * The chat's composer (#1074): the box (`Composer`) with what the chat runs with around it.
  * `sheets` — its sheets are drawn by the host with `ComposerSheets`; absent — here, after the box.
  */
-export function ChatComposer({
+export const ChatComposer = steady(function ChatComposer({
   choice,
   sheets: hosted,
   ...box
@@ -172,4 +173,4 @@ export function ChatComposer({
       {!hosted && <ComposerSheets choice={choice} sheets={own} />}
     </>
   )
-}
+})

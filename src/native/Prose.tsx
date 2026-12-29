@@ -78,8 +78,8 @@ function pieces(blocks: Block[], { sections = false, growing = false } = {}): Pi
   )
 }
 
-/** A part of a growing answer this long is not laid out again; about a screen and a half. */
-const SETTLED_CHARS = 1400
+/** A part of a growing answer this long is not laid out again: a paragraph, or a few short ones. */
+const SETTLED_CHARS = 300
 
 const lengthOf = (block: FlowBlock): number =>
   block.kind === 'list' ? block.items.reduce((n, item) => n + item.length, 0) : block.text.length

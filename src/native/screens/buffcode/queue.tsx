@@ -3,6 +3,7 @@ import { Text, View } from 'react-native'
 import { Button, IconButton } from '../../Button.tsx'
 import { useT, useTheme } from '../../theme.tsx'
 import { UserTurn } from './timeline-parts.tsx'
+import { steady } from '../../steady.ts'
 
 /** A message sent while the agent worked (#812): it waits for the end of the turn. */
 export interface QueuedMessage {
@@ -18,7 +19,7 @@ export interface QueuedMessage {
  * What waits above the composer (#812): each queued message can be dropped or sent at once —
  * into the agent's current turn. Nothing waits — nothing is shown.
  */
-export function QueuedMessages({
+export const QueuedMessages = steady(function QueuedMessages({
   items,
   disabled = false,
   onCancel,
@@ -100,7 +101,7 @@ export function QueuedMessages({
       })}
     </View>
   )
-}
+})
 
 /**
  * Sent into the agent's current turn and not read by it yet (#1297): the message stands in the chat

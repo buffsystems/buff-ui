@@ -14,8 +14,15 @@ import {
 } from '../src/native/index.ts'
 
 const drawn: string[] = []
+const drawnIcons: string[] = []
 const icons = Object.fromEntries(
-  ICON_NAMES.map((name) => [name, () => <span data-icon={name} />]),
+  ICON_NAMES.map((name) => [
+    name,
+    () => {
+      drawnIcons.push(name)
+      return <span data-icon={name} />
+    },
+  ]),
 ) as unknown as IconSet
 /** The host's native text: every drawing of it is a text laid out again on the phone. */
 const host: NativeHost = {
@@ -66,6 +73,7 @@ const items = (answer: string): TimelineItem[] => [
 beforeEach(() => {
   clear.mockClear()
   drawn.length = 0
+  drawnIcons.length = 0
 })
 afterEach(() => {
   cleanup()
@@ -77,6 +85,53 @@ test('a new piece of the answer draws the answer alone', () => {
   drawn.length = 0
   rerender(chat('Начало и ещё'))
   expect(drawn).toEqual(['Начало и ещё'])
+})
+
+/** What the host hands anew with each word of the machine: every press, list and object. */
+const around = (over: Props = {}): Props => ({
+  onMenu: () => undefined,
+  onBack: () => undefined,
+  onView: () => undefined,
+  onMore: () => undefined,
+  onGit: () => undefined,
+  onSend: () => undefined,
+  onStop: () => undefined,
+  onAttach: () => undefined,
+  onPrompt: () => undefined,
+  onPickModel: () => undefined,
+  onUpdate: () => Promise.resolve(),
+  prompt: 'черновик',
+  model: 'Sonnet',
+  models: [{ id: 'm1', name: 'Sonnet', provider: 'a' }] as unknown as Props['models'] & object,
+  attachments: [],
+  queued: [{ id: 'q', text: 'в очереди', files: 0 }] as unknown as Props['queued'] & object,
+  git: { branch: 'main', ahead: 0, behind: 0, changes: [] } as unknown as Props['git'] & object,
+  ...over,
+})
+
+test('a new piece of the answer leaves the header, the tabs and the box as they are', () => {
+  const { rerender } = render(chat('Начало', around()))
+  expect(drawnIcons).toContain('menu')
+  drawnIcons.length = 0
+  rerender(chat('Начало и ещё', around()))
+  expect(drawnIcons).toEqual([])
+})
+
+test('a press around the chat goes to the newest handler; what it shows is the newest too', () => {
+  const [first, latest] = [vi.fn(), vi.fn()]
+  const { rerender } = render(chat('Начало', around({ onStop: first, onBack: first })))
+  rerender(chat('Начало и ещё', around({ onStop: latest, onBack: latest, prompt: '' })))
+  fireEvent.click(screen.getByRole('button', { name: 'Назад' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Остановить' }))
+  expect(first).not.toHaveBeenCalled()
+  expect(latest).toHaveBeenCalledTimes(2)
+  rerender(
+    chat(
+      'Начало и ещё',
+      around({ git: { branch: 'другая', ahead: 0, behind: 0, changes: [] } as never }),
+    ),
+  )
+  expect(screen.getByText('другая')).toBeTruthy()
 })
 
 test('nothing new — no text is drawn; the texts and what was opened are the same nodes', () => {

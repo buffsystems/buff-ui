@@ -7,6 +7,7 @@ import { IconButton } from '../../Button.tsx'
 import { Icon } from '../../Icon.tsx'
 import { Text } from '../../Text.tsx'
 import { useLocale, useT, useTheme } from '../../theme.tsx'
+import { steady } from '../../steady.ts'
 
 export type SessionView = 'session' | 'changes' | 'files' | 'terminal' | 'usage'
 const TABS: SessionView[] = ['session', 'changes', 'files', 'terminal']
@@ -25,7 +26,7 @@ const VIEW_KEY: Record<SessionView, string> = {
 }
 
 /** The window's phone view switcher: session / changes / files / terminal, and «…» for usage, details. */
-export function ViewSwitcher({
+export const ViewSwitcher = steady(function ViewSwitcher({
   current,
   changes,
   views = TABS,
@@ -97,7 +98,7 @@ export function ViewSwitcher({
       <IconButton icon="ellipsis" label={t('common.more')} onPress={onMore} size="sm" />
     </View>
   )
-}
+})
 
 /** The «…» of the switcher: usage and the session details, as a tiny menu under the bar. */
 export function ViewMenu({
