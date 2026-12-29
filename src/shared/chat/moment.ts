@@ -1,6 +1,7 @@
 // When the agent last spoke or did something (#1223): the last answer or part of the work of a
 // chat says it — «28 минут назад · 10:37» — so a chat opened again tells how old it is. The same
 // words on every client.
+import { dateFormat } from '../date-format.ts'
 import { pluralForm } from './plural.ts'
 import type { MessageRec } from './records.ts'
 import { foldChat, type Turn } from './turns.ts'
@@ -43,13 +44,13 @@ export function momentWords(at: number, now: number, locale: string): string {
   // The machine's clock may be ahead of this device's.
   const then = Math.min(at, now)
   const days = Math.round((startOfDay(now) - startOfDay(then)) / DAY)
-  const time = new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit' }).format(then)
+  const time = dateFormat(locale, { hour: 'numeric', minute: '2-digit' }).format(then)
   if (days === 0) return `${relativeTime(then, now, locale)} · ${time}`
   // Past a day it is counted by the calendar: beside a date «вчера» is that very day.
   const how =
     now - then < DAY ? relativeTime(then, now, locale) : ago(days, 'day', locale.startsWith('ru'))
   const sameYear = new Date(then).getFullYear() === new Date(now).getFullYear()
-  const date = new Intl.DateTimeFormat(locale, {
+  const date = dateFormat(locale, {
     day: 'numeric',
     month: 'short',
     ...(sameYear ? {} : { year: 'numeric' }),

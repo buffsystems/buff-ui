@@ -2,6 +2,7 @@
 // desktop window and the phone ask this and draw the answer with their own components, so the
 // three cannot drift apart. What a section holds is each client's own business; this is the map.
 
+import { dateFormat } from '../date-format.ts'
 import type { ChatIcon } from './chat-icon.ts'
 
 export * from './chat-icon.ts'
@@ -142,11 +143,10 @@ export function chatState(chat: {
  */
 export function changedWords(at: number, now: number, locale: 'ru' | 'en'): string {
   const today = startOfDay(now)
-  if (at >= today)
-    return new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(at)
+  if (at >= today) return dateFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(at)
   if (at >= today - DAY) return locale === 'ru' ? 'вчера' : 'yesterday'
   const sameYear = new Date(at).getFullYear() === new Date(now).getFullYear()
-  return new Intl.DateTimeFormat(locale, {
+  return dateFormat(locale, {
     day: 'numeric',
     month: 'short',
     ...(sameYear ? {} : { year: 'numeric' }),
@@ -227,7 +227,7 @@ export function foldRuns<C extends Runnable>(chats: readonly C[]): (C | RunGroup
 
 /** A run's row in its group (#1100): the day and the time it started — «сегодня, 09:00». */
 export function runWords(at: number, now: number, locale: 'ru' | 'en'): string {
-  const time = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(at)
+  const time = dateFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(at)
   const day =
     at >= startOfDay(now) ? (locale === 'ru' ? 'сегодня' : 'today') : changedWords(at, now, locale)
   return `${day}, ${time}`

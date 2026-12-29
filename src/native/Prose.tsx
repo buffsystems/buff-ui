@@ -58,7 +58,7 @@ function Inline({ text, tone, strong }: { text: string; tone?: 'fg' | 'fg2'; str
 type Piece = { kind: 'flow'; blocks: FlowBlock[]; indent?: true } | Exclude<Block, FlowBlock>
 
 /** `sections`: a heading starts a flow of its own, so its place is known (#1001). */
-function pieces(blocks: Block[], sections = false): Piece[] {
+function pieces(blocks: Block[], { sections = false, growing = false } = {}): Piece[] {
   const out: Piece[] = []
   for (const block of blocks) {
     const last = out[out.length - 1]
@@ -70,7 +70,38 @@ function pieces(blocks: Block[], sections = false): Piece[] {
       last.blocks.push(block)
     else out.push({ kind: 'flow', blocks: [block] })
   }
-  return out
+  if (!growing) return out
+  return out.flatMap((piece): Piece[] =>
+    piece.kind === 'flow' && !piece.indent
+      ? settledParts(piece.blocks).map((part) => ({ kind: 'flow', blocks: part }))
+      : [piece],
+  )
+}
+
+/** A part of a growing answer this long is not laid out again; about a screen and a half. */
+const SETTLED_CHARS = 1400
+
+const lengthOf = (block: FlowBlock): number =>
+  block.kind === 'list' ? block.items.reduce((n, item) => n + item.length, 0) : block.text.length
+
+/**
+ * Running text still being written, cut into parts (#1303): what is written stays as it is, and only
+ * the last part is laid out again with every word — as one text the whole answer would be, each time
+ * longer. Never cut before a heading: its space above is the text's own. A finished answer is one
+ * text again, selected from end to end.
+ */
+export function settledParts(blocks: FlowBlock[]): FlowBlock[][] {
+  const parts: FlowBlock[][] = [[]]
+  let length = 0
+  for (const block of blocks) {
+    if (length >= SETTLED_CHARS && block.kind !== 'heading') {
+      parts.push([])
+      length = 0
+    }
+    parts.at(-1)!.push(block)
+    length += lengthOf(block)
+  }
+  return parts
 }
 
 /** Where the text of a list item starts, past its marker: what stands inside the item lines up with it. */
@@ -133,7 +164,7 @@ function ProseBody({
   )
   return (
     <View style={{ gap: theme.space(3) }}>
-      {pieces(blocks, !!anchors).map((block, i) => {
+      {pieces(blocks, { sections: !!anchors, growing: streaming }).map((block, i) => {
         switch (block.kind) {
           case 'flow': {
             const anchor = anchors ? names.get(block.blocks[0]!) : undefined

@@ -1,6 +1,6 @@
 /** @jsxRuntime automatic */
-import { useEffect, useState } from 'react'
 import { elapsedLabel } from '../shared/elapsed.ts'
+import { useNow } from '../shared/use-now.ts'
 import { Text } from './Text.tsx'
 
 /**
@@ -17,11 +17,7 @@ export function Clock({
   /** How the time is said aloud; absent — as it is written. */
   label?: (time: string) => string
 }) {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(timer)
-  }, [])
+  const now = useNow()
   const time = elapsedLabel(now - since)
   return (
     <Text

@@ -1,5 +1,5 @@
 /** @jsxRuntime automatic */
-import { createContext, Fragment, useContext, type ReactNode } from 'react'
+import { createContext, Fragment, memo, useContext, type ReactNode } from 'react'
 import { Linking, type TextStyle } from 'react-native'
 import { InlineCode } from './Code.tsx'
 import { parseAddresses, parseInline, type Block } from './markdown.ts'
@@ -173,6 +173,10 @@ export function InlineSpans({ text }: { text: string }) {
 const textOf = (block: FlowBlock): string =>
   block.kind === 'list' ? block.items.join('\n') : block.text
 
+/** The same words in the same blocks: every word of an answer makes new blocks of its whole text. */
+const sameBlocks = (a: readonly FlowBlock[], b: readonly FlowBlock[]): boolean =>
+  a.length === b.length && JSON.stringify(a) === JSON.stringify(b)
+
 const hasMath = (text: string): boolean => parseInline(text).some((part) => part.kind === 'math')
 
 /**
@@ -186,7 +190,9 @@ const hasMath = (text: string): boolean => parseInline(text).some((part) => part
  * only whole. A drawn formula is a picture, and the view holds text only (#1029): a flow with one
  * is React Native's text, as is every flow where the host gives no such view.
  */
-export function SelectableFlow({ blocks }: { blocks: FlowBlock[] }) {
+export const SelectableFlow = memo(Flow, (was, now) => sameBlocks(was.blocks, now.blocks))
+
+function Flow({ blocks }: { blocks: FlowBlock[] }) {
   const theme = useTheme()
   const { markdownText } = useHost()
   const files = useContext(ProseFilesContext)

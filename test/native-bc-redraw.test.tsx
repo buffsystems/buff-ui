@@ -193,3 +193,23 @@ test('a touch that selects nothing holds the chat no longer than itself', async 
   await pass(1500)
   expect(screen.getByText('Начало, ещё')).toBeTruthy()
 })
+
+test('of a long answer being written only its end is laid out again; written, it is one text', () => {
+  const past = Array.from({ length: 12 }, (_, i) => `Абзац ${i}. ${'слово '.repeat(60)}`.trim())
+  const answer = past.join('\n\n')
+  const { rerender } = render(chat(`${answer}\n\nХвост`))
+  drawn.length = 0
+  for (const tail of ['Хвост растёт', 'Хвост растёт дальше']) rerender(chat(`${answer}\n\n${tail}`))
+  expect(drawn).toHaveLength(2)
+  expect(drawn.every((text) => text.includes('Хвост') && !text.includes('Абзац 0'))).toBe(true)
+  drawn.length = 0
+  rerender(
+    chat('', {
+      running: false,
+      items: [{ kind: 'assistant', id: 'a2', markdown: `${answer}\n\nХвост`, streaming: false }],
+    }),
+  )
+  const whole = drawn.filter((text) => text.includes('Хвост'))
+  expect(whole).toHaveLength(1)
+  expect(whole[0]).toContain('Абзац 0')
+})
