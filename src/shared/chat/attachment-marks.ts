@@ -127,6 +127,31 @@ export function markPieces(text: string, held: ReadonlySet<number>): MarkPiece[]
   return out
 }
 
+/** A piece of a phone's text field; `leads` — a paragraph begins with it. */
+export type FieldPiece = MarkPiece & { leads: boolean }
+
+/**
+ * A draft's pieces for a phone's text field (#1309): the words that follow a mark are cut where the
+ * next paragraph begins, so a piece that starts inside a paragraph never runs into another one.
+ */
+export function fieldPieces(text: string, held: ReadonlySet<number>): FieldPiece[] {
+  let begins = true
+  return markPieces(text, held).flatMap((piece): FieldPiece[] => {
+    const leads = begins
+    if (piece.kind === 'mark') {
+      begins = false
+      return [{ ...piece, leads }]
+    }
+    begins = piece.text.endsWith('\n')
+    const cut = leads ? 0 : piece.text.indexOf('\n') + 1
+    if (cut === 0 || cut === piece.text.length) return [{ ...piece, leads }]
+    return [
+      { kind: 'text', text: piece.text.slice(0, cut), leads },
+      { kind: 'text', text: piece.text.slice(cut), leads: true },
+    ]
+  })
+}
+
 /** The lowest number no attachment of the message holds. */
 export function nextMarkNumber(held: readonly number[]): number {
   let n = 1

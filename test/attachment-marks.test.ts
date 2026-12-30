@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   dropMark,
+  fieldPieces,
   findMarks,
   foldsPaste,
   insertMark,
@@ -145,5 +146,58 @@ describe('pastedChunk', () => {
     expect(pastedChunk('', 'hello')).toEqual({ at: 0, text: 'hello' })
     expect(pastedChunk('abc', 'ab')).toBeNull()
     expect(pastedChunk('abc', 'abX')).toEqual({ at: 2, text: 'X' })
+  })
+})
+
+describe('fieldPieces (#1309)', () => {
+  const held = new Set([1, 2])
+  const shape = (text: string) => fieldPieces(text, held).map((p) => [fieldWords(p), p.leads])
+  const fieldWords = (p: ReturnType<typeof fieldPieces>[number]) =>
+    p.kind === 'mark' ? p.label : p.text
+
+  it('cuts the words after a mark where the next paragraph begins', () => {
+    expect(shape('[Картинка 1] nuts\nsend\nthis')).toEqual([
+      ['[Картинка 1]', true],
+      [' nuts\n', false],
+      ['send\nthis', true],
+    ])
+  })
+
+  it('leaves a paragraph without a line break in one piece', () => {
+    expect(shape('look at [Картинка 1] here')).toEqual([
+      ['look at ', true],
+      ['[Картинка 1]', false],
+      [' here', false],
+    ])
+  })
+
+  it('a mark that begins a paragraph leads it', () => {
+    expect(shape('one\n[Картинка 1]\n[Картинка 2]')).toEqual([
+      ['one\n', true],
+      ['[Картинка 1]', true],
+      ['\n', false],
+      ['[Картинка 2]', true],
+    ])
+  })
+
+  it.each([
+    '',
+    '\n',
+    '[Картинка 1]',
+    'a [Картинка 1]\n\nb [Картинка 2] c\nd\ne',
+    '\n[Картинка 1]\n',
+  ])('keeps every letter of %j, and every paragraph has a piece that leads it', (text) => {
+    const starts: number[] = []
+    let at = 0
+    for (const piece of fieldPieces(text, held)) {
+      const words = fieldWords(piece)
+      expect(piece.leads).toBe(at === 0 || text[at - 1] === '\n')
+      // Only a piece that leads may run over into the next paragraph.
+      if (!piece.leads) expect(words.slice(0, -1)).not.toContain('\n')
+      if (piece.leads) starts.push(at)
+      at += words.length
+    }
+    expect(at).toBe(text.length)
+    expect(starts[0] ?? 0).toBe(0)
   })
 })

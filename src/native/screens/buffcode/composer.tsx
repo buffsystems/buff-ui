@@ -9,12 +9,21 @@ import { StagedScroll } from '../../StagedScroll.tsx'
 import { sendOnEnter } from '../../send-key.ts'
 import { useT, useTheme } from '../../theme.tsx'
 import { AttachmentChip, PermissionButton, WorkButton } from './composer-parts.tsx'
-import { MarkedSpans, MarksUnder, WEB_NO_SCROLLBAR, marksInside } from './composer-marks.tsx'
+import {
+  MarkedSpans,
+  MarksUnder,
+  WEB_NO_SCROLLBAR,
+  heightInSpans,
+  marksInside,
+} from './composer-marks.tsx'
 import { markUnder } from '../../../shared/chat/attachment-view.ts'
 import type { ModeView, WorkMode } from '../../../shared/composer.ts'
 import { SendAction } from './composer-send.tsx'
 import type { PermissionMode } from './model.ts'
 import { SubagentsButton } from './subagents.tsx'
+
+/** The height of the box's lines. */
+const LINE = 21
 
 /** What the box takes: its text, files, state, the chips and icons of its row, its actions. */
 export interface ComposerProps {
@@ -138,7 +147,7 @@ export function Composer({
     paddingTop: open ? 8 : 7,
     fontFamily: theme.font.sans,
     fontSize: 15,
-    lineHeight: 21,
+    lineHeight: LINE,
     color: c.foreground,
     ...NO_WEB_OUTLINE,
     ...(marksInside ? {} : WEB_NO_SCROLLBAR),
@@ -198,10 +207,12 @@ export function Composer({
       placeholder={placeholder ?? t('buffcode.promptPlaceholder')}
       placeholderTextColor={c.mutedForeground}
       accessibilityLabel={placeholder ?? t('buffcode.promptPlaceholder')}
-      style={boxStyle}
+      style={spans && heightInSpans ? { ...boxStyle, lineHeight: undefined } : boxStyle}
       {...(marksInside ? {} : { onScroll: (e) => setScrolled(e.nativeEvent.contentOffset.y) })}
     >
-      {spans && <MarkedSpans text={value} marks={spans} />}
+      {spans && (
+        <MarkedSpans text={value} marks={spans} {...(heightInSpans ? { lineHeight: LINE } : {})} />
+      )}
     </TextInput>
   )
   return (
