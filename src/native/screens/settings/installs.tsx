@@ -92,7 +92,8 @@ export function InstallSettingsScreen({
 }: {
   install: Install
   name: string
-  user: string
+  /** Whose rights the phone got; absent for a person's own computer, which has no users (#1311). */
+  user?: string
   phoneName: string
   since: string
   fingerprint: string
@@ -115,7 +116,7 @@ export function InstallSettingsScreen({
               <Input icon="pencil" value={name} onChangeText={onName} />
             </Field>
             <Card>
-              <KeyValue label={t('settings.pairedAs')} value={user} />
+              {user === undefined ? null : <KeyValue label={t('settings.pairedAs')} value={user} />}
               <KeyValue label={t('settings.phoneName')} value={phoneName} />
               <KeyValue label={t('settings.pairedSince')} value={since} />
             </Card>

@@ -55,6 +55,11 @@ test('an install shows its notices row only when they are wired', () => {
   expect(screen.queryByText('Уведомления')).toBeNull()
   rerender(wrap(<InstallSettingsScreen {...props} onNotifications={() => undefined} />))
   expect(screen.getByText('Уведомления')).toBeTruthy()
+  // #1311: a person's own computer has no users — no «Подключено как» on its page.
+  expect(screen.getByText('Подключено как')).toBeTruthy()
+  const { user: _user, ...own } = props
+  rerender(wrap(<InstallSettingsScreen {...own} />))
+  expect(screen.queryByText('Подключено как')).toBeNull()
 })
 
 // #1015: buff.systems no longer serves organisations — an organisation paired there says so and

@@ -45,9 +45,17 @@ export const S = defineStrings({
     ru: 'Под этим именем телефон виден в кабинете',
     en: 'The cabinet lists the phone under this name',
   },
+  'pair.doneTextMachine': {
+    ru: 'Buff Code на этом компьютере теперь доступен с телефона. Переподключение будет автоматическим.',
+    en: 'Buff Code on this computer now answers to the phone. Reconnection is automatic.',
+  },
+  'pair.deviceNameIsMachine': {
+    ru: 'Под этим именем телефон виден на компьютере',
+    en: 'The computer lists the phone under this name',
+  },
   'pair.qrWaitingText': {
-    ru: 'В кабинете на компьютере нажмите «Это мой телефон» — подключение завершится само.',
-    en: 'In the cabinet on the computer, press «It is my phone» — the connection then completes.',
+    ru: 'На компьютере нажмите «Это мой телефон» — подключение завершится само.',
+    en: 'On the computer, press «It is my phone» — the connection then completes.',
   },
   'pair.errExpired': { ru: 'Код истёк', en: 'The code expired' },
   'pair.errExpiredText': {

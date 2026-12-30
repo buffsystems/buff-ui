@@ -209,17 +209,20 @@ export function SasScreen({
 
 /**
   Paired: the rights the phone received, and the name the cabinet lists it under — told, not
-  asked: the name went with the pairing, typing another here would change nothing.
+  asked: the name went with the pairing, typing another here would change nothing. One's own
+  computer (`machine`) has neither a cabinet nor other users: it is told in its own words (#1311).
 */
 export function PairedScreen({
   installName,
   user,
   deviceName,
+  machine = false,
   onDone,
 }: {
   installName: string
   user: string
   deviceName: string
+  machine?: boolean
   onDone?: () => void
 }) {
   const t = useT()
@@ -241,10 +244,14 @@ export function PairedScreen({
           icon="checkCircle"
           done
           title={t('pair.doneTitle')}
-          text={t('pair.doneText', { user })}
+          text={machine ? t('pair.doneTextMachine') : t('pair.doneText', { user })}
         />
         <RowGroup>
-          <Row icon="smartphone" title={deviceName} subtitle={t('pair.deviceNameIs')} />
+          <Row
+            icon="smartphone"
+            title={deviceName}
+            subtitle={t(machine ? 'pair.deviceNameIsMachine' : 'pair.deviceNameIs')}
+          />
         </RowGroup>
       </Screen>
     </>

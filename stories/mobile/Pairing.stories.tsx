@@ -54,6 +54,11 @@ export const Sas: Story = { render: () => <SasScreen sas="482913" installName="A
 export const Paired: Story = {
   render: () => <PairedScreen installName="Acme" user="Анна Громова" deviceName="iPhone Анны" />,
 }
+export const PairedComputer: Story = {
+  render: () => (
+    <PairedScreen installName="MacBook" user="owner" deviceName="iPhone Анны" machine />
+  ),
+}
 export const ErrorExpired: Story = { render: () => <PairErrorScreen error="expired" /> }
 export const ErrorLocked: Story = { render: () => <PairErrorScreen error="locked" /> }
 export const ErrorBlockedOrg: Story = { render: () => <PairErrorScreen error="blockedOrg" /> }
