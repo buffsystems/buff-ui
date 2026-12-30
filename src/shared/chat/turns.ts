@@ -12,6 +12,7 @@ import type {
   SentFileRec,
   ToolPartRec,
 } from './records.ts'
+import { entriesOnce, type FoldMemo } from './fold-memo.ts'
 import { isOneWindowsPath, pathName } from '../paths.ts'
 import { uniqueSent } from './sent-files.ts'
 import {
@@ -452,38 +453,49 @@ function begin(id: string, at: number): Open {
   }
 }
 
-function addPart(open: Open, m: Assistant, part: PartRec, n: number): void {
-  const { turn } = open
-  if (part.type === 'text') {
-    if (part.text.trim())
-      turn.entries.push({
-        kind: 'note',
-        id: `${m.id}:x${n}`,
-        message: m.id,
-        text: part.text,
-        ...(part.clipped ? { clipped: true } : {}),
-      })
-    return
-  }
+/** A part of a message as the turn's entries: a note, a thought, the steps of a call. */
+function entriesOf(m: Assistant, part: PartRec, n: number): Entry[] {
+  if (part.type === 'text')
+    return part.text.trim()
+      ? [
+          {
+            kind: 'note',
+            id: `${m.id}:x${n}`,
+            message: m.id,
+            text: part.text,
+            ...(part.clipped ? { clipped: true } : {}),
+          },
+        ]
+      : []
   if (part.type === 'reasoning') {
     const streaming = part.streaming === true
-    if (!part.text.trim() && !streaming) return
+    if (!part.text.trim() && !streaming) return []
     const ms =
       part.time?.completed !== undefined
         ? Math.max(0, part.time.completed - part.time.created)
         : undefined
-    turn.entries.push({
-      kind: 'thought',
-      id: `${m.id}:r${n}`,
-      message: m.id,
-      text: part.text,
-      ...(ms !== undefined ? { ms } : {}),
-      ...(streaming ? { streaming } : {}),
-      ...(part.clipped ? { clipped: true } : {}),
-    })
-    turn.thoughtMs += ms ?? 0
-    return
+    return [
+      {
+        kind: 'thought',
+        id: `${m.id}:r${n}`,
+        message: m.id,
+        text: part.text,
+        ...(ms !== undefined ? { ms } : {}),
+        ...(streaming ? { streaming } : {}),
+        ...(part.clipped ? { clipped: true } : {}),
+      },
+    ]
   }
+  return CARD_TOOLS.has(part.name) ? [] : stepsOf(m.id, part)
+}
+
+function addPart(open: Open, m: Assistant, part: PartRec, n: number, memo?: FoldMemo): void {
+  const { turn } = open
+  const entries = entriesOnce(memo, part, `${m.id}:${n}`, () => entriesOf(m, part, n))
+  turn.entries.push(...entries)
+  if (part.type === 'reasoning')
+    for (const e of entries) turn.thoughtMs += e.kind === 'thought' ? (e.ms ?? 0) : 0
+  if (part.type !== 'tool') return
   const id = `${m.id}:${part.id}`
   // One file is one card, however many records of it the call carries.
   const hand = (file: SentFile | undefined) => {
@@ -499,8 +511,6 @@ function addPart(open: Open, m: Assistant, part: PartRec, n: number): void {
     calls.forEach((call, i) => {
       hand(sentOf(call, `${id}:${i}`))
     })
-  if (CARD_TOOLS.has(part.name)) return
-  turn.entries.push(...stepsOf(m.id, part))
 }
 
 /** The engine's own words for a call it cut off: a person is told what happened instead (#1205). */
@@ -545,12 +555,13 @@ function close(open: Open, last: boolean, live: { running: boolean; waiting: boo
     if (turn.lastSign) turn.lastSign = { at: Math.max(turn.lastSign.at, turn.endedAt) }
     // A step the engine left «running» in a turn that is over did not finish.
     const how = turn.status === 'stopped' ? (turn.idled ? 'idled' : 'stopped') : 'ended'
-    for (const s of steps) {
-      if (s.status !== 'running' && !(s.status === 'error' && CUT_OFF.test(s.error ?? ''))) continue
-      s.status = 'error'
-      s.cutOff = how
-    }
-    turn.failedSteps = steps.filter((s) => s.status === 'error').length
+    turn.entries = turn.entries.map((e) =>
+      e.kind === 'step' &&
+      (e.status === 'running' || (e.status === 'error' && CUT_OFF.test(e.error ?? '')))
+        ? { ...e, status: 'error', cutOff: how }
+        : e,
+    )
+    turn.failedSteps = turn.entries.filter((e) => e.kind === 'step' && e.status === 'error').length
   }
   return turn
 }
@@ -559,6 +570,8 @@ function close(open: Open, last: boolean, live: { running: boolean; waiting: boo
 export function foldChat(
   messages: MessageRec[],
   live: { running: boolean; waiting: boolean },
+  /** What was folded before (fold-memo.ts); only for messages that are never changed in place. */
+  memo?: FoldMemo,
 ): Row[] {
   const rows: (Row | { kind: 'open'; open: Open })[] = []
   let open: Open | null = null
@@ -592,7 +605,7 @@ export function foldChat(
       }
       o.lastAssistant = m
       o.turn.lastSign = signOf(m)
-      m.content.forEach((part, n) => addPart(o, m, part, n))
+      m.content.forEach((part, n) => addPart(o, m, part, n, memo))
       if (m.model?.id) o.turn.tier = m.model.id
       if (m.tokens) {
         const had = o.turn.tokens ?? { input: 0, output: 0 }
@@ -634,14 +647,14 @@ export function foldChat(
   return rows.map((row) => {
     if (row.kind !== 'open') return row
     const turn = close(row.open, row === lastOpen, live)
-    for (const e of turn.entries)
-      if (
-        e.kind === 'step' &&
-        e.helper?.background &&
-        e.status === 'done' &&
-        !finished.has(e.helper.session ?? '')
-      )
-        e.status = 'running'
+    turn.entries = turn.entries.map((e) =>
+      e.kind === 'step' &&
+      e.helper?.background &&
+      e.status === 'done' &&
+      !finished.has(e.helper.session ?? '')
+        ? { ...e, status: 'running' }
+        : e,
+    )
     return { kind: 'turn', turn }
   })
 }
@@ -706,6 +719,17 @@ const isAsked = (e: Entry): e is AskedStep => e.kind === 'step' && e.asked !== u
 /** Fewer words than this, and a thought may stand for the text its round did not have (#1072). */
 export const CAPTION_WORDS = 20
 
+// A thought is asked at every fold of its turn, and counting the words of a long one costs.
+const briefs = new WeakMap<Thought, boolean>()
+function brief(thought: Thought): boolean {
+  const known = briefs.get(thought)
+  if (known !== undefined) return known
+  const text = thought.text.trim()
+  const is = text !== '' && text.split(/\s+/).length < CAPTION_WORDS
+  briefs.set(thought, is)
+  return is
+}
+
 /**
  * The thoughts that caption their round's actions (#1072): finished, short, and in a round of the
  * model that said nothing — there they are the only words of what it is doing.
@@ -718,11 +742,7 @@ export function captionsOf(turn: Pick<Turn, 'entries' | 'answer'>): Set<string> 
     turn.entries
       .filter(
         (e): e is Thought =>
-          e.kind === 'thought' &&
-          !e.streaming &&
-          !spoke.has(e.message) &&
-          e.text.trim() !== '' &&
-          e.text.trim().split(/\s+/).length < CAPTION_WORDS,
+          e.kind === 'thought' && !e.streaming && !spoke.has(e.message) && brief(e),
       )
       .map((e) => e.id),
   )

@@ -182,6 +182,35 @@ test('growth while an earlier page lands raises nothing new', () => {
   expect(hook.result.current.fresh).toBe(false)
 })
 
+// #1303: rows built above take as long as they take; the chat's own end tells what is new.
+test('a list that grew with the same end has nothing new below', () => {
+  const hook = renderHook(({ end }) => useFollowEnd('end', end), {
+    initialProps: { end: { id: 'a' } },
+  })
+  act(() => hook.result.current.onContentSizeChange(300, 1000))
+  act(() => hook.result.current.onScroll(scrolled(600)))
+  act(() => hook.result.current.onScroll(scrolled(100)))
+  act(() => hook.result.current.onContentSizeChange(300, 1800))
+  expect(hook.result.current.fresh).toBe(false)
+  hook.rerender({ end: { id: 'b' } })
+  act(() => hook.result.current.onContentSizeChange(300, 1900))
+  expect(hook.result.current.fresh).toBe(true)
+})
+
+test('an answer taller than the window, come in one piece, is new below', () => {
+  const hook = renderHook(({ end }) => useFollowEnd('end', end), {
+    initialProps: { end: { id: 'a' } },
+  })
+  hook.result.current.ref.current = { scrollTo: vi.fn(), scrollToEnd: vi.fn() } as never
+  act(() => hook.result.current.onContentSizeChange(300, 1000))
+  act(() => hook.result.current.onScroll(scrolled(600)))
+  act(() => hook.result.current.sent())
+  hook.rerender({ end: { id: 'b' } })
+  act(() => hook.result.current.onContentSizeChange(300, 1900))
+  expect(hook.result.current.atEnd).toBe(false)
+  expect(hook.result.current.fresh).toBe(true)
+})
+
 // C2-12: the chat hidden behind an opened file has no height — that is not a lower window.
 test('a hidden scroller’s zero height moves nothing', () => {
   const { hook, scrollToEnd } = mount()

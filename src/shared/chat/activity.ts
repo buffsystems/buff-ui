@@ -6,6 +6,7 @@
 // the action now and what the model thinks. Pure.
 import type { ActivityRow, ActivityStep, StepKind, TimelineItem } from '../chat-model.ts'
 import type { Locale, Translate } from './dictionary.ts'
+import { workOnce, type FoldMemo } from './fold-memo.ts'
 import { progressOf } from './progress.ts'
 import {
   boundEntries,
@@ -121,6 +122,17 @@ export function activityOf(
   locale: Locale,
   cards: ReadonlySet<string> = new Set(),
   newest = false,
+  memo?: FoldMemo,
+): ActivityItem | null {
+  return workOnce(memo, turn, locale, () => workOf(turn, t, locale, cards, newest))
+}
+
+function workOf(
+  turn: Turn,
+  t: Translate,
+  locale: Locale,
+  cards: ReadonlySet<string>,
+  newest: boolean,
 ): ActivityItem | null {
   const running = turn.status === 'running'
   const now = turn.endedAt ?? turn.startedAt

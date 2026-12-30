@@ -31,8 +31,11 @@ export const useOwnChange = (): (() => void) => useContext(OwnChange)
  * the scroller leaving the screen and returning (#896). The person's own send takes the view to
  * the end and follows the answer for one window's height: a long answer is read from its top
  * (R2-09). What the person opens or closes moves nothing (R2-06).
+ *
+ * `end` — the list's last item, a new object when it says something new: a list that grew while
+ * its end stayed the same (rows built above, an earlier page) has nothing new below (#1303).
  */
-export function useFollowEnd(start: 'end' | 'top' = 'end') {
+export function useFollowEnd(start: 'end' | 'top' = 'end', end?: unknown) {
   const ref = useRef<ComponentRef<typeof ScrollView>>(null)
   const state = useRef<Follow>(
     start === 'end' ? FOLLOWING : { ...FOLLOWING, following: false, away: true },
@@ -60,9 +63,15 @@ export function useFollowEnd(start: 'end' | 'top' = 'end') {
   /** The reader's finger moved the list since the screen last moved it itself. */
   const byHand = useRef(false)
 
+  const endNow = useRef(end)
+  endNow.current = end
+  /** The list's end when the reader was last at it, or was put at a place. */
+  const endSeen = useRef(end)
+
   const apply = (event: FollowEvent) => {
     const next = follow(state.current, event)
     state.current = next.state
+    if (next.state.following || event.type === 'placed') endSeen.current = endNow.current
     setShown((was) =>
       was.away === next.state.away && was.fresh === next.state.fresh
         ? was
@@ -124,6 +133,7 @@ export function useFollowEnd(start: 'end' | 'top' = 'end') {
       sentAt.current = tall
     // The list settling after the view was put at a place is not «something new below».
     if (!state.current.following && Date.now() < settlingUntil.current) return
+    if (!state.current.following && end !== undefined && endNow.current === endSeen.current) return
     const fits =
       sentAt.current === null || tall === undefined || !viewport.current
         ? undefined

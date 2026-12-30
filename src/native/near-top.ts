@@ -13,9 +13,10 @@ export const nearEnd = ({
  * A chat's history loads further back as the reader comes within about a screen of its top
  * (#766). Only after the reader's own drag: the screen opening and laying out is not a request.
  * `onTop` is absent while a page is on its way; when it comes back and the reader is still near
- * the top (a short page, no scroll event since), the next page is asked at once.
+ * the top (a short page, no scroll event since), the next page is asked at once. `screens` — how
+ * far from the top it is asked for.
  */
-export function useNearTop(onTop?: () => void) {
+export function useNearTop(onTop?: () => void, screens = 1) {
   const dragged = useRef(false)
   const near = useRef(false)
   const ask = useRef(onTop)
@@ -29,7 +30,7 @@ export function useNearTop(onTop?: () => void) {
   }
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { contentOffset, layoutMeasurement } = e.nativeEvent
-    near.current = contentOffset.y <= layoutMeasurement.height
+    near.current = contentOffset.y <= layoutMeasurement.height * screens
     if (onTop && dragged.current && near.current) onTop()
   }
   return { onScroll, onScrollBeginDrag }

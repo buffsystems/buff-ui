@@ -3,6 +3,8 @@
 // phone and the desktop window draw the same turn from the same code.
 export * from './records.ts'
 export * from './turns.ts'
+export { foldMemo, type FoldMemo } from './fold-memo.ts'
+export { keptItems, sameValue } from '../kept-items.ts'
 export * from './asked.ts'
 export * from './words.ts'
 export * from './progress.ts'

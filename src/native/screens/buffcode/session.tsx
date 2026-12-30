@@ -72,6 +72,7 @@ import { PullHint, UpdatingLine, useUpdatingHeight } from './updating.tsx'
 import { isLive, MachineShell } from './shell.tsx'
 import { BackgroundTasksLine, BackgroundTasksSheet } from './background-tasks.tsx'
 import { SubagentsLine, SubagentsSheet } from './subagents.tsx'
+import { useChatTail } from '../../chat-tail.ts'
 import { TimelineRow, type RowHandlers } from './timeline-row.tsx'
 import { NearScreenProvider, useNearArea } from '../../near-screen.tsx'
 import { ChangesView, UsageView } from './changes-usage.tsx'
@@ -371,6 +372,9 @@ type ChatPicks = Pick<
   'onPickModel' | 'onModel' | 'onPickVariant' | 'onDetails' | 'onMode' | 'onWork'
 >
 
+/** How many screens before the first built row the ones above it are built. */
+const BUILD_AHEAD = 3
+
 /** How long after a picture takes its own height the list's growth is no new message. */
 const PICTURE_SETTLE_MS = 500
 
@@ -393,7 +397,10 @@ export function SessionScreen(p: SessionScreenProps) {
   useChatAnnouncements(tr, p.running ?? false, !!p.dock, kept.current)
   // The timeline opens at the latest message, keeps up with the agent while the reader is at the
   // bottom (#703) and offers a way back to it once scrolled up.
-  const follow = useFollowEnd(p.initialScroll === 'top' || p.focusItem ? 'top' : 'end')
+  const follow = useFollowEnd(
+    p.initialScroll === 'top' || p.focusItem ? 'top' : 'end',
+    items.at(-1),
+  )
   // Where the chat is scrolled to, for a head that sticks at its top: a helper card's (#1057), a
   // turn's opened steps' (#1216).
   const scrollY = useRef(new Animated.Value(0)).current
@@ -443,6 +450,8 @@ export function SessionScreen(p: SessionScreenProps) {
     if (hadFocus.current && !p.focusItem) follow.toEnd()
     hadFocus.current = !!p.focusItem
   })
+  // The end of the chat is built first, the rows above as the reader comes near them (#1303).
+  const tail = useChatTail(items, { all: p.initialScroll === 'top', keep: focusAt })
   // An earlier page landing above is not «something new below» (C3-06) — while it loads and as
   // it lands.
   const earlier = p.loadingEarlier ?? false
@@ -466,7 +475,10 @@ export function SessionScreen(p: SessionScreenProps) {
   )
   const Area = p.pullArea ?? PlainArea
   const updatingHeight = useUpdatingHeight()
-  const top = useNearTop(p.loadingEarlier || still.behind ? undefined : p.onEarlier)
+  const above = useNearTop(still.behind ? undefined : tail.more, BUILD_AHEAD)
+  const top = useNearTop(
+    p.loadingEarlier || still.behind || tail.hidden > 0 ? undefined : p.onEarlier,
+  )
   const lastItem = items.at(-1)
   const moment = p.lastMoment ? momentPlace(lastItem) : null
   // The rows are drawn again only when their own item changes (#1303): their presses are steady.
@@ -616,6 +628,7 @@ export function SessionScreen(p: SessionScreenProps) {
                     follow.onScroll(e)
                     near.onScroll()
                     pull.onScroll(e)
+                    above.onScroll(e)
                     top.onScroll(e)
                   },
                 })}
@@ -634,6 +647,7 @@ export function SessionScreen(p: SessionScreenProps) {
                 onScrollBeginDrag={() => {
                   follow.onScrollBeginDrag()
                   pull.onScrollBeginDrag()
+                  above.onScrollBeginDrag()
                   top.onScrollBeginDrag()
                 }}
                 onContentSizeChange={(width, height) => {
@@ -644,6 +658,7 @@ export function SessionScreen(p: SessionScreenProps) {
                   )
                   for (const hear of laidOut) hear()
                   near.onLaidOut()
+                  tail.onLaidOut()
                 }}
                 onLayout={(e) => {
                   follow.onLayout(e)
@@ -652,18 +667,18 @@ export function SessionScreen(p: SessionScreenProps) {
                 // An earlier page lands above: the message being read stays where it was (#766).
                 maintainVisibleContentPosition={{ minIndexForVisible: 1 }}
               >
-                {p.onEarlier && (
+                {(p.onEarlier || tail.hidden > 0) && (
                   <Button
                     size="sm"
                     variant="ghost"
                     leadingIcon="history"
                     loading={p.loadingEarlier ?? false}
-                    onPress={p.onEarlier}
+                    onPress={tail.hidden > 0 ? tail.more : p.onEarlier}
                   >
                     {tr('buffcode.older')}
                   </Button>
                 )}
-                {!p.onEarlier && p.head}
+                {!p.onEarlier && tail.hidden === 0 && p.head}
                 <StickyScroll.Provider value={sticky}>
                   <SelectionCopied.Provider value={still.release}>
                     <OwnChange.Provider value={own!}>
@@ -671,7 +686,7 @@ export function SessionScreen(p: SessionScreenProps) {
                         {/* Every row sits in a View of its own, so the row a found message is shown
                           by is not re-created when it is found — what was opened in it stays open
                           (C5-07). */}
-                        {items.map((item, i) => (
+                        {tail.rows.map((item, i) => (
                           <TimelineRow
                             key={item.id}
                             item={item}
@@ -685,7 +700,9 @@ export function SessionScreen(p: SessionScreenProps) {
                             item.state === 'running'
                               ? { since }
                               : {})}
-                            {...(i === focusAt ? { found: mark, onFound: onFound! } : {})}
+                            {...(i + tail.hidden === focusAt
+                              ? { found: mark, onFound: onFound! }
+                              : {})}
                           />
                         ))}
                       </NearScreenProvider>
