@@ -7,11 +7,17 @@ import { Text } from '../../Text.tsx'
 import { useT, useTheme } from '../../theme.tsx'
 import type { AskedItem, AskedStatus } from '../../../shared/chat-model.ts'
 
-const TONE: Record<AskedStatus, Tone> = { waiting: 'info', answered: 'ok', dismissed: 'neutral' }
+const TONE: Record<AskedStatus, Tone> = {
+  waiting: 'info',
+  answered: 'ok',
+  dismissed: 'neutral',
+  broken: 'neutral',
+}
 const WORDS = {
   waiting: 'buffcode.askedWaiting',
   answered: 'buffcode.askedAnswered',
   dismissed: 'buffcode.askedDismissed',
+  broken: 'buffcode.askedBroken',
 } as const
 
 /** One question and what the person picked under it. */

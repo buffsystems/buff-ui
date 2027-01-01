@@ -326,8 +326,8 @@ export interface TodoItem {
   status: TodoStatus
 }
 
-/** `waiting` — the dock asks it now; `dismissed` — the person closed the questions (#1093). */
-export type AskedStatus = 'waiting' | 'answered' | 'dismissed'
+/** `waiting` — the dock asks it now; `dismissed` — the person closed the questions (#1093); `broken` — the turn stopped first (#1312). */
+export type AskedStatus = 'waiting' | 'answered' | 'dismissed' | 'broken'
 
 /** One of the agent's questions and what the person picked or wrote; empty — no answer. */
 export interface AskedItem {

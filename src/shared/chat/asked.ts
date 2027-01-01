@@ -17,8 +17,14 @@ export interface AskedItem {
   own?: boolean
 }
 
-/** `waiting` — the dock asks it now; `dismissed` — the person closed the questions. */
-export type AskedStatus = 'waiting' | 'answered' | 'dismissed'
+/**
+ * `waiting` — the dock asks it now; `dismissed` — the person closed the questions; `broken` — the
+ * turn stopped before they answered (#1312).
+ */
+export type AskedStatus = 'waiting' | 'answered' | 'dismissed' | 'broken'
+
+/** The engine's words for questions the person closed; any other error is not their doing. */
+const DISMISSED = 'The user dismissed this question'
 
 export interface AskedCall {
   status: AskedStatus
@@ -47,7 +53,9 @@ export function questionsOf(part: ToolPartRec): AskedCall {
   const answers = answersOf(part.state.metadata)
   const status: AskedStatus =
     part.state.status === 'error'
-      ? 'dismissed'
+      ? part.state.error?.message === DISMISSED
+        ? 'dismissed'
+        : 'broken'
       : part.state.status === 'completed'
         ? 'answered'
         : 'waiting'

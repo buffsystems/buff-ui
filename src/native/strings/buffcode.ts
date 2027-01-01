@@ -252,6 +252,7 @@ export const S = defineStrings({
   'buffcode.askedTitle': { ru: 'Агент спросил', en: 'The agent asked' },
   'buffcode.askedAnswered': { ru: 'отвечено', en: 'answered' },
   'buffcode.askedDismissed': { ru: 'пропущено', en: 'skipped' },
+  'buffcode.askedBroken': { ru: 'прервано', en: 'interrupted' },
   'buffcode.askedWaiting': { ru: 'ждёт ответа', en: 'waiting for an answer' },
   'buffcode.askedNone': { ru: 'Без ответа', en: 'No answer' },
   'buffcode.askedOwn': { ru: 'свой ответ', en: 'own answer' },

@@ -137,6 +137,7 @@ export const wordsRu = {
   'asked.title': 'Агент спросил',
   'asked.answered': 'отвечено',
   'asked.dismissed': 'пропущено',
+  'asked.broken': 'прервано',
   'asked.waiting': 'ждёт ответа',
   'asked.none': 'Без ответа',
   'asked.own': 'свой ответ',

@@ -4,7 +4,7 @@ import { Check, ChevronDown, CircleHelp } from 'lucide-react'
 import { cx } from './cx.ts'
 import { StatusDot } from './StatusDot.tsx'
 
-const TONE = { waiting: 'info', answered: 'ok', dismissed: 'neutral' } as const
+const TONE = { waiting: 'info', answered: 'ok', dismissed: 'neutral', broken: 'neutral' } as const
 
 export interface AskedRow {
   /** A very short label of what it is about. */

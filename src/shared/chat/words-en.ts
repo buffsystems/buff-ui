@@ -137,6 +137,7 @@ export const wordsEn: Record<keyof typeof wordsRu, string> = {
   'asked.title': 'The agent asked',
   'asked.answered': 'answered',
   'asked.dismissed': 'skipped',
+  'asked.broken': 'interrupted',
   'asked.waiting': 'waiting for an answer',
   'asked.none': 'No answer',
   'asked.own': 'own answer',

@@ -103,6 +103,12 @@ describe('the agent’s questions', () => {
     assert.equal(questionsOf(question('q1', 1_000, { status: 'error' })).status, 'dismissed')
   })
 
+  it('broken off, not skipped, when the turn stopped before the person answered (#1312)', () => {
+    const cut = question('q1', 1_000, { status: 'error' })
+    cut.state.error = { type: 'aborted', message: 'Tool execution interrupted' }
+    assert.equal(questionsOf(cut).status, 'broken')
+  })
+
   it('is a card between the work before and the work after it, in order', () => {
     const turn = turnOf([
       user,
